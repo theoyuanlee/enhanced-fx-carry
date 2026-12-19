@@ -158,3 +158,21 @@ Bloomberg uses different defaults for different pairs and tenors, and the data d
 - It is a data-quality and market-structure screen, not a test. It uses no returns.
 - It needs a 3M local rate. Currencies with only a 1M rate (IDR, MXN) are reported for information only, and currencies without a local rate (SGD) are not screened.
 - Classifying an episode (inconsistent, segmented, stress) is a judgment based on known events; it is a proposal for Theo, and the screen changes no universe by itself.
+
+---
+
+## Ex post data-quality exclusions (Stage 0 Revision 2, notebook 01)
+
+**What it is.** Removing a currency for a stretch of months because its data in that stretch cannot represent a real trade, decided after the data have been looked at. Here: THB is excluded until 2009-07-31 because its offshore forward and its onshore spot and money-market rates came from separated markets (decision D0.11), and any approved class-A episode of the CIP gap screen is excluded in the same way (D0.12).
+
+**Why it is acceptable when the criterion is data quality.**
+- The criterion is a **data-quality measure**, the CIP gap between the forward-implied rate and the local money-market rate. It is never a return, a Sharpe ratio or anything else that measures how well a strategy did. An exclusion therefore cannot be chosen to make a strategy look better, at least not directly.
+- The carry literature does the same. Lustig, Roussanov and Verdelhan (2011, *Review of Financial Studies*) drop currency-periods with large CIP deviations, for example Malaysia after the 1998 capital controls, because the forward rates there were not prices at which an investor could trade.
+- The guiding principle of this project (decision log, D0.12) is that everything is judged from the standpoint of actual trading. A month in which spot and forward come from different markets is not a month in which the measured carry trade could have been executed.
+- **Remaining risk:** class-A episodes tend to coincide with crises, which are also the months with the largest carry losses. Excluding them could flatter a strategy indirectly. That is why every stage that applies a class-A exclusion also reports a **diagnostic version without it** (D0.12). For THB this is the Stage 1 check that starts THB at 2008-05-30. It is not a tradable alternative; it only shows whether the exclusion drives the results.
+
+**Why the rule for the evaluation period is fixed in advance.** If the thresholds were chosen after seeing evaluation-period data, they could be tuned, even unintentionally, to remove awkward months. D0.12 therefore fixes now, before Stage 7, the episode thresholds (1.5 pp for 3 months), the re-entry thresholds (1.0 pp for 3 months), the classes and the treatment. Only the currency's normal level is computed in Stage 7, because the switch from USD LIBOR to SOFR or OIS shifts it. Theo approves each evaluation-period episode's class before any evaluation-period return is computed.
+
+**Transparency about the THB revision.** The THB rule was revised in Revision 2 **after seeing the gap data, not returns**. The original rule (Revision 1) gave 2008-05-30, at a brief convergence right after Thailand removed its reserve requirement. The gap then reopened for 11 months (2008-06 to 2009-04) with the same tickers and mechanism, so the same evidence standard was applied to both episodes, and THB now starts on 2009-07-31. The original result is kept as the diagnostic robustness check, so readers can see what the revision changes.
+
+**Limitations.** The class assignment (A, B or C) is a judgment based on known policy events, and the thresholds are conventions, not estimates. A different threshold could move a start date by a few months.

@@ -43,10 +43,11 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `variant_log.csv` | setup | every stage | required | header only in Stage 0 (no variants tested) |
 | `forward_point_scales.csv` | 01_data_cleaning | Stage 1, docs | required | scale, implied vs policy differentials, CIP gaps and verdict per family × tenor |
 | `ndf_mapping_check.csv` | 01_data_cleaning | docs | reference | NDF ticker → currency tests |
-| `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | group, inclusion rule, regime flags, scales; Revision 1 adds `include_from`, `include_to`, `options_from`, `robustness_checks` |
-| `thb_gap_monthly.csv` | 01_data_cleaning | docs, decision D0.11 | reference | THB onshore/offshore gap $G_m$ at 3M and 1M, 2007-01 to 2009-12, and the three-month condition |
+| `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | `group`, `inclusion_rule`, regime flags, scales; `include_from`, `include_to`, `options_from`, `robustness_checks` (Revision 1); Revision 2 renames `proposed_group`/`proposed_inclusion_rule` and sets THB from 2009-07-31 |
+| `currency_metadata__v2_20261218.csv` | 01_data_cleaning (Revision 1) | none | reference | Revision 1 version (THB from 2008-05-30, columns `proposed_group`, `proposed_inclusion_rule`); the pre-Revision-1 version is in git history |
+| `thb_gap_monthly.csv` | 01_data_cleaning | docs, decision D0.11 | reference | THB onshore/offshore gap $G_m$ at 3M and 1M, 2007-01 to 2009-12, the three-month condition, and `after_last_class_A` (Revision 2) |
 | `cip_gap_monthly.csv` | 01_data_cleaning | docs, Stage 7 screen | reference | monthly CIP gap and deviation per currency, pre-evaluation (D0.12) |
-| `cip_gap_episodes.csv` | 01_data_cleaning | docs, decision D0.12, Stage 1 flags | reference | CIP gap episodes with proposed class A/B/C |
+| `cip_gap_episodes.csv` | 01_data_cleaning | 01_data_cleaning (THB rule), docs, decision D0.12, Stage 1 flags | reference | CIP gap episodes with proposed class A/B/C and `theo_decision` (Revision 2) |
 | `stale_runs_fx.csv` | 01_data_cleaning | Stage 1 (data-quality flags) | reference | runs of 5+ identical values, pre-evaluation |
 | `known_event_checks.csv` | 01_data_cleaning | docs | reference | historical event sign checks |
 | `rr_sign_checks.csv` | 01_data_cleaning | docs | reference | aligned RR in 2008 and 2020 risk-off episodes |
@@ -65,7 +66,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `01_cip_gap_monthly_pre_eval.png` | 01_data_cleaning | reference | small multiples of the monthly 3M CIP gap deviation $d_m$ with episodes shaded (D0.12) |
 | `01_pen_investigation.png` | 01_data_cleaning | reference | PEN implied differential vs policy differential |
 | `01_php_investigation.png` | 01_data_cleaning | reference | PHP and PPN families vs PHIREF |
-| `01_thb_onshore_offshore_gap.png` | 01_data_cleaning | reference | THB forward-implied vs THBFIX-implied differential and daily gap, 2007-2009 (D0.11) |
+| `01_thb_onshore_offshore_gap.png` | 01_data_cleaning | reference | THB forward-implied vs THBFIX-implied differential and daily gap, 2007-2009; $T_{\text{THB}}$ = 2009-07-31, original 2008-05-30 dashed, class-A episodes shaded (D0.11) |
 | `01_rr_alignment_2008.png` | 01_data_cleaning | reference | aligned 25D RR around 2008 |
 | `01_coverage_heatmap_spot.png` | 01_data_cleaning | reference | availability, full sample |
 | `01_coverage_heatmap_fwd_1m.png` | 01_data_cleaning | reference | availability, full sample (mid) |
@@ -77,7 +78,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | Path | Producer | Status | Notes |
 |---|---|---|---|
 | `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review, with a Revision 1 section |
-| `docs/decision_log.md` | every stage | required | Stage 0 entry; LOCKED by Theo, D0.11 and D0.12 results filled in Revision 1 |
+| `docs/decision_log.md` | every stage | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2 |
 | `docs/data_dictionary.md` | Stage 0 | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
@@ -95,3 +96,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-18 | `currency_metadata.csv` | Revision 1: added `include_from`, `include_to`, `options_from`, `robustness_checks`; THB rule, flags and reason updated (D0.11) |
 | 2026-12-18 | `thb_gap_monthly.csv`, `cip_gap_monthly.csv`, `cip_gap_episodes.csv`, `01_thb_onshore_offshore_gap.png`, `01_cip_gap_monthly_pre_eval.png` | new (Revision 1) |
 | 2026-12-18 | `data/processed/*__v1_20261218.parquet` | Stage 0 panels renamed before the Revision 1 rerun, for the regression check |
+| 2026-12-19 | `currency_metadata.csv` → `currency_metadata__v2_20261218.csv` | Revision 1 version kept as reference before the Revision 2 overwrite |
+| 2026-12-19 | `currency_metadata.csv` | Revision 2: `proposed_group` → `group`, `proposed_inclusion_rule` → `inclusion_rule`; THB `include_from` and `options_from` 2009-07-31; THB `robustness_checks`, `reason`, `inclusion_rule` and `regime_flags` updated |
+| 2026-12-19 | `cip_gap_episodes.csv` | Revision 2: new column `theo_decision`; other columns unchanged |
+| 2026-12-19 | `thb_gap_monthly.csv` | Revision 2: new column `after_last_class_A`; other columns unchanged |
+| 2026-12-19 | `series_master.csv` | Revision 2: `weekday_coverage_px_last` missing for the 4 non-daily series; 11 macro descriptions no longer repeat units (1 nested bracket, 10 "(index)" suffixes) |
+| 2026-12-19 | `01_thb_onshore_offshore_gap.png` | Revision 2: main line at $T_{\text{THB}}$ = 2009-07-31, dashed 2008-05-30 (original rule, diagnostic), class-A episodes shaded |

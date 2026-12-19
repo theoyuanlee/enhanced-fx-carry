@@ -4,7 +4,7 @@ Reference for every raw file, every series family, and every processed panel. La
 
 **Producing notebooks:** `notebooks/00_data_inventory.ipynb` (raw facts) and `notebooks/01_data_cleaning.ipynb` (conversions and processed panels). Facts that depend on values were established on data up to **2021-06-30** only (Stage 0 evaluation-period protocol). Availability facts (first and last dates, counts) use the full sample.
 
-**Status:** Stage 0, Revision 1. Universe and rule choices are **LOCKED** in `docs/decision_log.md` (D0.1 to D0.13); this document cites the decision numbers.
+**Status:** Stage 0, Revision 2. Universe and rule choices are **LOCKED** in `docs/decision_log.md` (D0.1 to D0.13); this document cites the decision numbers.
 
 ## 1. Raw files (`data/raw/`, local only)
 
@@ -61,7 +61,7 @@ One row per ticker (937 rows: 161 FX, 600 options, 136 rates, 40 macro), built i
 - `instrument`: FX `SPOT` or `FWD_POINTS`; options `ATM_VOL`, `RR` or `BF`; rates the rate type (IBOR, OIS, deposit, T-bill, overnight, policy, local money market, swap, FX-implied); macro a type label (`equity index`, `volatility index`, `commodity`, `yield`, `credit spread`, `carry benchmark`, `US macro (low frequency)`, and others);
 - `delta` (options only: 25 or 10 for RR and BF), `tenor`;
 - `fields_available` (e.g. `PX_LAST, PX_BID, PX_ASK`);
-- `first_date`, `last_date`, `n_obs_px_last`, `weekday_coverage_px_last` (share of weekdays between first and last date with a PX_LAST), `frequency`, `units`;
+- `first_date`, `last_date`, `n_obs_px_last`, `weekday_coverage_px_last` (share of weekdays between first and last date with a PX_LAST; **missing for the 4 monthly and quarterly series**, CPI YoY, CPI NSA, M2 YoY and nominal GDP, because a share of weekdays is meaningless for them; Revision 2), `frequency`, `units`;
 - `source_file`, `identification_confidence` (macro and rates only: confirmed, likely or unknown).
 
 The rate labels in `rates_daily` (currency, rate type, tenor) are taken from this table.
@@ -85,7 +85,7 @@ The rate labels in `rates_daily` (currency, rate type, tenor) are taken from thi
 - **Scale:** derived per family from {1, 10, 100, 1000, 10000} on pre-evaluation data and verified against policy-rate differentials, CIP and cross-tenor consistency. See `outputs/tables/forward_point_scales.csv`.
 - **Daily coverage:** spot and forwards run 2007-01-01/02 to 2026-06-30 for every currency, except CNH (spot from 2010-08-23, forwards from 2010-08-26) and CNY (spot only).
 
-| currency | spot_ticker | raw_spot_quote_direction | forward_type | forward_tickers | point_scale | forward_verdict | first_forward_date | spot_bid_ask_share | proposed_group | include_from | regime_flags |
+| currency | spot_ticker | raw_spot_quote_direction | forward_type | forward_tickers | point_scale | forward_verdict | first_forward_date | spot_bid_ask_share | group | include_from | regime_flags |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | AUD | AUD Curncy | USD_PER_FOREIGN | deliverable | AUD1W AUD1M AUD3M AUD6M AUD12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
 | CAD | CAD Curncy | FOREIGN_PER_USD | deliverable | CAD1W CAD1M CAD3M CAD6M CAD12M | 10000 | verified with explained gap | 2007-01-01 | 0.9998 | G10 | 2007-01-31 |  |
@@ -114,7 +114,7 @@ The rate labels in `rates_daily` (currency, rate type, tenor) are taken from thi
 | PHP | PHP Curncy | FOREIGN_PER_USD | unclear (likely NDF) | PHP1M PHP3M PHP6M PHP12M | 1 | verified | 2007-01-03 | 0.9985 | EM | 2007-01-31 | NDF market; two forward families; primary family PHP{tenor} |
 | PLN | PLN Curncy | FOREIGN_PER_USD | deliverable | PLN1M PLN3M PLN6M PLN12M | 10000 | verified | 2007-01-02 | 1.0 | EM | 2007-01-31 |  |
 | SGD | SGD Curncy | FOREIGN_PER_USD | deliverable | SGD1M SGD3M SGD6M SGD12M | 10000 | verified | 2007-01-01 | 0.9998 | EM | 2007-01-31 | managed float (MAS NEER policy band) |
-| THB | THB Curncy | FOREIGN_PER_USD | deliverable | THB1M THB3M THB6M THB12M | 100 | verified | 2007-01-02 | 0.9998 | EM | 2008-05-30 | URR on inflows 2006-12-18 to 2008-03-03 and limits on baht lending to non-residents; offshore forward vs onshore THBFIX gap; excluded before 2008-05-30 (D0.11); local rate THBFIX is FX-implied |
+| THB | THB Curncy | FOREIGN_PER_USD | deliverable | THB1M THB3M THB6M THB12M | 100 | verified | 2007-01-02 | 0.9998 | EM | 2009-07-31 | URR on inflows 2006-12-18 to 2008-03-03 and limits on baht lending to non-residents; offshore forward vs onshore THBFIX gap; approved class-A episodes 2007-01 to 2008-02 and 2008-09 to 2009-04; excluded before 2009-07-31 (D0.11, revised); local rate THBFIX is FX-implied |
 | TRY | TRY Curncy | FOREIGN_PER_USD | deliverable | TRY1M TRY3M TRY6M TRY12M | 10000 | verified | 2007-01-02 | 0.9996 | EM | 2007-01-31 | currency crisis 2018-08 (large depreciation, very high carry) |
 | ZAR | ZAR Curncy | FOREIGN_PER_USD | deliverable | ZAR1M ZAR3M ZAR6M ZAR12M | 10000 | verified | 2007-01-01 | 0.9998 | EM | 2007-01-31 |  |
 | PHP_PPN |  | FOREIGN_PER_USD | NDF | PPN1M PPN3M PPN6M PPN12M | 1 | verified with explained gap | 2007-01-03 |  | excluded |  |  |
@@ -198,7 +198,7 @@ All 8 mappings are accepted. `KWO` and `IHO` differ from the usual Bloomberg NDF
 | TRY | USDTRY | USDXXX | V 25R 10R 25B 10B | 1W 1M 3M 6M 1Y | 2007-01-02 | 2007-01-02 | 0.9971 | aligned = +raw |
 | ZAR | USDZAR | USDXXX | V 25R 10R 25B 10B | 1W 1M 3M 6M 1Y | 2007-01-01 | 2007-01-01 | 0.9937 | aligned = +raw |
 
-- **Options universe (LOCKED, D0.5; 21):** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK, BRL, CNH (options from 2011-02-23; in the universe from the 2011-02-28 month-end), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from 2008-05-30, D0.11), TRY, ZAR.
+- **Options universe (LOCKED, D0.5; 21):** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK, BRL, CNH (options from 2011-02-23; in the universe from the 2011-02-28 month-end), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from 2009-07-31, D0.11 revised in Revision 2), TRY, ZAR.
 - **Options but excluded from strategy universes:** DKK, HKD, CNY.
 - **No options:** CLP, COP, IDR, MYR, PEN, PHP.
 - **Full detail:** first and last dates per currency, instrument and tenor are in `outputs/tables/options_coverage.csv`.
@@ -517,19 +517,24 @@ One row per panel currency code (31 rows, including the reference-only `PHP_PPN`
 |---|---|
 | `currency` | panel currency code |
 | `file_of_origin` | raw FX file |
-| `proposed_group` | `G10`, `EM` or `excluded` (LOCKED, D0.5; the column name is kept from Stage 0) |
+| `group` | `G10`, `EM` or `excluded` (LOCKED, D0.5). Called `proposed_group` until Revision 2. |
 | `raw_spot_quote_direction` | `USD_PER_FOREIGN` or `FOREIGN_PER_USD` as delivered |
 | `forward_type`, `forward_family`, `forward_tickers`, `point_scale`, `forward_verdict` | forward facts (D0.7) |
 | `option_ticker_direction`, `option_coverage_atm_1m` | option pattern and 1M ATM vol date range |
 | `in_options_universe` | True for the 21 options-universe currencies |
 | `regime_flags` | pegs, managed bands, capital controls, onshore/offshore splits, known episodes |
 | `first_forward_date` | first date with both spot and a 1M forward |
-| `proposed_inclusion_rule`, `reason` | the rule in words and why |
-| **`include_from`** | first eligible month-end for the FX universes (Revision 1). 2007-01-31 for most currencies (first month-end with spot and 1M forward PX_LAST under the month-end rule), **CNH 2010-08-31**, **THB 2008-05-30** ($T_{	ext{THB}}$, D0.11). Empty for excluded currencies. |
+| `inclusion_rule`, `reason` | the rule in words and why (`inclusion_rule` was called `proposed_inclusion_rule` until Revision 2) |
+| **`include_from`** | first eligible month-end for the FX universes (Revision 1). 2007-01-31 for most currencies (first month-end with spot and 1M forward PX_LAST under the month-end rule), **CNH 2010-08-31**, **THB 2009-07-31** ($T_{	ext{THB}}$, D0.11 revised in Revision 2). Empty for excluded currencies. |
 | **`include_to`** | last eligible month-end; empty means open (no currency has an end date under the LOCKED rules) |
-| **`options_from`** | first eligible month-end for the options universe: the later of `include_from` and the first month-end with a 1M ATM vol (CNH 2011-02-28, THB 2008-05-30, others 2007-01-31). Empty if not in the options universe. |
-| **`robustness_checks`** | Stage 1 robustness checks: MYR "drop from 2016-11-30", PEN "drop entirely", CHF "exclude 2011-09 to 2015-01" |
+| **`options_from`** | first eligible month-end for the options universe: the later of `include_from` and the first month-end with a 1M ATM vol (CNH 2011-02-28, THB 2009-07-31, others 2007-01-31). Empty if not in the options universe. |
+| **`robustness_checks`** | Stage 1 robustness checks: MYR "drop from 2016-11-30", PEN "drop entirely", CHF "exclude 2011-09 to 2015-01"; THB "diagnostic only: start at 2008-05-30 (original D0.11 rule; includes inconsistent months, not tradable)" |
 
 A currency is in a universe at month-end $t$ if `include_from` ≤ $t$ and (`include_to` is empty or $t$ ≤ `include_to`).
 
-**THB start date (D0.11):** THB is excluded from all strategy universes before **2008-05-30**. Its 3M forward-implied differential diverged from the onshore THBFIX-implied one by 2.7 to 10.3 pp per month (monthly median absolute gap) during the 2007 capital controls; the monthly median gap was below 1.0 pp in 2008-03, 2008-04 and 2008-05 (`outputs/tables/thb_gap_monthly.csv`). The CIP gap screen (D0.12, `outputs/tables/cip_gap_episodes.csv`) flags a second THB episode in 2008-09 to 2009-04 that is not excluded under the LOCKED rule.
+**THB start date (LOCKED, D0.11, revised in Revision 2): 2009-07-31.** THB is excluded from all strategy universes (EM, combined, options) before 2009-07-31; its data stay in the processed panels.
+- The 3M forward-implied differential diverged from the onshore THBFIX-implied one by 2.7 to 10.3 pp per month (monthly median absolute gap $G_m$) during the 2007 capital controls, collapsed to 0.19 to 0.85 pp in 2008-03 to 2008-05, reopened at 1.1 to 4.0 pp from 2008-06 to 2009-04, and stayed below 0.65 pp from 2009-05 (`outputs/tables/thb_gap_monthly.csv`).
+- THB's two approved class-A episodes are 2007-01 to 2008-02 and 2008-09 to 2009-04 (`outputs/tables/cip_gap_episodes.csv`, column `theo_decision`). The start date is the first month-end on or after 2008-04-30, after the last class-A episode, with $G$ below 1.0 pp in that month and the two before: $G$ = 0.55, 0.43 and 0.27 pp in 2009-05, 2009-06 and 2009-07.
+- The original Revision 1 rule gave 2008-05-30. It is kept only as a **diagnostic** sensitivity check (`robustness_checks`); it includes months with inconsistent THB data and is not a tradable alternative.
+
+**CIP gap episodes (`outputs/tables/cip_gap_episodes.csv`, D0.12).** Columns: `currency`, `start`, `end`, `n_months`, `peak_abs_d_pp`, `peak_sign`, `local_rate`, `likely_cause`, `proposed_class` (A, B or C), `class_reason`, and `theo_decision` (Revision 2: "approved class A; excluded (D0.11)", "approved class A; excluded (D0.11, revised)", "kept (class B)" or "kept (class C)"). `thb_gap_monthly.csv` has the column `after_last_class_A` (True for months after THB's last approved class-A episode, 2009-04).
