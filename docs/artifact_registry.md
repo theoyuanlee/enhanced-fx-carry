@@ -102,3 +102,5 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-19 | `thb_gap_monthly.csv` | Revision 2: new column `after_last_class_A`; other columns unchanged |
 | 2026-12-19 | `series_master.csv` | Revision 2: `weekday_coverage_px_last` missing for the 4 non-daily series; 11 macro descriptions no longer repeat units (1 nested bracket, 10 "(index)" suffixes) |
 | 2026-12-19 | `01_thb_onshore_offshore_gap.png` | Revision 2: main line at $T_{\text{THB}}$ = 2009-07-31, dashed 2008-05-30 (original rule, diagnostic), class-A episodes shaded |
+| 2026-12-19 | `cip_gap_episodes.csv` | Stage 1 housekeeping (H1): `class_reason` of THB 2008-09 to 2009-04 updated to "approved class A by Theo (Revision 2); falls before T_THB = 2009-07-31". Only this cell changed; the old text is in git history |
+| 2026-12-19 | `notebooks/01_data_cleaning.ipynb` | Stage 1 housekeeping (H2): Step F text now says the F/S ratio test is weak evidence; results unchanged. Regression check after the rerun: 0 differing cells |
