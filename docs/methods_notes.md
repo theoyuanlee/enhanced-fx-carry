@@ -123,3 +123,38 @@ Bloomberg uses different defaults for different pairs and tenors, and the data d
 **Limitations.**
 - A run can be genuine: under a peg, a coarse quoting grid or a holiday cluster.
 - The screen is a flag, not a correction. In Stage 0 nothing is modified based on it.
+
+---
+
+## Onshore versus offshore currency markets (Stage 0 Revision 1, notebook 01)
+
+**What it is.** For a freely convertible currency there is one market: anyone, resident or not, can buy, sell, borrow and lend it, so spot and forward prices are the same everywhere. Under capital controls the currency can trade in two separated markets:
+- **Onshore:** inside the country, open to residents and to non-residents only within the rules. Onshore **deliverable forwards** exchange the two currencies at maturity and are priced off onshore interest rates.
+- **Offshore NDFs:** non-deliverable forwards traded outside the country. They settle in USD against an **onshore fixing** (for example the BRL PTAX or the KRW market average rate). The payoff follows the onshore spot rate, but the forward price is set by offshore supply and demand, so the NDF-implied interest rate can be far from the onshore rate.
+- **Offshore deliverable markets:** a separate, deliverable version of the currency traded offshore, such as **CNH** (offshore renminbi in Hong Kong) versus onshore **CNY**. CNH spot and CNH forwards belong to the same offshore market, so they are consistent with each other, even though CNH and CNY can trade at different prices.
+- **Two-tier exchange rates:** two spot rates for the same currency, for example when a central bank restricts the onshore rate available to non-residents. Thailand in 2006-2008 had separate onshore and offshore baht prices in effect, because the 30% unremunerated reserve requirement and the limits on baht lending to non-residents blocked arbitrage.
+
+**Why it matters here.** The carry signal $\log S - \log F$ is only meaningful if spot and forward come from the same market, or from markets linked by settlement (an NDF settles on the onshore fixing, so NDF forward with onshore spot is consistent). If an offshore forward is paired with an onshore spot from a separate market, the "carry" partly measures the onshore/offshore price gap rather than an interest-rate differential an investor can earn. That is why THB is excluded before its start date (decision D0.11) and why the CIP gap screen (D0.12) classifies episodes into inconsistent (A), segmented but consistent (B) and stress (C).
+
+**How it is measured.** The forward-implied rate is compared with an **onshore** rate. THBFIX is computed from onshore USD/THB swaps, so (THB forward-implied rate) minus (THBFIX minus USD LIBOR) isolates the onshore/offshore separation. As a test of CIP this comparison would be circular, since both sides are FX-implied, but as a test of separation it is exactly the right one.
+
+**Limitations.**
+- Bloomberg tickers do not always say whether a quote is onshore or offshore (here: the THB spot ticker, KWO, IHO and the PHP family). A Bloomberg DES check would settle it.
+- A gap can also come from credit or liquidity premia in the local rate, not only from market separation.
+
+---
+
+## Time-series CIP gap screen (Stage 0 Revision 1, notebook 01)
+
+**What it is.** For each currency with a local short rate, the daily CIP gap is the forward-implied differential minus the observed differential (local rate minus USD LIBOR at the same tenor), in pp. The screen takes the median gap within each month ($\bar g_m$), subtracts the currency's own pre-evaluation median of these monthly gaps ($d_m = \bar g_m - \operatorname{median}(\bar g_m)$), and flags **episodes**: 3 or more consecutive months with $|d_m| > 1.5$ pp at 3M.
+
+**Why it is used here.** Stage 0 reported one median gap per currency over 2007-2021. **A full-sample median can hide an episode**: a median ignores the largest half of the observations, so a gap of several pp lasting one or two years out of fourteen barely moves it. THB is the example: its 3M gap was several pp through 2007 and early 2008, yet its full-sample median absolute gap is only 0.48 pp. Looking month by month makes such episodes visible. Subtracting the currency's own median removes permanent offsets (an NDF discount, a local rate that is only a proxy), so the screen flags changes, not levels.
+
+**Key assumptions.**
+- The local rate is a fair proxy for the onshore money-market rate at that tenor. For some currencies it is a policy rate, a deposit rate or an FX-implied fixing; a gap can then reflect the proxy.
+- The thresholds (1.5 pp, 3 months) are fixed in advance (D0.12) and are not tuned to the results.
+
+**Limitations.**
+- It is a data-quality and market-structure screen, not a test. It uses no returns.
+- It needs a 3M local rate. Currencies with only a 1M rate (IDR, MXN) are reported for information only, and currencies without a local rate (SGD) are not screened.
+- Classifying an episode (inconsistent, segmented, stress) is a judgment based on known events; it is a proposal for Theo, and the screen changes no universe by itself.

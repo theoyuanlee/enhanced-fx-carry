@@ -325,16 +325,20 @@ Keep `docs/decision_log.md` in this format:
   - `fx_carry_benchmarks_long`: three published FX carry indices (likely Deutsche Bank G10 and balanced Currency Harvest, and a Bloomberg EM carry index; verify). Useful for sanity-checking the Stage 1 baseline.
   - `usd_riskfree_long`: 3M US Treasury bill.
   - `g10_interest_rates_long`, `g10_rates_gaps_long`, `em_interest_rates_long`, `em_onshore_rates_long`: interbank rates (LIBOR, IBORs), OIS curves, and local money-market and swap rates. Many legacy IBORs stop in 2021 to 2024 (LIBOR cessation), and some EM series stop early.
-- `FX_extra_data.xlsx` is the raw source of five of the parquet files (`usd_riskfree`, `fx_carry_benchmarks`, `g10_rates_gaps`, `em_onshore_rates`, `em_risk`); values match. Use the parquet files; keep the workbook only as a raw archive.
+- `FX_extra_data.xlsx` was described as the raw source of five of the parquet files (`usd_riskfree`, `fx_carry_benchmarks`, `g10_rates_gaps`, `em_onshore_rates`, `em_risk`). **Stage 0 finding:** the workbook was **not delivered** to `data/raw/`, so the statement that its values match could not be re-checked. Two metadata CSVs were delivered instead (`ticker_manifest.csv`, the requested tickers and fields, and `download_coverage_summary.csv`, requested versus fetched counts per group); notebook 00 uses the manifest to list tickers that were requested but not delivered. The parquet files are the only data source.
+- **Stage 0 finding, PHP forwards:** PHP has **two forward families**: `PHP{tenor}` (complete, tracks the local PHIREF rate; the primary family) and the NDF family `PPN{tenor}` (coverage collapses after 2016; reference only, excluded as `PHP_PPN`). See decision D0.5.
+- **Stage 0 finding, NDF prefixes:** the KRW and IDR NDFs use the non-standard prefixes **KWO** and **IHO** (not KWN and IHN). The mapping was verified in notebook 01 (decision D0.7 and `docs/data_dictionary.md`).
 - **No event data** (FOMC dates, policy surprise measures). FOMC dates can be added from the Fed website if needed in Stage 6.
 
 ### 8.2 Still to resolve in Stage 0
 
-- Verify the identity of ambiguous tickers (carry benchmarks, EMBI spread, EM rate series).
-- Use the interest-rate files to cross-check forward-point scaling via covered interest parity: implied differential from forwards vs. observed short-rate differential. Large persistent gaps flag either a scaling error or a genuine CIP deviation (expected for some NDF currencies). Forwards remain the primary carry source because they are what is traded.
-- Release lags for low-frequency macro (CPI, M2, GDP): series are stamped at period end but published weeks later and GDP is revised. Lag them by their publication delay before use.
-- Forward point scaling per currency, verified against policy-rate differentials.
-- Inclusion rules for HKD, DKK, CNY, CNH, SGD and any currency with regime breaks or capital controls.
-- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual).
-- Is any event data (FOMC dates, policy surprise measures) available?
-- Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs.
+Status after Stage 0 and Revision 1 (decision numbers refer to `docs/decision_log.md`):
+
+- Verify the identity of ambiguous tickers (carry benchmarks, EMBI spread, EM rate series). **Resolved (D0.10):** benchmarks accepted as likely, EMBI spread confirmed; the 13 unidentified rate tickers are not used beyond the Stage 0 CIP check.
+- Use the interest-rate files to cross-check forward-point scaling via covered interest parity: implied differential from forwards vs. observed short-rate differential. Large persistent gaps flag either a scaling error or a genuine CIP deviation (expected for some NDF currencies). Forwards remain the primary carry source because they are what is traded. **Resolved (D0.7, D0.11, D0.12):** CIP cross-check done; a month-by-month CIP gap screen added in Revision 1 (`outputs/tables/cip_gap_episodes.csv`).
+- Release lags for low-frequency macro (CPI, M2, GDP): series are stamped at period end but published weeks later and GDP is revised. Lag them by their publication delay before use. **Resolved (D0.9).**
+- Forward point scaling per currency, verified against policy-rate differentials. **Resolved (D0.7).**
+- Inclusion rules for HKD, DKK, CNY, CNH, SGD and any currency with regime breaks or capital controls. **Resolved (D0.5, D0.11):** including the THB start date and machine-readable membership in `outputs/tables/currency_metadata.csv`.
+- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). The daily return method is **still open** (decision log, open issues; for Stages 2 and 6).
+- Is any event data (FOMC dates, policy surprise measures) available? **Resolved: no.** FOMC dates must be collected externally for Stage 6 (decision log, open issues).
+- Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Still open:** to be fixed in the Stage 1 prompt.

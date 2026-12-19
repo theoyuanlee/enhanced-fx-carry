@@ -7,6 +7,17 @@ Every output file, the notebook that produces it, the notebooks that consume it,
 
 When a rerun overwrites an output that may be needed for comparison, the old file is renamed with the suffix `__v{N}_{YYYYMMDD}`, and the change is recorded in the table below.
 
+## Interim data (`data/interim/`, local only, gitignored; built by notebook 00, read only by notebook 01)
+
+Later stages must **not** read these files; they use `src.data.load_processed()`. Notebook 01 reads them with `src.data.load_interim()`.
+
+| Path | Producer | Consumers | Status | Notes |
+|---|---|---|---|---|
+| `data/interim/fx_spot_forward_long.parquet` | 00_data_inventory | 01_data_cleaning | required | G10 + EM spot and forward points; 2,400,264 rows, 161 tickers |
+| `data/interim/fx_options_long.parquet` | 00_data_inventory | 01_data_cleaning | required | G10 + EM options; 9,018,048 rows, 600 tickers |
+| `data/interim/rates_long.parquet` | 00_data_inventory | 01_data_cleaning | required | 5 rate files; 613,267 rows, 136 tickers (90 post-sample rows dropped) |
+| `data/interim/macro_long.parquet` | 00_data_inventory | 01_data_cleaning | required | 4 macro files; 179,088 rows, 40 tickers (16 post-sample rows and 34,998 rows of the 7 duplicate tickers removed) |
+
 ## Processed data (`data/processed/`, local only, gitignored; full sample to 2026-06-30, load with `src.data.load_processed`)
 
 | Path | Producer | Consumers | Status | Notes |
@@ -17,27 +28,33 @@ When a rerun overwrites an output that may be needed for comparison, the old fil
 | `data/processed/macro_daily.parquet` | 01_data_cleaning | Stage 3+, Stage 6 | required | 37 de-duplicated daily series; FEDL01 and SOFR lagged 1 day |
 | `data/processed/macro_monthly.parquet` | 01_data_cleaning | Stage 3+ | required | month-end daily series plus lagged CPI, M2 and GDP with `_ref_period` columns |
 | `data/processed/rates_daily.parquet` | 01_data_cleaning | reference (CIP checks) | reference | 136 rate series, tidy, with currency, rate type and tenor |
+| `data/processed/{fx_daily,fx_month_end,options_daily,macro_daily,macro_monthly,rates_daily}__v1_20261218.parquet` | 01_data_cleaning (Stage 0, before Revision 1) | 01_data_cleaning (regression check) | reference | pre-Revision-1, kept for the regression check |
 
 ## Tables (`outputs/tables/`)
 
 | Path | Producer | Consumers | Status | Notes |
 |---|---|---|---|---|
 | `inventory_files.csv` | 00_data_inventory | docs | reference | one row per raw file |
-| `inventory_series.csv` | 00_data_inventory | docs | reference | 2,466 ticker × field rows: dates, counts, weekday coverage |
-| `inventory_fx.csv` | 00_data_inventory | 01_data_cleaning, docs | reference | per currency: tickers, quote direction, forward type, bid/ask shares |
-| `inventory_options.csv` | 00_data_inventory | docs | reference | per currency: pattern, instruments, tenors, dates |
-| `inventory_macro_rates.csv` | 00_data_inventory | 01_data_cleaning, docs | reference | identification and confidence of 183 macro and rate rows (176 tickers) |
+| `series_master.csv` | 00_data_inventory | 01_data_cleaning (rate labels), docs, every stage | required | one row per ticker (937): category, description, currency, instrument, delta, tenor, fields, dates, coverage, frequency, units, source file, identification confidence |
+| `inventory_fx.csv` | 00_data_inventory | 01_data_cleaning, docs | reference | per currency: tickers, quote direction, forward type, bid/ask shares (kept: adds bid/ask shares and per-tenor dates) |
+| `inventory_options.csv` | 00_data_inventory | docs | reference | per currency: pattern, instruments, tenors, dates (kept: per-instrument and per-tenor dates) |
+| `inventory_macro_rates.csv` | 00_data_inventory | docs | reference | identification evidence and confidence of the 176 macro and rate tickers (kept: adds the identification reasoning); Revision 1 version has one row per ticker and a `source_file` column |
+| `macro_duplicates.csv` | 00_data_inventory (Revision 1; previously 01_data_cleaning) | docs | reference | comparison of the 7 duplicated macro tickers, pre-evaluation |
 | `variant_log.csv` | setup | every stage | required | header only in Stage 0 (no variants tested) |
 | `forward_point_scales.csv` | 01_data_cleaning | Stage 1, docs | required | scale, implied vs policy differentials, CIP gaps and verdict per family × tenor |
 | `ndf_mapping_check.csv` | 01_data_cleaning | docs | reference | NDF ticker → currency tests |
-| `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | proposed group, inclusion rule, regime flags, scales |
+| `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | group, inclusion rule, regime flags, scales; Revision 1 adds `include_from`, `include_to`, `options_from`, `robustness_checks` |
+| `thb_gap_monthly.csv` | 01_data_cleaning | docs, decision D0.11 | reference | THB onshore/offshore gap $G_m$ at 3M and 1M, 2007-01 to 2009-12, and the three-month condition |
+| `cip_gap_monthly.csv` | 01_data_cleaning | docs, Stage 7 screen | reference | monthly CIP gap and deviation per currency, pre-evaluation (D0.12) |
+| `cip_gap_episodes.csv` | 01_data_cleaning | docs, decision D0.12, Stage 1 flags | reference | CIP gap episodes with proposed class A/B/C |
 | `stale_runs_fx.csv` | 01_data_cleaning | Stage 1 (data-quality flags) | reference | runs of 5+ identical values, pre-evaluation |
 | `known_event_checks.csv` | 01_data_cleaning | docs | reference | historical event sign checks |
 | `rr_sign_checks.csv` | 01_data_cleaning | docs | reference | aligned RR in 2008 and 2020 risk-off episodes |
 | `options_coverage.csv` | 01_data_cleaning | Stage 3, docs | reference | first and last date and coverage per currency × instrument × tenor |
-| `macro_duplicates.csv` | 01_data_cleaning | docs | reference | comparison of duplicated macro tickers |
-| `rates_metadata.csv` | 01_data_cleaning | docs | reference | rate series identification and cessation |
 | `month_end_fallbacks.csv` | 01_data_cleaning | Stage 1 | reference | fallback and missing month-ends per currency |
+| `inventory_series__v1_20261218.csv` | 00_data_inventory (Stage 0) | none | reference (superseded by `series_master.csv`) | 2,466 ticker × field rows |
+| `rates_metadata__v1_20261218.csv` | 01_data_cleaning (Stage 0) | none | reference (superseded by `series_master.csv`) | rate identification and cessation; now produced once in notebook 00 |
+| `inventory_macro_rates__v1_20261218.csv` | 00_data_inventory (Stage 0) | none | reference (old version of `inventory_macro_rates.csv`) | 183 rows (ticker × source file); replaced by the one-row-per-ticker version |
 
 ## Figures (`outputs/figures/`)
 
@@ -45,8 +62,10 @@ When a rerun overwrites an output that may be needed for comparison, the old fil
 |---|---|---|---|
 | `00_benchmarks_embi_pre_eval.png` | 00_data_inventory | reference | carry benchmarks and EMBI spread, pre-evaluation |
 | `01_implied_differentials_pre_eval.png` | 01_data_cleaning | reference | implied 1M and 3M differentials at the chosen scales, pre-evaluation |
+| `01_cip_gap_monthly_pre_eval.png` | 01_data_cleaning | reference | small multiples of the monthly 3M CIP gap deviation $d_m$ with episodes shaded (D0.12) |
 | `01_pen_investigation.png` | 01_data_cleaning | reference | PEN implied differential vs policy differential |
 | `01_php_investigation.png` | 01_data_cleaning | reference | PHP and PPN families vs PHIREF |
+| `01_thb_onshore_offshore_gap.png` | 01_data_cleaning | reference | THB forward-implied vs THBFIX-implied differential and daily gap, 2007-2009 (D0.11) |
 | `01_rr_alignment_2008.png` | 01_data_cleaning | reference | aligned 25D RR around 2008 |
 | `01_coverage_heatmap_spot.png` | 01_data_cleaning | reference | availability, full sample |
 | `01_coverage_heatmap_fwd_1m.png` | 01_data_cleaning | reference | availability, full sample (mid) |
@@ -57,8 +76,8 @@ When a rerun overwrites an output that may be needed for comparison, the old fil
 
 | Path | Producer | Status | Notes |
 |---|---|---|---|
-| `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review |
-| `docs/decision_log.md` | every stage | required | Stage 0 entry, all PROPOSED |
+| `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review, with a Revision 1 section |
+| `docs/decision_log.md` | every stage | required | Stage 0 entry; LOCKED by Theo, D0.11 and D0.12 results filled in Revision 1 |
 | `docs/data_dictionary.md` | Stage 0 | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
@@ -67,3 +86,12 @@ When a rerun overwrites an output that may be needed for comparison, the old fil
 | Date | Path | Change |
 |---|---|---|
 | 2026-12-18 | all of the above | first version (Stage 0) |
+| 2026-12-18 | `data/interim/*` | new (Revision 1): category files, decision D0.13 |
+| 2026-12-18 | `series_master.csv` | new (Revision 1): one row per ticker |
+| 2026-12-18 | `inventory_series.csv` → `inventory_series__v1_20261218.csv` | superseded by `series_master.csv` |
+| 2026-12-18 | `rates_metadata.csv` → `rates_metadata__v1_20261218.csv` | superseded by `series_master.csv` (rate labels now produced in notebook 00) |
+| 2026-12-18 | `inventory_macro_rates.csv` (v1 kept as `__v1_20261218`) | now one row per ticker (176) with `source_file`; identifications unchanged |
+| 2026-12-18 | `macro_duplicates.csv` | producer moved from notebook 01 to notebook 00; content unchanged |
+| 2026-12-18 | `currency_metadata.csv` | Revision 1: added `include_from`, `include_to`, `options_from`, `robustness_checks`; THB rule, flags and reason updated (D0.11) |
+| 2026-12-18 | `thb_gap_monthly.csv`, `cip_gap_monthly.csv`, `cip_gap_episodes.csv`, `01_thb_onshore_offshore_gap.png`, `01_cip_gap_monthly_pre_eval.png` | new (Revision 1) |
+| 2026-12-18 | `data/processed/*__v1_20261218.parquet` | Stage 0 panels renamed before the Revision 1 rerun, for the regression check |

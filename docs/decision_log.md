@@ -123,7 +123,7 @@ The same scale holds for all tenors, and it is stable over 2007-2021. Details ar
 - The EMBI spread (`JPEIGLSP`) is confirmed.
 - The 13 rate tickers of unknown identity are **not used** beyond the Stage 0 CIP check.
 
-#### D0.11 THB onshore/offshore separation (LOCKED rule; start date [TO BE FILLED IN REVISION 1])
+#### D0.11 THB onshore/offshore separation (LOCKED rule; start date 2008-05-30)
 
 **Problem.** From 2006-12 to 2008-03 Thailand imposed a 30% unremunerated reserve requirement on short-term inflows, on top of limits on baht lending to non-residents. These measures blocked arbitrage between the onshore and offshore baht markets. In this period:
 - THB's forward-implied differential was about 5 to 10 pp, against a policy differential of about −0.5 to −2 pp;
@@ -145,9 +145,9 @@ So the THB forward ticker most likely quoted the offshore market. Whether the TH
 - The rule uses data-quality information only (no returns), on pre-evaluation data. If the condition is never met by 2021-06-30, THB is excluded for the whole pre-evaluation period and Theo decides further.
 - No synthetic onshore forward is constructed.
 
-**Result:** $T_{\text{THB}}$ = [TO BE FILLED IN REVISION 1].
+**Result:** $T_{\text{THB}}$ = **2008-05-30**: $G_m$ at 3M was 0.84, 0.19 and 0.85 pp in 2008-03, 2008-04 and 2008-05, the first three consecutive months below 1.0 pp, which is later than the 2008-04-30 floor (notebook 01, `outputs/tables/thb_gap_monthly.csv`).
 
-#### D0.12 Time-series CIP gap screen for all currencies (LOCKED procedure; results [TO BE FILLED IN REVISION 1])
+#### D0.12 Time-series CIP gap screen for all currencies (LOCKED procedure; results filled in Revision 1)
 
 **Why.** The Stage 0 CIP check reported median gaps over the whole pre-evaluation period. A median can hide a long episode, as it did for THB in 2007.
 
@@ -162,7 +162,7 @@ So the THB forward ticker most likely quoted the offshore market. Whether the TH
   - **C, stress episode:** a short dislocation in an integrated market (for example the 2008 USD funding squeeze). Keep, flag.
 - The screen is **report-only**. No universe changes besides D0.11 without Theo's approval.
 
-**Result:** [TO BE FILLED IN REVISION 1: number of episodes per class, and the list or a pointer to `outputs/tables/cip_gap_episodes.csv`].
+**Result:** 33 episodes at 3M in 26 screened currencies, all in EM currencies: **class A 2** (THB 2007-01 to 2008-02, handled by D0.11; THB 2008-09 to 2009-04, proposed for Theo's decision), **class B 25** (BRL 2, CLP 1, CNH 3, COP 3, INR 9, PEN 6, TRY 1), **class C 6** (CLP 1, HUF 2, KRW 2, THB 1). Full list with causes and reasons: `outputs/tables/cip_gap_episodes.csv`.
 
 #### D0.13 Data organization: interim layer (LOCKED)
 

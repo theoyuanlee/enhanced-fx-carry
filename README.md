@@ -15,9 +15,10 @@ docs/
   artifact_registry.md  Every output: producer, consumers, status, versions
 data/                   Local only, gitignored (Bloomberg data)
   raw/                  Raw long-format parquet files as delivered
+  interim/              Four category files built by notebook 00 (read only by notebook 01)
   processed/            Cleaned panels written by notebook 01
 src/
-  data.py               Loading, conversion, and cleaning helpers; load_processed()
+  data.py               Loading, conversion, and cleaning helpers; load_interim(), load_processed()
   signals.py            Signal construction (from Stage 1)
   backtest.py           Portfolios, returns, costs (from Stage 1)
   metrics.py            Performance metrics (from Stage 1)
@@ -41,7 +42,7 @@ Put the raw Bloomberg files in `data/raw/` (see `docs/data_dictionary.md` for th
 
 ## Running the notebooks
 
-Run the notebooks in numerical order from the `notebooks/` folder. Each one reads its inputs from `data/raw/`, `data/processed/`, or earlier outputs, and writes its own outputs.
+Run the notebooks in numerical order from the `notebooks/` folder. Each one reads its inputs from `data/raw/`, `data/interim/`, `data/processed/`, or earlier outputs, and writes its own outputs. Notebook 00 must run before notebook 01, because it builds `data/interim/` and `outputs/tables/series_master.csv`.
 
 ```bash
 cd notebooks
@@ -51,7 +52,7 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeou
 
 | Notebook | Stage | What it does |
 |---|---|---|
-| `00_data_inventory.ipynb` | 0 | Describes every raw file as delivered |
-| `01_data_cleaning.ipynb` | 0 | Conversions, verification, universes, processed panels |
+| `00_data_inventory.ipynb` | 0 | Describes every raw file as delivered, by data category; builds the interim layer and the master series table |
+| `01_data_cleaning.ipynb` | 0 | Reads the interim layer; conversions, verification, THB start date, CIP gap screen, universes, processed panels |
 
-Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default.
+Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default. They must not read `data/raw/` or `data/interim/`.

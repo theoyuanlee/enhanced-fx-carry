@@ -4,7 +4,7 @@ Reference for every raw file, every series family, and every processed panel. La
 
 **Producing notebooks:** `notebooks/00_data_inventory.ipynb` (raw facts) and `notebooks/01_data_cleaning.ipynb` (conversions and processed panels). Facts that depend on values were established on data up to **2021-06-30** only (Stage 0 evaluation-period protocol). Availability facts (first and last dates, counts) use the full sample.
 
-**Status:** Stage 0. Universe and rule choices are **PROPOSED** until Theo confirms them in `docs/decision_log.md`.
+**Status:** Stage 0, Revision 1. Universe and rule choices are **LOCKED** in `docs/decision_log.md` (D0.1 to D0.13); this document cites the decision numbers.
 
 ## 1. Raw files (`data/raw/`, local only)
 
@@ -37,6 +37,35 @@ All files are in long format with columns `date, ticker, field, value`. In 8 fil
 - Low-frequency macro series stamped on calendar month-ends that fall on weekends (226 rows; kept, because the stamp is a reference-period label).
 - `GIND3M`, `NSERO`, `SHIF1M`, `SHIF3M`, stored on a 7-day calendar (weekend rows dropped in `rates_daily`).
 
+## 1a. Interim layer (`data/interim/`, local only; decision D0.13)
+
+Notebook 00 combines the 13 raw files into four category files. They exist so that there is one file per data category, the 7 duplicate macro tickers are removed once, and notebook 01 reads four inputs instead of thirteen.
+
+| File | Source files | Rows | Tickers |
+|---|---|---|---|
+| `fx_spot_forward_long.parquet` | `g10_fx_spot_forward_long`, `em_fx_spot_forward_long` | 2,400,264 | 161 |
+| `fx_options_long.parquet` | `g10_fx_options_long`, `em_fx_options_long` | 9,018,048 | 600 |
+| `rates_long.parquet` | `g10_interest_rates_long`, `g10_rates_gaps_long`, `em_interest_rates_long`, `em_onshore_rates_long`, `usd_riskfree_long` | 613,267 | 136 |
+| `macro_long.parquet` | `global_risk_long`, `macro_market_proxies_long`, `em_risk_long`, `fx_carry_benchmarks_long` | 179,088 | 40 |
+
+- **Columns:** `date` (datetime), `ticker`, `field`, `value` (float), `source_file` (the raw file the row came from).
+- **Done here:** numbers parsed; rows after 2026-06-30 dropped (90 rates rows, 16 macro rows); the `macro_market_proxies_long` copies of the 7 duplicate tickers removed (34,998 rows; D0.9).
+- **Not done here:** no other cleaning. Weekend rows, gaps, nulls and crossed quotes are kept as delivered. No calendar, conversion or sign decisions; those are made in notebook 01.
+- **Date storage:** the raw files store `date` either as `date32` or as `timestamp[ns]`, so the combined `date` column has millisecond resolution in the FX files and nanosecond resolution in the rates and macro files. The dates themselves are unaffected.
+- **Access:** `src.data.load_interim(category, include_evaluation=False)` drops dates after 2021-06-30 by default. **Only notebook 01 reads the interim layer.** Later stages must not read `data/interim/`; they load processed panels with `src.data.load_processed()`.
+
+## 1b. Master series table (`outputs/tables/series_master.csv`)
+
+One row per ticker (937 rows: 161 FX, 600 options, 136 rates, 40 macro), built in notebook 00 from the interim files. Columns:
+- `category` (`fx_spot_forward`, `fx_options`, `rates`, `macro`), `ticker`, `description` (one plain-English line), `currency` (where applicable);
+- `instrument`: FX `SPOT` or `FWD_POINTS`; options `ATM_VOL`, `RR` or `BF`; rates the rate type (IBOR, OIS, deposit, T-bill, overnight, policy, local money market, swap, FX-implied); macro a type label (`equity index`, `volatility index`, `commodity`, `yield`, `credit spread`, `carry benchmark`, `US macro (low frequency)`, and others);
+- `delta` (options only: 25 or 10 for RR and BF), `tenor`;
+- `fields_available` (e.g. `PX_LAST, PX_BID, PX_ASK`);
+- `first_date`, `last_date`, `n_obs_px_last`, `weekday_coverage_px_last` (share of weekdays between first and last date with a PX_LAST), `frequency`, `units`;
+- `source_file`, `identification_confidence` (macro and rates only: confirmed, likely or unknown).
+
+The rate labels in `rates_daily` (currency, rate type, tenor) are taken from this table.
+
 ## 2. Conventions used in all processed data
 
 - **Quote direction:** spot $S$ and forward $F$ are **USD per unit of foreign currency**. A rise means the foreign currency appreciated. Raw quotes in foreign-per-USD are inverted, and bid and ask swap on inversion: $\text{bid}^{\$/\text{fc}} = 1/\text{ask}^{\text{fc}/\$}$ and $\text{ask}^{\$/\text{fc}} = 1/\text{bid}^{\text{fc}/\$}$.
@@ -56,40 +85,39 @@ All files are in long format with columns `date, ticker, field, value`. In 8 fil
 - **Scale:** derived per family from {1, 10, 100, 1000, 10000} on pre-evaluation data and verified against policy-rate differentials, CIP and cross-tenor consistency. See `outputs/tables/forward_point_scales.csv`.
 - **Daily coverage:** spot and forwards run 2007-01-01/02 to 2026-06-30 for every currency, except CNH (spot from 2010-08-23, forwards from 2010-08-26) and CNY (spot only).
 
-| currency | spot_ticker | raw_spot_quote_direction | forward_type | forward_tickers | point_scale | forward_verdict | first_forward_date | spot_bid_ask_share | proposed_group | regime_flags |
-|---|---|---|---|---|---|---|---|---|---|---|
-| AUD | AUD Curncy | USD_PER_FOREIGN | deliverable | AUD1W AUD1M AUD3M AUD6M AUD12M | 10000 | verified | 2007-01-01 | 1.0 | G10 |  |
-| CAD | CAD Curncy | FOREIGN_PER_USD | deliverable | CAD1W CAD1M CAD3M CAD6M CAD12M | 10000 | verified with explained gap | 2007-01-01 | 0.9998 | G10 |  |
-| CHF | CHF Curncy | FOREIGN_PER_USD | deliverable | CHF1W CHF1M CHF3M CHF6M CHF12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | EURCHF floor 2011-09-06 to 2015-01-15 (managed regime); default: keep, flag |
-| DKK | DKK Curncy | FOREIGN_PER_USD | deliverable | DKK1W DKK1M DKK3M DKK6M DKK12M | 10000 | verified | 2007-01-01 | 1.0 | excluded | ERM II peg |
-| EUR | EUR Curncy | USD_PER_FOREIGN | deliverable | EUR1W EUR1M EUR3M EUR6M EUR12M | 10000 | verified | 2007-01-01 | 1.0 | G10 |  |
-| GBP | GBP Curncy | USD_PER_FOREIGN | deliverable | GBP1W GBP1M GBP3M GBP6M GBP12M | 10000 | verified | 2007-01-01 | 1.0 | G10 |  |
-| HKD | HKD Curncy | FOREIGN_PER_USD | deliverable | HKD1W HKD1M HKD3M HKD6M HKD12M | 10000 | verified | 2007-01-01 | 1.0 | excluded | hard peg |
-| JPY | JPY Curncy | FOREIGN_PER_USD | deliverable | JPY1W JPY1M JPY3M JPY6M JPY12M | 100 | verified | 2007-01-01 | 1.0 | G10 |  |
-| NOK | NOK Curncy | FOREIGN_PER_USD | deliverable | NOK1W NOK1M NOK3M NOK6M NOK12M | 10000 | verified | 2007-01-01 | 1.0 | G10 |  |
-| NZD | NZD Curncy | USD_PER_FOREIGN | deliverable | NZD1W NZD1M NZD3M NZD6M NZD12M | 10000 | verified | 2007-01-01 | 1.0 | G10 |  |
-| SEK | SEK Curncy | FOREIGN_PER_USD | deliverable | SEK1W SEK1M SEK3M SEK6M SEK12M | 10000 | verified | 2007-01-01 | 1.0 | G10 |  |
-| BRL | BRL Curncy | FOREIGN_PER_USD | NDF | BCN1M BCN3M BCN6M BCN12M | 10000 | verified | 2007-01-02 | 0.9998 | EM | NDF; onshore/offshore split (IOF tax on inflows 2009-2013) |
-| CLP | CLP Curncy | FOREIGN_PER_USD | NDF | CHN1M CHN3M CHN6M CHN12M | 1 | verified | 2007-01-02 | 0.9952 | EM | NDF |
-| CNH | CNH Curncy | FOREIGN_PER_USD | deliverable | CNH1M CNH3M CNH6M CNH12M | 10000 | verified with explained gap | 2010-08-26 | 0.9993 | EM | offshore/onshore split; capital controls; thin market 2010-2011 |
-| CNY | CNY Curncy | FOREIGN_PER_USD | none |  |  |  |  | 0.9904 | excluded | managed, capital controls |
-| COP | COP Curncy | FOREIGN_PER_USD | NDF | CLN1M CLN3M CLN6M CLN12M | 1 | verified | 2007-01-02 | 0.9981 | EM | NDF |
-| HUF | HUF Curncy | FOREIGN_PER_USD | deliverable | HUF1M HUF3M HUF6M HUF12M | 100 | verified | 2007-01-01 | 0.9998 | EM |  |
-| IDR | IDR Curncy | FOREIGN_PER_USD | NDF | IHO1M IHO3M IHO6M IHO12M | 1 | verified | 2007-01-02 | 0.9988 | EM | NDF (ticker IHO, onshore/offshore status unconfirmed) |
-| ILS | ILS Curncy | FOREIGN_PER_USD | deliverable | ILS1M ILS3M ILS6M ILS12M | 10000 | verified | 2007-01-02 | 0.9998 | EM |  |
-| INR | INR Curncy | FOREIGN_PER_USD | NDF | IRN1M IRN3M IRN6M IRN12M | 100 | verified | 2007-01-02 | 0.9996 | EM | NDF; capital controls |
-| KRW | KRW Curncy | FOREIGN_PER_USD | NDF | KWO1M KWO3M KWO6M KWO12M | 1 | verified with explained gap | 2007-01-02 | 0.9998 | EM | NDF (ticker KWO, onshore/offshore status unconfirmed); NDF market disruption 2008 |
-| MXN | MXN Curncy | FOREIGN_PER_USD | deliverable | MXN1M MXN3M MXN6M MXN12M | 10000 | verified | 2007-01-02 | 1.0 | EM |  |
-| MYR | MYR Curncy | FOREIGN_PER_USD | deliverable | MYR1M MYR3M MYR6M MYR12M | 10000 | verified | 2007-01-04 | 0.9994 | EM | capital controls; offshore NDF restrictions from 2016-11; forward type unclear |
-| PEN | PEN Curncy | FOREIGN_PER_USD | NDF | PSN1M PSN3M PSN6M PSN12M | 10000 | verified with explained gap | 2007-01-02 | 0.9983 | EM | NDF; coarse and often stale points |
-| PHP | PHP Curncy | FOREIGN_PER_USD | unclear (likely NDF) | PHP1M PHP3M PHP6M PHP12M | 1 | verified | 2007-01-03 | 0.9985 | EM | NDF market; two forward families; primary family PHP{tenor} |
-| PHP | PHP Curncy | FOREIGN_PER_USD | unclear (likely NDF) | PHP1M PHP3M PHP6M PHP12M | 1 | verified | 2007-01-03 | 0.9985 | EM | NDF market; two forward families; primary family PHP{tenor} |
-| PLN | PLN Curncy | FOREIGN_PER_USD | deliverable | PLN1M PLN3M PLN6M PLN12M | 10000 | verified | 2007-01-02 | 1.0 | EM |  |
-| SGD | SGD Curncy | FOREIGN_PER_USD | deliverable | SGD1M SGD3M SGD6M SGD12M | 10000 | verified | 2007-01-01 | 0.9998 | EM | managed float (MAS NEER policy band) |
-| THB | THB Curncy | FOREIGN_PER_USD | deliverable | THB1M THB3M THB6M THB12M | 100 | verified | 2007-01-02 | 0.9998 | EM | onshore/offshore split (2006-2008 capital controls); local rate THBFIX is FX-implied |
-| TRY | TRY Curncy | FOREIGN_PER_USD | deliverable | TRY1M TRY3M TRY6M TRY12M | 10000 | verified | 2007-01-02 | 0.9996 | EM | currency crisis 2018-08 (large depreciation, very high carry) |
-| ZAR | ZAR Curncy | FOREIGN_PER_USD | deliverable | ZAR1M ZAR3M ZAR6M ZAR12M | 10000 | verified | 2007-01-01 | 0.9998 | EM |  |
-| PHP_PPN |  | FOREIGN_PER_USD | NDF | PPN1M PPN3M PPN6M PPN12M | 1 | verified with explained gap | 2007-01-03 |  | excluded |  |
+| currency | spot_ticker | raw_spot_quote_direction | forward_type | forward_tickers | point_scale | forward_verdict | first_forward_date | spot_bid_ask_share | proposed_group | include_from | regime_flags |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| AUD | AUD Curncy | USD_PER_FOREIGN | deliverable | AUD1W AUD1M AUD3M AUD6M AUD12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| CAD | CAD Curncy | FOREIGN_PER_USD | deliverable | CAD1W CAD1M CAD3M CAD6M CAD12M | 10000 | verified with explained gap | 2007-01-01 | 0.9998 | G10 | 2007-01-31 |  |
+| CHF | CHF Curncy | FOREIGN_PER_USD | deliverable | CHF1W CHF1M CHF3M CHF6M CHF12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 | EURCHF floor 2011-09-06 to 2015-01-15 (managed regime); default: keep, flag |
+| DKK | DKK Curncy | FOREIGN_PER_USD | deliverable | DKK1W DKK1M DKK3M DKK6M DKK12M | 10000 | verified | 2007-01-01 | 1.0 | excluded |  | ERM II peg |
+| EUR | EUR Curncy | USD_PER_FOREIGN | deliverable | EUR1W EUR1M EUR3M EUR6M EUR12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| GBP | GBP Curncy | USD_PER_FOREIGN | deliverable | GBP1W GBP1M GBP3M GBP6M GBP12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| HKD | HKD Curncy | FOREIGN_PER_USD | deliverable | HKD1W HKD1M HKD3M HKD6M HKD12M | 10000 | verified | 2007-01-01 | 1.0 | excluded |  | hard peg |
+| JPY | JPY Curncy | FOREIGN_PER_USD | deliverable | JPY1W JPY1M JPY3M JPY6M JPY12M | 100 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| NOK | NOK Curncy | FOREIGN_PER_USD | deliverable | NOK1W NOK1M NOK3M NOK6M NOK12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| NZD | NZD Curncy | USD_PER_FOREIGN | deliverable | NZD1W NZD1M NZD3M NZD6M NZD12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| SEK | SEK Curncy | FOREIGN_PER_USD | deliverable | SEK1W SEK1M SEK3M SEK6M SEK12M | 10000 | verified | 2007-01-01 | 1.0 | G10 | 2007-01-31 |  |
+| BRL | BRL Curncy | FOREIGN_PER_USD | NDF | BCN1M BCN3M BCN6M BCN12M | 10000 | verified | 2007-01-02 | 0.9998 | EM | 2007-01-31 | NDF; onshore/offshore split (IOF tax on inflows 2009-2013) |
+| CLP | CLP Curncy | FOREIGN_PER_USD | NDF | CHN1M CHN3M CHN6M CHN12M | 1 | verified | 2007-01-02 | 0.9952 | EM | 2007-01-31 | NDF |
+| CNH | CNH Curncy | FOREIGN_PER_USD | deliverable | CNH1M CNH3M CNH6M CNH12M | 10000 | verified with explained gap | 2010-08-26 | 0.9993 | EM | 2010-08-31 | offshore/onshore split; capital controls; thin market 2010-2011 |
+| CNY | CNY Curncy | FOREIGN_PER_USD | none |  |  |  |  | 0.9904 | excluded |  | managed, capital controls |
+| COP | COP Curncy | FOREIGN_PER_USD | NDF | CLN1M CLN3M CLN6M CLN12M | 1 | verified | 2007-01-02 | 0.9981 | EM | 2007-01-31 | NDF |
+| HUF | HUF Curncy | FOREIGN_PER_USD | deliverable | HUF1M HUF3M HUF6M HUF12M | 100 | verified | 2007-01-01 | 0.9998 | EM | 2007-01-31 |  |
+| IDR | IDR Curncy | FOREIGN_PER_USD | NDF | IHO1M IHO3M IHO6M IHO12M | 1 | verified | 2007-01-02 | 0.9988 | EM | 2007-01-31 | NDF (ticker IHO, onshore/offshore status unconfirmed) |
+| ILS | ILS Curncy | FOREIGN_PER_USD | deliverable | ILS1M ILS3M ILS6M ILS12M | 10000 | verified | 2007-01-02 | 0.9998 | EM | 2007-01-31 |  |
+| INR | INR Curncy | FOREIGN_PER_USD | NDF | IRN1M IRN3M IRN6M IRN12M | 100 | verified | 2007-01-02 | 0.9996 | EM | 2007-01-31 | NDF; capital controls |
+| KRW | KRW Curncy | FOREIGN_PER_USD | NDF | KWO1M KWO3M KWO6M KWO12M | 1 | verified with explained gap | 2007-01-02 | 0.9998 | EM | 2007-01-31 | NDF (ticker KWO, onshore/offshore status unconfirmed); NDF market disruption 2008 |
+| MXN | MXN Curncy | FOREIGN_PER_USD | deliverable | MXN1M MXN3M MXN6M MXN12M | 10000 | verified | 2007-01-02 | 1.0 | EM | 2007-01-31 |  |
+| MYR | MYR Curncy | FOREIGN_PER_USD | deliverable | MYR1M MYR3M MYR6M MYR12M | 10000 | verified | 2007-01-04 | 0.9994 | EM | 2007-01-31 | capital controls; offshore NDF restrictions from 2016-11; forward type unclear |
+| PEN | PEN Curncy | FOREIGN_PER_USD | NDF | PSN1M PSN3M PSN6M PSN12M | 10000 | verified with explained gap | 2007-01-02 | 0.9983 | EM | 2007-01-31 | NDF; coarse and often stale points |
+| PHP | PHP Curncy | FOREIGN_PER_USD | unclear (likely NDF) | PHP1M PHP3M PHP6M PHP12M | 1 | verified | 2007-01-03 | 0.9985 | EM | 2007-01-31 | NDF market; two forward families; primary family PHP{tenor} |
+| PLN | PLN Curncy | FOREIGN_PER_USD | deliverable | PLN1M PLN3M PLN6M PLN12M | 10000 | verified | 2007-01-02 | 1.0 | EM | 2007-01-31 |  |
+| SGD | SGD Curncy | FOREIGN_PER_USD | deliverable | SGD1M SGD3M SGD6M SGD12M | 10000 | verified | 2007-01-01 | 0.9998 | EM | 2007-01-31 | managed float (MAS NEER policy band) |
+| THB | THB Curncy | FOREIGN_PER_USD | deliverable | THB1M THB3M THB6M THB12M | 100 | verified | 2007-01-02 | 0.9998 | EM | 2008-05-30 | URR on inflows 2006-12-18 to 2008-03-03 and limits on baht lending to non-residents; offshore forward vs onshore THBFIX gap; excluded before 2008-05-30 (D0.11); local rate THBFIX is FX-implied |
+| TRY | TRY Curncy | FOREIGN_PER_USD | deliverable | TRY1M TRY3M TRY6M TRY12M | 10000 | verified | 2007-01-02 | 0.9996 | EM | 2007-01-31 | currency crisis 2018-08 (large depreciation, very high carry) |
+| ZAR | ZAR Curncy | FOREIGN_PER_USD | deliverable | ZAR1M ZAR3M ZAR6M ZAR12M | 10000 | verified | 2007-01-01 | 0.9998 | EM | 2007-01-31 |  |
+| PHP_PPN |  | FOREIGN_PER_USD | NDF | PPN1M PPN3M PPN6M PPN12M | 1 | verified with explained gap | 2007-01-03 |  | excluded |  |  |
 
 **Conversion applied:**
 - USD_PER_FOREIGN (AUD, EUR, GBP, NZD): no inversion.
@@ -170,7 +198,7 @@ All 8 mappings are accepted. `KWO` and `IHO` differ from the usual Bloomberg NDF
 | TRY | USDTRY | USDXXX | V 25R 10R 25B 10B | 1W 1M 3M 6M 1Y | 2007-01-02 | 2007-01-02 | 0.9971 | aligned = +raw |
 | ZAR | USDZAR | USDXXX | V 25R 10R 25B 10B | 1W 1M 3M 6M 1Y | 2007-01-01 | 2007-01-01 | 0.9937 | aligned = +raw |
 
-- **Options universe (PROPOSED, 21):** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK, BRL, CNH (from 2011-02-23), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB, TRY, ZAR.
+- **Options universe (LOCKED, D0.5; 21):** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK, BRL, CNH (options from 2011-02-23; in the universe from the 2011-02-28 month-end), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from 2008-05-30, D0.11), TRY, ZAR.
 - **Options but excluded from strategy universes:** DKK, HKD, CNY.
 - **No options:** CLP, COP, IDR, MYR, PEN, PHP.
 - **Full detail:** first and last dates per currency, instrument and tenor are in `outputs/tables/options_coverage.csv`.
@@ -183,6 +211,10 @@ All 8 mappings are accepted. `KWO` and `IHO` differ from the usual Bloomberg NDF
 
 | file | ticker | identification | units | frequency | first_date | last_date | confidence | reason |
 |---|---|---|---|---|---|---|---|---|
+| em_risk_long | JPEIGLSP Index | JPMorgan EMBI Global sovereign spread | bp | daily | 2007-01-01 | 2026-06-30 | confirmed | levels 151-891 pre-evaluation; peak 891 on 2008-10-24 |
+| fx_carry_benchmarks_long | DBHVBUSI Index | Deutsche Bank Currency Harvest Balanced Index (USD; G10 + EM) | index | daily | 2007-01-01 | 2026-06-30 | likely | ticker name; falls 28% from 2008-08 to 2008-10 |
+| fx_carry_benchmarks_long | DBHVG10U Index | Deutsche Bank G10 Currency Future Harvest Index (USD, excess return) | index | daily | 2007-01-01 | 2026-06-30 | likely | ticker name; falls 37% from 2007-07 to 2009-02 (G10 carry crash) |
+| fx_carry_benchmarks_long | FXCTEM8 Index | Bloomberg FX Carry Trade Index, 8 EM currencies funded in USD | index | daily | 2007-01-01 | 2026-06-30 | likely | ticker name; falls 29% from 2008-08 to 2009-03 (EM carry crash) |
 | global_risk_long | BCOM Index | Bloomberg Commodity Index | index | daily | 2007-01-03 | 2026-06-30 | confirmed | standard ticker |
 | global_risk_long | CL1 Comdty | WTI crude oil front-month future | USD/bbl | daily | 2007-01-02 | 2026-06-30 | confirmed | standard generic ticker; 140 on 2008-06-30 |
 | global_risk_long | CO1 Comdty | Brent crude oil front-month future | USD/bbl | daily | 2007-01-02 | 2026-06-30 | confirmed | standard generic ticker |
@@ -202,10 +234,7 @@ All 8 mappings are accepted. `KWO` and `IHO` differ from the usual Bloomberg NDF
 | global_risk_long | USYC2Y10 Index | US 2s10s Treasury curve slope (10Y minus 2Y) | bp | daily | 2007-01-02 | 2026-06-30 | confirmed | equals (USGG10YR - USGG2YR) x 100 approximately |
 | global_risk_long | VIX Index | CBOE VIX, S&P 500 30-day implied vol | vol points | daily | 2007-01-03 | 2026-06-30 | confirmed | standard ticker; levels 14-80 pre-evaluation, peaks 2008 and 2020 |
 | global_risk_long | XAU Curncy | Gold spot | USD/oz | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker; ~925 mid-2008 |
-| macro_market_proxies_long | BCOM Index | Bloomberg Commodity Index | index | daily | 2007-01-03 | 2026-06-30 | confirmed | standard ticker |
 | macro_market_proxies_long | BFCIUS Index | Bloomberg US Financial Conditions Index | std devs | daily | 2007-01-01 | 2026-06-29 | confirmed | standard ticker; deeply negative in 2008 |
-| macro_market_proxies_long | CL1 Comdty | WTI crude oil front-month future | USD/bbl | daily | 2007-01-02 | 2026-06-30 | confirmed | standard generic ticker; 140 on 2008-06-30 |
-| macro_market_proxies_long | CO1 Comdty | Brent crude oil front-month future | USD/bbl | daily | 2007-01-02 | 2026-06-30 | confirmed | standard generic ticker |
 | macro_market_proxies_long | CPI YOY Index | US CPI-U all items, year-over-year | % | monthly | 2007-01-31 | 2026-05-31 | confirmed | standard ticker; monthly, 5.0 for June 2008 |
 | macro_market_proxies_long | CPURNSA Index | US CPI-U all items, not seasonally adjusted, index level | index (1982-84=100) | monthly | 2007-01-31 | 2026-05-31 | confirmed | standard ticker; 218.8 for June 2008 |
 | macro_market_proxies_long | FEDL01 Index | US effective federal funds rate | % | daily | 2007-01-02 | 2026-06-29 | confirmed | standard ticker; 0.09 end-2012, 1.55 end-2019 |
@@ -220,21 +249,13 @@ All 8 mappings are accepted. `KWO` and `IHO` differ from the usual Bloomberg NDF
 | macro_market_proxies_long | GJGB2 Index | Japan govt 2Y generic yield | % | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker |
 | macro_market_proxies_long | GUKG10 Index | UK govt 10Y generic yield | % | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker |
 | macro_market_proxies_long | GUKG2 Index | UK govt 2Y generic yield | % | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker |
-| macro_market_proxies_long | HG1 Comdty | COMEX copper front-month future | USc/lb | daily | 2007-01-02 | 2026-06-30 | confirmed | standard generic ticker; ~390 mid-2008 |
 | macro_market_proxies_long | M2% YOY Index | US M2 money stock, year-over-year | % | monthly | 2007-01-31 | 2026-05-31 | likely | ticker name; monthly; plausible values |
 | macro_market_proxies_long | SOFRRATE Index | Secured Overnight Financing Rate | % | daily | 2018-04-02 | 2026-06-29 | confirmed | standard ticker; starts 2018-04-02 (SOFR launch) |
-| macro_market_proxies_long | USGG10YR Index | US Treasury 10Y generic yield | % | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker |
-| macro_market_proxies_long | USGG2YR Index | US Treasury 2Y generic yield | % | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker |
-| macro_market_proxies_long | XAU Curncy | Gold spot | USD/oz | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker; ~925 mid-2008 |
-| em_risk_long | JPEIGLSP Index | JPMorgan EMBI Global sovereign spread | bp | daily | 2007-01-01 | 2026-06-30 | confirmed | levels 151-891 pre-evaluation; peak 891 on 2008-10-24 |
-| fx_carry_benchmarks_long | DBHVBUSI Index | Deutsche Bank Currency Harvest Balanced Index (USD; G10 + EM) | index | daily | 2007-01-01 | 2026-06-30 | likely | ticker name; falls 28% from 2008-08 to 2008-10 |
-| fx_carry_benchmarks_long | DBHVG10U Index | Deutsche Bank G10 Currency Future Harvest Index (USD, excess return) | index | daily | 2007-01-01 | 2026-06-30 | likely | ticker name; falls 37% from 2007-07 to 2009-02 (G10 carry crash) |
-| fx_carry_benchmarks_long | FXCTEM8 Index | Bloomberg FX Carry Trade Index, 8 EM currencies funded in USD | index | daily | 2007-01-01 | 2026-06-30 | likely | ticker name; falls 29% from 2008-08 to 2009-03 (EM carry crash) |
 | usd_riskfree_long | USGG3M Index | US Treasury 3M bill generic yield | % | daily | 2007-01-01 | 2026-06-30 | confirmed | standard ticker; 1.73 mid-2008, 0.04 end-2012 |
 
 **Duplicates:** BCOM, CL1, CO1, HG1, USGG10YR, USGG2YR and XAU appear in both `global_risk_long` and `macro_market_proxies_long`. They are identical on every overlapping pre-evaluation day (maximum difference 0). The `global_risk_long` copy is kept.
 
-**Publication lags (PROPOSED):**
+**Publication lags (LOCKED, D0.9):**
 | Series | Date stamp | Lag | First usable month-end for reference month $m$ |
 |---|---|---|---|
 | CPI YoY (`CPI YOY`), CPI NSA (`CPURNSA`) | calendar month-end of $m$ | 1 month | end of $m+1$ (BLS releases mid-month) |
@@ -263,13 +284,48 @@ The `ceased_before_sample_end` flag marks any series whose last date is before 2
 | ADBB12M Curncy | AUD | IBOR | 12M | AUD bank bill rate 12M | likely | g10_interest_rates_long | 2007-01-31 | 2026-06-30 | False |
 | ADBB1M Curncy | AUD | IBOR | 1M | AUD bank bill rate (BBSW) 1M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | ADBB3M Curncy | AUD | IBOR | 3M | AUD bank bill rate (BBSW) 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| ADDR1Z Curncy | AUD | deposit | 1W | AUD deposit rate 1W | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | ADSO1Z Curncy | AUD | OIS | 1W | AUD OIS 1W | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | ADSOA Curncy | AUD | OIS | 1M | AUD OIS 1M | likely | g10_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
 | ADSOC Curncy | AUD | OIS | 3M | AUD OIS 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | ADSOF Curncy | AUD | OIS | 6M | AUD OIS 6M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
+| ADDR1Z Curncy | AUD | deposit | 1W | AUD deposit rate 1W | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | BCCDIO Curncy | BRL | overnight | ON | Brazil CDI overnight rate | likely | em_interest_rates_long | 2007-01-02 | 2015-12-15 | True |
+| BZSTSETA Index | BRL | policy | ON | Brazil Selic target rate | confirmed | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
 | BCSWAPD Curncy | BRL | swap | unknown | Brazil pre-DI swap rate (tenor unknown) | unknown | em_interest_rates_long | 2009-09-30 | 2016-02-22 | True |
+| CDOR01 Index | CAD | IBOR | 1M | CAD CDOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2024-06-28 | True |
+| CDOR03 Index | CAD | IBOR | 3M | CAD CDOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2024-06-28 | True |
+| CDOR12 Index | CAD | IBOR | 12M | CAD CDOR 12M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-05-14 | True |
+| CDSO1Z Curncy | CAD | OIS | 1W | CAD OIS (CORRA) 1W | likely | g10_interest_rates_long | 2007-10-02 | 2026-06-30 | False |
+| CDSOA Curncy | CAD | OIS | 1M | CAD OIS (CORRA) 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| CDSOC Curncy | CAD | OIS | 3M | CAD OIS (CORRA) 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| CDSOF Curncy | CAD | OIS | 6M | CAD OIS (CORRA) 6M | likely | g10_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
+| SF0001M Index | CHF | IBOR | 1M | CHF LIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
+| SF0001W Index | CHF | IBOR | 1W | CHF LIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
+| SF0003M Index | CHF | IBOR | 3M | CHF LIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
+| SF0012M Index | CHF | IBOR | 12M | CHF LIBOR 12M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
+| SFSNTA Curncy | CHF | OIS | 1M | CHF SARON OIS 1M | likely | g10_interest_rates_long | 2017-08-02 | 2026-06-30 | False |
+| SFSNTC Curncy | CHF | OIS | 3M | CHF OIS 3M (TOIS/SARON) | likely | g10_interest_rates_long | 2009-09-22 | 2026-06-30 | False |
+| SFSNTF Curncy | CHF | OIS | 6M | CHF OIS 6M (TOIS/SARON) | likely | g10_interest_rates_long | 2009-09-22 | 2026-06-30 | False |
+| CLTN30DS Curncy | CLP | local money market | 1M | Chile 30-day rate, quoted per month (best guess) | unknown | em_interest_rates_long | 2007-01-02 | 2010-05-14 | True |
+| CHSWP1 Index | CLP | swap | 1Y | Chile camara (OIS) swap 1Y | likely | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| CHSWPC Index | CLP | swap | 3M | Chile camara (OIS) swap 3M | likely | em_interest_rates_long | 2007-01-04 | 2026-06-30 | False |
+| SHIF1M Index | CNY | IBOR | 1M | China SHIBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| SHIF3M Index | CNY | IBOR | 3M | China SHIBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| DTF RATE Index | COP | deposit | 3M | Colombia DTF 90-day deposit rate | likely | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
+| COMM1YR Index | COP | local money market | 1Y | Colombia 1Y rate (best guess) | unknown | em_interest_rates_long | 2007-01-02 | 2026-06-24 | True |
+| CORRRMIN Index | COP | policy | ON | Colombia central bank minimum repo (policy) rate | confirmed | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
+| CIBO01M Index | DKK | IBOR | 1M | DKK CIBOR 1M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
+| CIBO03M Index | DKK | IBOR | 3M | DKK CIBOR 3M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
+| EUR001M Index | EUR | IBOR | 1M | EURIBOR 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| EUR001W Index | EUR | IBOR | 1W | EURIBOR 1W | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| EUR003M Index | EUR | IBOR | 3M | EURIBOR 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| EUR012M Index | EUR | IBOR | 12M | EURIBOR 12M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| EESWEA Curncy | EUR | OIS | 1M | EUR ESTR OIS 1M (pre-2019 history likely EONIA-based) | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| EESWEC Curncy | EUR | OIS | 3M | EUR ESTR OIS 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| EESWEF Curncy | EUR | OIS | 6M | EUR ESTR OIS 6M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| EUSWE1Z Curncy | EUR | OIS | 1W | EUR EONIA OIS 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
+| EUSWEA Curncy | EUR | OIS | 1M | EUR EONIA OIS 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
+| EUSWEC Curncy | EUR | OIS | 3M | EUR EONIA OIS 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
 | BP0001M Index | GBP | IBOR | 1M | GBP LIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2023-03-31 | True |
 | BP0001W Index | GBP | IBOR | 1W | GBP LIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
 | BP0003M Index | GBP | IBOR | 3M | GBP LIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2024-03-28 | True |
@@ -278,49 +334,23 @@ The `ceased_before_sample_end` flag marks any series whose last date is before 2
 | BPSWSA Curncy | GBP | OIS | 1M | GBP SONIA OIS 1M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | BPSWSC Curncy | GBP | OIS | 3M | GBP SONIA OIS 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | BPSWSF Curncy | GBP | OIS | 6M | GBP SONIA OIS 6M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| BUBOR01M Index | HUF | IBOR | 1M | Hungary BUBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| BUBOR03M Index | HUF | IBOR | 3M | Hungary BUBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| BZSTSETA Index | BRL | policy | ON | Brazil Selic target rate | confirmed | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
-| CDOR01 Index | CAD | IBOR | 1M | CAD CDOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2024-06-28 | True |
-| CDOR03 Index | CAD | IBOR | 3M | CAD CDOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2024-06-28 | True |
-| CDOR12 Index | CAD | IBOR | 12M | CAD CDOR 12M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-05-14 | True |
-| CDSO1Z Curncy | CAD | OIS | 1W | CAD OIS (CORRA) 1W | likely | g10_interest_rates_long | 2007-10-02 | 2026-06-30 | False |
-| CDSOA Curncy | CAD | OIS | 1M | CAD OIS (CORRA) 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| CDSOC Curncy | CAD | OIS | 3M | CAD OIS (CORRA) 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| CDSOF Curncy | CAD | OIS | 6M | CAD OIS (CORRA) 6M | likely | g10_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
-| CHSWP1 Index | CLP | swap | 1Y | Chile camara (OIS) swap 1Y | likely | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| CHSWPC Index | CLP | swap | 3M | Chile camara (OIS) swap 3M | likely | em_interest_rates_long | 2007-01-04 | 2026-06-30 | False |
-| CIBO01M Index | DKK | IBOR | 1M | DKK CIBOR 1M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
-| CIBO03M Index | DKK | IBOR | 3M | DKK CIBOR 3M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
-| CLTN30DS Curncy | CLP | local money market | 1M | Chile 30-day rate, quoted per month (best guess) | unknown | em_interest_rates_long | 2007-01-02 | 2010-05-14 | True |
-| COMM1YR Index | COP | local money market | 1Y | Colombia 1Y rate (best guess) | unknown | em_interest_rates_long | 2007-01-02 | 2026-06-24 | False |
-| CORRRMIN Index | COP | policy | ON | Colombia central bank minimum repo (policy) rate | confirmed | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| DTF RATE Index | COP | deposit | 3M | Colombia DTF 90-day deposit rate | likely | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| EESWEA Curncy | EUR | OIS | 1M | EUR ESTR OIS 1M (pre-2019 history likely EONIA-based) | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| EESWEC Curncy | EUR | OIS | 3M | EUR ESTR OIS 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| EESWEF Curncy | EUR | OIS | 6M | EUR ESTR OIS 6M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| EUR001M Index | EUR | IBOR | 1M | EURIBOR 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| EUR001W Index | EUR | IBOR | 1W | EURIBOR 1W | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| EUR003M Index | EUR | IBOR | 3M | EURIBOR 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| EUR012M Index | EUR | IBOR | 12M | EURIBOR 12M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| EUSWE1Z Curncy | EUR | OIS | 1W | EUR EONIA OIS 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| EUSWEA Curncy | EUR | OIS | 1M | EUR EONIA OIS 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| EUSWEC Curncy | EUR | OIS | 3M | EUR EONIA OIS 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| GIND3M Index | INR | T-bill | 3M | India 3M T-bill yield | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| HIHD01M Index | HKD | IBOR | 1M | HKD HIBOR 1M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
+| HIHD03M Index | HKD | IBOR | 3M | HKD HIBOR 3M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
 | HDDRA Curncy | HKD | deposit | 1M | HKD deposit rate 1M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | HDDRC Curncy | HKD | deposit | 3M | HKD deposit rate 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | HDDRF Curncy | HKD | deposit | 6M | HKD deposit rate 6M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| HIHD01M Index | HKD | IBOR | 1M | HKD HIBOR 1M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
-| HIHD03M Index | HKD | IBOR | 3M | HKD HIBOR 3M | confirmed | g10_rates_gaps_long | 2007-01-01 | 2026-06-30 | False |
-| IDBIRATE Index | IDR | policy | ON | Bank Indonesia BI Rate | confirmed | em_interest_rates_long | 2007-01-04 | 2016-07-21 | True |
+| BUBOR01M Index | HUF | IBOR | 1M | Hungary BUBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| BUBOR03M Index | HUF | IBOR | 3M | Hungary BUBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| JIIN1M Index | IDR | IBOR | 1M | Indonesia JIBOR 1M | likely | em_interest_rates_long | 2007-01-02 | 2025-12-31 | True |
 | IDRE1MO Index | IDR | local money market | 1M | Indonesia 1M rate (best guess: IDR 1M reference rate) | unknown | em_interest_rates_long | 2012-04-02 | 2026-06-30 | False |
+| IDBIRATE Index | IDR | policy | ON | Bank Indonesia BI Rate | confirmed | em_interest_rates_long | 2007-01-04 | 2016-07-21 | True |
 | IHSWOOA Curncy | IDR | swap | unknown | IDR swap or OIS (best guess) | unknown | em_interest_rates_long | 2007-01-24 | 2026-06-30 | False |
+| TELBOR01M Index | ILS | IBOR | 1M | Israel TELBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| TELBOR03M Index | ILS | IBOR | 3M | Israel TELBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
 | IRSWOA Curncy | INR | OIS | 1M | INR OIS (MIBOR) 1M | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
 | IRSWOC Curncy | INR | OIS | 3M | INR OIS (MIBOR) 3M | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| JIBA12M Index | ZAR | IBOR | 12M | South Africa JIBAR 12M | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| JIBA1M Index | ZAR | IBOR | 1M | South Africa JIBAR 1M | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| JIBA3M Index | ZAR | IBOR | 3M | South Africa JIBAR 3M | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| JIIN1M Index | IDR | IBOR | 1M | Indonesia JIBOR 1M | likely | em_interest_rates_long | 2007-01-02 | 2025-12-31 | True |
+| GIND3M Index | INR | T-bill | 3M | India 3M T-bill yield | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| NSERO Index | INR | overnight | ON | India NSE overnight MIBOR | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
 | JY0001M Index | JPY | IBOR | 1M | JPY LIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2022-12-30 | True |
 | JY0001W Index | JPY | IBOR | 1W | JPY LIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
 | JY0003M Index | JPY | IBOR | 3M | JPY LIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2022-12-30 | True |
@@ -329,17 +359,20 @@ The `ceased_before_sample_end` flag marks any series whose last date is before 2
 | JYSOA Curncy | JPY | OIS | 1M | JPY OIS (TONA) 1M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | JYSOC Curncy | JPY | OIS | 3M | JPY OIS (TONA) 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | JYSOF Curncy | JPY | OIS | 6M | JPY OIS (TONA) 6M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| KLIB1M Index | MYR | IBOR | 1M | Malaysia KLIBOR 1M | likely | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
-| KLIB3M Index | MYR | IBOR | 3M | Malaysia KLIBOR 3M | likely | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
-| KOCRD Index | KRW | overnight | ON | Korea overnight call rate | likely | em_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| KRBO1M Index | KRW | IBOR | 1M | Korea KORIBOR 1M | likely | em_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
+| KRBO1M Index | KRW | IBOR | 1M | Korea KORIBOR 1M | likely | em_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
 | KWCDC Index | KRW | local money market | 3M | Korea 91-day CD rate | likely | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| KOCRD Index | KRW | overnight | ON | Korea overnight call rate | likely | em_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
 | KWSWO1 Index | KRW | swap | 1Y | KRW interest rate swap 1Y | likely | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| MPSW1A Index | MXN | swap | unknown | Mexico TIIE swap, short tenor (best guess) | unknown | em_interest_rates_long | 2009-09-30 | 2024-12-31 | True |
-| MPSWC Index | MXN | swap | 3M | Mexico TIIE swap 3M (best guess) | unknown | em_interest_rates_long | 2009-09-30 | 2024-12-31 | True |
-| MRSWQO1 Index | MYR | swap | 1Y | MYR interest rate swap 1Y | likely | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
 | MXIBTIIE Index | MXN | IBOR | 1M | Mexico TIIE 28-day interbank rate | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | MXONBR Index | MXN | policy | ON | Banxico overnight target rate | confirmed | em_interest_rates_long | 2008-01-18 | 2026-06-30 | False |
+| MPSW1A Index | MXN | swap | unknown | Mexico TIIE swap, short tenor (best guess) | unknown | em_interest_rates_long | 2009-09-30 | 2024-12-31 | True |
+| MPSWC Index | MXN | swap | 3M | Mexico TIIE swap 3M (best guess) | unknown | em_interest_rates_long | 2009-09-30 | 2024-12-31 | True |
+| KLIB1M Index | MYR | IBOR | 1M | Malaysia KLIBOR 1M | likely | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
+| KLIB3M Index | MYR | IBOR | 3M | Malaysia KLIBOR 3M | likely | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
+| MRSWQO1 Index | MYR | swap | 1Y | MYR interest rate swap 1Y | likely | em_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
+| NIBOR1M Index | NOK | IBOR | 1M | NOK NIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| NIBOR1W Index | NOK | IBOR | 1W | NOK NIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| NIBOR3M Index | NOK | IBOR | 3M | NOK NIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
 | NDBB12M Curncy | NZD | IBOR | 12M | NZD bank bill 12M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | NDBB1M Curncy | NZD | IBOR | 1M | NZD bank bill 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | NDBB3M Curncy | NZD | IBOR | 3M | NZD bank bill 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
@@ -347,38 +380,22 @@ The `ceased_before_sample_end` flag marks any series whose last date is before 2
 | NDSOA Curncy | NZD | OIS | 1M | NZD OIS 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | NDSOC Curncy | NZD | OIS | 3M | NZD OIS 3M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | NDSOF Curncy | NZD | OIS | 6M | NZD OIS 6M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| NIBOR1M Index | NOK | IBOR | 1M | NOK NIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| NIBOR1W Index | NOK | IBOR | 1W | NOK NIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| NIBOR3M Index | NOK | IBOR | 3M | NOK NIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| NSERO Index | INR | overnight | ON | India NSE overnight MIBOR | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| PPSWO1 Index | PHP | swap | 1Y | PHP interest rate swap 1Y | likely | em_interest_rates_long | 2011-05-04 | 2023-06-30 | True |
-| PRBOPRB1 Index | unknown (PHP or PEN) | local money market | 1M | Unknown Philippine or Peruvian 1M rate | unknown | em_interest_rates_long | 2007-01-02 | 2021-07-15 | True |
-| PRBOPRB3 Index | unknown (PHP or PEN) | local money market | 3M | Unknown Philippine or Peruvian 3M rate | unknown | em_interest_rates_long | 2007-01-02 | 2021-07-15 | True |
-| PRBOPRBI Index | unknown (PHP or PEN) | local money market | ON | Unknown Philippine or Peruvian overnight/interbank rate | unknown | em_interest_rates_long | 2007-01-02 | 2021-07-15 | True |
+| PRRRONUS Index | PEN | policy | ON | Peru BCRP reference (policy) rate | confirmed | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | PREF1MO Index | PHP | FX-implied | 1M | Philippines PHIREF 1M (FX-implied interbank reference rate) | likely | em_interest_rates_long | 2007-01-02 | 2023-06-30 | True |
 | PREF3MO Index | PHP | FX-implied | 3M | Philippines PHIREF 3M | likely | em_interest_rates_long | 2007-01-02 | 2023-06-30 | True |
-| PRRRONUS Index | PEN | policy | ON | Peru BCRP reference (policy) rate | confirmed | em_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| SDSOAA Curncy | SGD | OIS | 1M | SGD SORA OIS 1M (best guess) | unknown | g10_interest_rates_long | 2020-05-07 | 2026-06-30 | False |
-| SDSOAC Curncy | SGD | OIS | 3M | SGD SORA OIS 3M (best guess) | unknown | g10_interest_rates_long | 2020-05-07 | 2026-06-30 | False |
-| SDSOAF Curncy | SGD | OIS | 6M | SGD SORA OIS 6M (best guess) | unknown | g10_interest_rates_long | 2020-05-07 | 2026-06-30 | False |
-| SF0001M Index | CHF | IBOR | 1M | CHF LIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| SF0001W Index | CHF | IBOR | 1W | CHF LIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| SF0003M Index | CHF | IBOR | 3M | CHF LIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| SF0012M Index | CHF | IBOR | 12M | CHF LIBOR 12M | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
-| SFSNTA Curncy | CHF | OIS | 1M | CHF SARON OIS 1M | likely | g10_interest_rates_long | 2017-08-02 | 2026-06-30 | False |
-| SFSNTC Curncy | CHF | OIS | 3M | CHF OIS 3M (TOIS/SARON) | likely | g10_interest_rates_long | 2009-09-22 | 2026-06-30 | False |
-| SFSNTF Curncy | CHF | OIS | 6M | CHF OIS 6M (TOIS/SARON) | likely | g10_interest_rates_long | 2009-09-22 | 2026-06-30 | False |
-| SHIF1M Index | CNY | IBOR | 1M | China SHIBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| SHIF3M Index | CNY | IBOR | 3M | China SHIBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| PPSWO1 Index | PHP | swap | 1Y | PHP interest rate swap 1Y | likely | em_interest_rates_long | 2011-05-04 | 2023-06-30 | True |
+| WIBR1M Index | PLN | IBOR | 1M | Poland WIBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| WIBR3M Index | PLN | IBOR | 3M | Poland WIBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| STIB1M Index | SEK | IBOR | 1M | SEK STIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| STIB1W Index | SEK | IBOR | 1W | SEK STIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
+| STIB3M Index | SEK | IBOR | 3M | SEK STIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | True |
 | SKSWTN1Z Curncy | SEK | OIS | 1W | SEK STINA (tom-next) OIS 1W | likely | g10_interest_rates_long | 2008-09-15 | 2026-06-30 | False |
 | SKSWTNA Curncy | SEK | OIS | 1M | SEK STINA OIS 1M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | SKSWTNC Curncy | SEK | OIS | 3M | SEK STINA OIS 3M | likely | g10_interest_rates_long | 2007-01-03 | 2026-06-30 | False |
 | SKSWTNF Curncy | SEK | OIS | 6M | SEK STINA OIS 6M | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
-| STIB1M Index | SEK | IBOR | 1M | SEK STIBOR 1M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| STIB1W Index | SEK | IBOR | 1W | SEK STIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| STIB3M Index | SEK | IBOR | 3M | SEK STIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2026-06-29 | False |
-| TELBOR01M Index | ILS | IBOR | 1M | Israel TELBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| TELBOR03M Index | ILS | IBOR | 3M | Israel TELBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| SDSOAA Curncy | SGD | OIS | 1M | SGD SORA OIS 1M (best guess) | unknown | g10_interest_rates_long | 2020-05-07 | 2026-06-30 | False |
+| SDSOAC Curncy | SGD | OIS | 3M | SGD SORA OIS 3M (best guess) | unknown | g10_interest_rates_long | 2020-05-07 | 2026-06-30 | False |
+| SDSOAF Curncy | SGD | OIS | 6M | SGD SORA OIS 6M (best guess) | unknown | g10_interest_rates_long | 2020-05-07 | 2026-06-30 | False |
 | THFX1M Index | THB | FX-implied | 1M | Thailand THBFIX 1M (FX-swap-implied rate) | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
 | THFX3M Index | THB | FX-implied | 3M | Thailand THBFIX 3M | likely | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
 | TRLIB1M Index | TRY | IBOR | 1M | Turkey TRLIBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
@@ -387,15 +404,19 @@ The `ceased_before_sample_end` flag marks any series whose last date is before 2
 | US0001W Index | USD | IBOR | 1W | USD LIBOR 1W | confirmed | g10_interest_rates_long | 2007-01-02 | 2021-12-31 | True |
 | US0003M Index | USD | IBOR | 3M | USD LIBOR 3M | confirmed | g10_interest_rates_long | 2007-01-02 | 2024-09-30 | True |
 | US0012M Index | USD | IBOR | 12M | USD LIBOR 12M | confirmed | g10_interest_rates_long | 2007-01-02 | 2023-06-30 | True |
-| USGG3M Index | USD | T-bill | 3M | US Treasury 3M bill generic yield | confirmed | usd_riskfree_long | 2007-01-01 | 2026-06-30 | False |
 | USOSFRA Curncy | USD | OIS | 1M | USD SOFR OIS 1M (pre-2018 history is a backfill) | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | USOSFRC Curncy | USD | OIS | 3M | USD SOFR OIS 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | USOSFRF Curncy | USD | OIS | 6M | USD SOFR OIS 6M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | USSO1Z Curncy | USD | OIS | 1W | USD OIS (fed funds) 1W | likely | g10_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
 | USSOA Curncy | USD | OIS | 1M | USD OIS (fed funds) 1M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
 | USSOC Curncy | USD | OIS | 3M | USD OIS (fed funds) 3M | likely | g10_interest_rates_long | 2007-01-01 | 2026-06-30 | False |
-| WIBR1M Index | PLN | IBOR | 1M | Poland WIBOR 1M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
-| WIBR3M Index | PLN | IBOR | 3M | Poland WIBOR 3M | confirmed | em_onshore_rates_long | 2007-01-01 | 2026-06-30 | False |
+| USGG3M Index | USD | T-bill | 3M | US Treasury 3M bill generic yield | confirmed | usd_riskfree_long | 2007-01-01 | 2026-06-30 | False |
+| JIBA12M Index | ZAR | IBOR | 12M | South Africa JIBAR 12M | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| JIBA1M Index | ZAR | IBOR | 1M | South Africa JIBAR 1M | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| JIBA3M Index | ZAR | IBOR | 3M | South Africa JIBAR 3M | confirmed | em_interest_rates_long | 2007-01-02 | 2026-06-30 | False |
+| PRBOPRB1 Index | unknown (PHP or PEN) | local money market | 1M | Unknown Philippine or Peruvian 1M rate | unknown | em_interest_rates_long | 2007-01-02 | 2021-07-15 | True |
+| PRBOPRB3 Index | unknown (PHP or PEN) | local money market | 3M | Unknown Philippine or Peruvian 3M rate | unknown | em_interest_rates_long | 2007-01-02 | 2021-07-15 | True |
+| PRBOPRBI Index | unknown (PHP or PEN) | local money market | ON | Unknown Philippine or Peruvian overnight/interbank rate | unknown | em_interest_rates_long | 2007-01-02 | 2021-07-15 | True |
 
 `unknown (PHP or PEN)`: `PRBOPRB1`, `PRBOPRB3` and `PRBOPRBI` (levels 4.1 to 7.1, ending 2021-07-15) match neither the BSP nor the BCRP policy rate. They are not used.
 
@@ -486,4 +507,29 @@ Columns:
 - `tenor`: ON, 1W, 1M, 3M, 6M, 12M, 1Y, or unknown;
 - `source_file`.
 
-Weekend rows are dropped. Per-series metadata is in `outputs/tables/rates_metadata.csv`.
+Weekend rows are dropped. Per-series metadata (description, dates, cessation) is in `outputs/tables/series_master.csv`.
+
+## 8. Universe membership (`outputs/tables/currency_metadata.csv`; decisions D0.5 and D0.11)
+
+One row per panel currency code (31 rows, including the reference-only `PHP_PPN`). Stage 1 builds its universes from this table.
+
+| Column | Meaning |
+|---|---|
+| `currency` | panel currency code |
+| `file_of_origin` | raw FX file |
+| `proposed_group` | `G10`, `EM` or `excluded` (LOCKED, D0.5; the column name is kept from Stage 0) |
+| `raw_spot_quote_direction` | `USD_PER_FOREIGN` or `FOREIGN_PER_USD` as delivered |
+| `forward_type`, `forward_family`, `forward_tickers`, `point_scale`, `forward_verdict` | forward facts (D0.7) |
+| `option_ticker_direction`, `option_coverage_atm_1m` | option pattern and 1M ATM vol date range |
+| `in_options_universe` | True for the 21 options-universe currencies |
+| `regime_flags` | pegs, managed bands, capital controls, onshore/offshore splits, known episodes |
+| `first_forward_date` | first date with both spot and a 1M forward |
+| `proposed_inclusion_rule`, `reason` | the rule in words and why |
+| **`include_from`** | first eligible month-end for the FX universes (Revision 1). 2007-01-31 for most currencies (first month-end with spot and 1M forward PX_LAST under the month-end rule), **CNH 2010-08-31**, **THB 2008-05-30** ($T_{	ext{THB}}$, D0.11). Empty for excluded currencies. |
+| **`include_to`** | last eligible month-end; empty means open (no currency has an end date under the LOCKED rules) |
+| **`options_from`** | first eligible month-end for the options universe: the later of `include_from` and the first month-end with a 1M ATM vol (CNH 2011-02-28, THB 2008-05-30, others 2007-01-31). Empty if not in the options universe. |
+| **`robustness_checks`** | Stage 1 robustness checks: MYR "drop from 2016-11-30", PEN "drop entirely", CHF "exclude 2011-09 to 2015-01" |
+
+A currency is in a universe at month-end $t$ if `include_from` ≤ $t$ and (`include_to` is empty or $t$ ≤ `include_to`).
+
+**THB start date (D0.11):** THB is excluded from all strategy universes before **2008-05-30**. Its 3M forward-implied differential diverged from the onshore THBFIX-implied one by 3 to 10 pp per month during the 2007 capital controls; the monthly median gap was below 1.0 pp in 2008-03, 2008-04 and 2008-05 (`outputs/tables/thb_gap_monthly.csv`). The CIP gap screen (D0.12, `outputs/tables/cip_gap_episodes.csv`) flags a second THB episode in 2008-09 to 2009-04 that is not excluded under the LOCKED rule.
