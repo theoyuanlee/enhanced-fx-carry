@@ -23,6 +23,9 @@ For each stage:
 3. **Self-review.** Theo reads the notebooks and explains each one in his own words. Anything he cannot explain is flagged.
 4. **Review.** Theo gives his evaluation in chat. Claude re-reads the updated repo (all changed notebooks, not just summaries), checks for bugs, look-ahead, inconsistencies, and methodological issues, then decides: revise (with a revision prompt) or advance.
 5. **Log.** Theo updates `docs/decision_log.md` with what was done, key results, decisions made, and why, then commits.
+6. **Chat records.** At the end of each stage's chat, Claude writes two updates in English and Theo commits them:
+   - `docs/handoff_notes.md` (current state, rewritten each stage): progress, housekeeping items, review points for the next chat, Theo's working preferences.
+   - `docs/discussion_log.md` (history, append-only): one entry per stage with the questions Theo raised, answers and reasoning, decisions and who proposed them, alternatives rejected, open items. Earlier entries are never edited. This preserves the reasoning behind the project independently of any chat account.
 
 **Chat prompt templates (in Chinese):**
 
@@ -57,7 +60,8 @@ enhanced-fx-carry/
 │   ├── data_dictionary.md    # Produced in Stage 0
 │   ├── methods_notes.md      # Plain-English notes on each method, appended every stage
 │   ├── artifact_registry.md  # Every output: producer, consumers, status, versions
-│   └── handoff_notes.md      # Context carried between chats (housekeeping, review points, preferences)
+│   ├── discussion_log.md     # Append-only history: questions, reasoning, alternatives from each stage's chat
+│   └── handoff_notes.md      # Current state for the next chat, rewritten each stage (housekeeping, review points, preferences)
 ├── data/                     # Gitignored. Bloomberg data stays local only.
 │   ├── raw/
 │   ├── interim/              # Raw files combined by category (D0.13); read only by notebook 01

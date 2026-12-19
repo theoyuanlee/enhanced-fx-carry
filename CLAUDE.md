@@ -16,7 +16,7 @@ The owner (Theo) must be able to understand every line and every number. Clarity
 - `src/`: small shared modules (`data.py`, `signals.py`, `backtest.py`, `metrics.py`, `stats.py`).
 - `notebooks/`: sequential, numbered (`00_...`, `01_...`). Each notebook does one thing.
 - `outputs/tables/` (CSV), `outputs/figures/` (PNG), `outputs/stage_X_summary.md`.
-- `docs/`: `outline.md`, `decision_log.md`, `data_dictionary.md`, `methods_notes.md`, `artifact_registry.md`.
+- `docs/`: `outline.md`, `decision_log.md`, `data_dictionary.md`, `methods_notes.md`, `artifact_registry.md`, `handoff_notes.md`, `discussion_log.md`. The last two are written from the chat side; read them for context but do not edit them.
 
 ## Code style
 
