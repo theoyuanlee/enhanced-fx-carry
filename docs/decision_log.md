@@ -9,7 +9,7 @@ One entry per stage, in the format of `docs/outline.md` Section 7.
 
 ## Stage 0: Repository setup, data inventory, design lock
 
-**Date:** 2026-12-18 (initial run); decisions locked by Theo on 2026-12-18; Revision 1 completed; D0.11 revised and D0.12 extended by Theo on 2026-12-18; Revision 2 pending.
+**Date:** 2026-12-18 (initial run); decisions locked by Theo on 2026-12-18; Revision 1 completed; D0.11 revised and D0.12 extended by Theo on 2026-12-18; Revision 2 completed 2026-12-19.
 
 **What was done:**
 - Set up the repository.
@@ -17,7 +17,7 @@ One entry per stage, in the format of `docs/outline.md` Section 7.
 - Cleaned, converted and verified the FX, options, macro and rates data, and saved six processed panels (notebook 01).
 - Wrote the data dictionary, methods notes and artifact registry.
 - Revision 1 (completed): restructured notebook 00 by data category with an interim data layer; investigated THB onshore/offshore separation; added a time-series CIP gap screen for all currencies. The processed panels are unchanged (regression check: 0 differing cells).
-- Revision 2 (pending): apply the revised D0.11 (THB start date 2009-07-31); record Theo's class decisions on the CIP gap episodes; minor fixes to `currency_metadata.csv` and `series_master.csv`.
+- Revision 2 (completed): applied the revised D0.11 (THB start date 2009-07-31); recorded Theo's class decisions on the CIP gap episodes; minor fixes to `currency_metadata.csv` and `series_master.csv`. The processed panels are still unchanged (0 differing cells).
 
 No returns, portfolios or strategy metrics were computed.
 
@@ -235,4 +235,126 @@ The onshore swap-implied differential (THBFIX minus USD LIBOR) stayed close to t
 
   Any evaluation-period CIP or rate analysis must use OIS or SOFR, because LIBOR stops in 2021 to 2024. PHIREF stops in 2023-06.
 
+**Gate status (outline Section 6, Stage 0):**
+- *Quote conventions verified with spot checks on several currency pairs:* **satisfied** (11 known-event checks, worked inversion examples, RR sign checks).
+- *Sample split dates recorded in the decision log:* **satisfied** (D0.1).
+- *Theo can state from memory the number of currencies, G10 and EM lists, option coverage, macro series, frequencies, sample start and end:* **deferred by Theo** (2026-12-18). To be completed as a short quiz in chat before the Stage 1 review. The facts are in `outputs/stage_0_summary.md`, Section 2. Workflow step 3 (Theo explains the notebooks in his own words) is also deferred to the same point.
+
 **Variants added to log:** 0 (running total 0).
+
+---
+
+## Stage 1: Baselines
+
+**Date:** design choices agreed by Theo on 2026-12-18, before the Stage 1 prompt was written. Not yet run.
+
+**What was done:** nothing yet. The entries below fix the baseline specification in advance, as `docs/outline.md` Section 8.2 requires ("baseline specification choices fixed before Stage 1 runs"). The Stage 1 prompt is written in a new chat and must implement these choices as written.
+
+### Decisions and reasons
+
+#### D1.1 Universes (LOCKED)
+
+Baselines are run on four universes. Membership at each month-end comes from `outputs/tables/currency_metadata.csv` (`include_from`, `include_to`, `options_from`, `in_options_universe`):
+- G10 (9);
+- EM (16 to 18);
+- Combined (25 to 27);
+- Options universe (19 to 21).
+
+Reason: outline Section 5.2 requires baselines on both the full universe and the options universe, so that option-signal strategies are compared on the same set of currencies. The G10 part of the options universe equals G10, so it needs no separate run. An EM-only options universe can be added later if Stage 3 or 4 needs it.
+
+#### D1.2 Portfolio construction and k (LOCKED)
+
+- At each month-end $t$, rank the currencies in the universe by carry $c_{i,t} = \log S_{i,t} - \log F_{i,t}$ (1M forward, USD per foreign).
+- Go long the top $k$ and short the bottom $k$, with equal weights $+1/k$ and $-1/k$.
+- The portfolio return is $r_{p,t+1} = \frac{1}{k}\sum_{\text{long}} r_{i,t+1} - \frac{1}{k}\sum_{\text{short}} r_{i,t+1}$, with $r_{i,t+1} = \log S_{i,t+1} - \log F_{i,t}$.
+- Hold for one month.
+- **k is fixed per universe:** G10 = 3, EM = 5, Combined = 8, Options = 6, roughly one third of each universe.
+
+Reason: long 3 / short 3 is the classic G10 specification. A fixed k is more transparent than "one third each month", and the number of currencies in the portfolio stays constant when THB or CNH enter.
+
+#### D1.3 k sensitivity (LOCKED; exploration)
+
+| Universe | k values |
+|---|---|
+| G10 | {2, 3, 4} |
+| EM | {3, 4, 5, 6, 7} |
+| Combined | {6, 7, 8, 9, 10} |
+| Options | {4, 5, 6, 7, 8} |
+
+Run on the discovery period and log each run in `variant_log.csv` with `origin = grid`. Report the whole grid (outline 5.5), not the best cell.
+
+#### D1.4 Rebalancing day and prices (LOCKED; follows D0.6)
+
+- Rebalance at the last weekday of each month, using the D0.6 month-end rule and its `source_date`.
+- Use the mid price; where mid is missing, use PX_LAST and flag the observation.
+- The value-date mismatch between the 1M forward and the next month-end spot is a standard approximation. It is documented in the notebook, not corrected.
+
+#### D1.5 Daily returns for volatility estimation (LOCKED)
+
+Daily return of currency $i$ on day $d$ of the holding month after month-end $t$:
+$$r_{i,d} = \Delta \log S_{i,d} + \frac{c_{i,t}}{N_{t+1}}$$
+where $N_{t+1}$ is the number of weekdays in the holding period (after $t$, up to and including $t+1$).
+
+The daily returns of a holding month then add up exactly to the monthly return $\log S_{i,t+1} - \log F_{i,t}$. This identity is a **required sanity check**, with any mismatch (for example from fallback dates) counted and explained. Daily mark-to-market of the held forward remains an open alternative for Stages 2 and 6.
+
+#### D1.6 Volatility-targeting baseline (LOCKED)
+
+- **Forecast (primary): ex-ante volatility of the current portfolio.**
+  $$\hat\sigma_t = \sqrt{252\, w_t^\top \hat\Sigma_t\, w_t}$$
+  where $w_t$ are the weights chosen at month-end $t$ and $\hat\Sigma_t$ is the sample covariance of the daily currency returns (D1.5) over the 63 trading days ending at $t$.
+  - This equals the volatility of a pseudo-portfolio that held today's weights over the last 63 days.
+  - Reason: the strategy's own past returns come from earlier, different holdings; today's weights describe the portfolio actually about to be held. This is common practice.
+- **Alternative (exploration, logged):** EWMA covariance with $\lambda = 0.94$.
+- **Scaling:** $s_t = \min(\sigma^* / \hat\sigma_t,\ 2)$, applied at month-end $t$ and held for the month.
+  - $\sigma^*$ is the annualized realized volatility of the unscaled baseline's monthly returns over the discovery period, computed separately for each universe.
+  - $\sigma^*$ uses the whole discovery period. Without the cap this changes only the level of returns, not the Sharpe ratio. With the 2x cap it matters slightly. This is documented.
+- The same $\sigma^*$ is used in validation.
+- Compare forecast and realized volatility, and comment on any systematic gap (daily-based forecasts versus monthly realized volatility).
+
+#### D1.7 Missing data (LOCKED)
+
+- **Missing at entry.** A currency enters the ranking at month-end $t$ only if it is in the universe at $t$ and has a valid carry at $t$ (spot and 1M forward under D0.6). Otherwise it sits out that month, and the portfolio is formed from the remaining currencies. This uses only information known at $t$.
+- **Missing at exit.** If a held currency has no valid price at $t+1$ even after the D0.6 fallback, the position is closed at the latest available daily mid within the holding month, and the observation is flagged and counted.
+- A currency is **never** excluded at $t$ because its price at $t+1$ is missing. That would use future information (survivorship bias).
+- If there is no daily price at all after $t$, report it explicitly; it is not expected to occur.
+
+#### D1.8 Robustness and diagnostic checks (LOCKED; from D0.5 and D0.11)
+
+Run next to the main baselines on the affected universes:
+- **Robustness checks:**
+  - MYR dropped from 2016-11-30;
+  - PEN dropped entirely;
+  - CHF floor months (2011-09 to 2015-01) excluded.
+- **Diagnostic only:** THB from 2008-05-30. It includes inconsistent months, so it is not tradable.
+
+Log each run in `variant_log.csv` with `origin = pre-registered`.
+
+#### D1.9 Benchmark comparison (LOCKED)
+
+- **Pairs:**
+  - G10 baseline vs `DBHVG10U` (DB G10 Currency Harvest);
+  - EM and Combined baselines vs `DBHVBUSI` (DB Balanced Harvest) and `FXCTEM8` (Bloomberg EM-8 carry).
+- Pre-evaluation data only: monthly return correlations, and cumulative returns side by side.
+- Describe known methodology differences, with appropriate caution where details are not certain: currency set (the DB G10 index treats USD as one of the G10 currencies), rebalancing frequency, rate-based versus forward-based carry, and funding currency.
+
+#### D1.10 Stress episodes (LOCKED; pre-evaluation only)
+
+- **Episodes:**
+  - 2008-09 to 2009-02 (global financial crisis);
+  - 2011-08 (US downgrade and euro crisis);
+  - 2013-05 to 2013-08 (taper tantrum);
+  - 2015-01 (SNB removes the EURCHF floor);
+  - 2015-08 (CNY devaluation);
+  - 2020-03 (COVID).
+- 2022 and 2024-08 are in the evaluation period and are not examined until Stage 7.
+
+#### D1.11 Reporting periods and metrics (LOCKED)
+
+- **Periods:** discovery, validation, and discovery plus validation, reported separately. Grids (D1.3, EWMA) run on discovery only.
+- **Metrics:** those of outline Section 5.4 (annualized return, volatility, Sharpe ratio, maximum drawdown, 95% monthly expected shortfall, skewness, turnover), plus performance in the D1.10 episodes. Gross returns only: transaction costs start in Stage 2.
+
+### Open issues / revisit later
+
+- The housekeeping items and review points for the Stage 1 prompt are listed in `docs/handoff_notes.md`.
+
+**Variants added to log:** none yet. The main baselines (4 universes × unscaled and vol-targeted) and the D1.8 checks are pre-registered here. The D1.3 k grid and the D1.6 EWMA alternative are grid exploration.

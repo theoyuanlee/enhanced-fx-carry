@@ -46,7 +46,7 @@ A stage advances only when its gate checklist (Section 6) is satisfied.
 ## 3. Repository Structure
 
 ```
-fx-carry-research/
+enhanced-fx-carry/
 ├── CLAUDE.md                 # Rules for Claude Code (separate file)
 ├── requirements.txt          # Pinned Python packages
 ├── README.md                 # Project overview, how to run
@@ -56,9 +56,11 @@ fx-carry-research/
 │   ├── decision_log.md       # Running log of decisions and results
 │   ├── data_dictionary.md    # Produced in Stage 0
 │   ├── methods_notes.md      # Plain-English notes on each method, appended every stage
-│   └── artifact_registry.md  # Every output: producer, consumers, status, versions
+│   ├── artifact_registry.md  # Every output: producer, consumers, status, versions
+│   └── handoff_notes.md      # Context carried between chats (housekeeping, review points, preferences)
 ├── data/                     # Gitignored. Bloomberg data stays local only.
 │   ├── raw/
+│   ├── interim/              # Raw files combined by category (D0.13); read only by notebook 01
 │   └── processed/            # Cleaned panels saved as parquet
 ├── src/
 │   ├── data.py               # Loading and cleaning helpers
@@ -339,6 +341,6 @@ Status after Stage 0 and Revision 1 (decision numbers refer to `docs/decision_lo
 - Release lags for low-frequency macro (CPI, M2, GDP): series are stamped at period end but published weeks later and GDP is revised. Lag them by their publication delay before use. **Resolved (D0.9).**
 - Forward point scaling per currency, verified against policy-rate differentials. **Resolved (D0.7).**
 - Inclusion rules for HKD, DKK, CNY, CNH, SGD and any currency with regime breaks or capital controls. **Resolved (D0.5, D0.11):** including the THB start date and machine-readable membership in `outputs/tables/currency_metadata.csv`.
-- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). The daily return method is **still open** (decision log, open issues; for Stages 2 and 6).
+- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). For Stage 1 volatility estimation, daily returns are spot log returns plus daily carry accrual (D1.5). Daily mark-to-market of the held forward is **still open** for Stages 2 and 6.
 - Is any event data (FOMC dates, policy surprise measures) available? **Resolved: no.** FOMC dates must be collected externally for Stage 6 (decision log, open issues).
-- Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Still open:** to be fixed in the Stage 1 prompt.
+- Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Resolved (D1.1 to D1.11):** fixed before Stage 1, including k per universe, the k grid, month-end mid prices, the vol-targeting method and the missing-data rule.
