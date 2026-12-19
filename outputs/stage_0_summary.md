@@ -26,16 +26,18 @@ No returns, portfolios or strategy metrics were computed. Every value-based chec
 |---|---|
 | Raw currencies | 30 spot currencies (11 in the G10 file, 19 in the EM file) + 1 reference-only forward series (PHP_PPN) |
 | G10 (9) | AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK |
-| EM (18) | BRL, CLP, CNH (from 2010-08), COP, HUF, IDR, ILS, INR, KRW, MXN, MYR, PEN, PHP, PLN, SGD, THB, TRY, ZAR |
+| EM (18) | BRL, CLP, CNH (from 2010-08-31), COP, HUF, IDR, ILS, INR, KRW, MXN, MYR, PEN, PHP, PLN, SGD, THB (from 2008-05-30, D0.11), TRY, ZAR |
 | Excluded | HKD, DKK, CNY (+ PHP_PPN), kept in processed data |
-| Options universe (21) | 9 G10 + BRL, CNH (from 2011-02), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB, TRY, ZAR |
+| Options universe (21) | 9 G10 + BRL, CNH (from 2011-02-28), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from 2008-05-30), TRY, ZAR |
+| Universe sizes (G10 / EM / combined / options) | 2007-01-31: 9 / 16 / 25 / 19; 2008-05-30 (THB enters): 9 / 17 / 26 / 20; 2010-08-31 (CNH enters): 9 / 18 / 27 / 20; 2011-02-28 (CNH options): 9 / 18 / 27 / 21; unchanged to 2021-06-30 |
+| Robustness checks (Stage 1) | MYR dropped from 2016-11-30; PEN dropped; CHF floor months 2011-09 to 2015-01 excluded |
 | Option instruments | ATM vol, 25D RR, 10D RR, 25D BF, 10D BF; tenors 1W, 1M, 3M, 6M, 1Y; vol points |
 | Forwards | points (never outright); 1W (G10 file only), 1M, 3M, 6M, 12M; NDFs: BRL, CLP, COP, IDR, INR, KRW, PEN (+ PHP_PPN) |
 | Macro, daily (37) | **Equity:** SPX, NDX, RTY, MSCI World, MSCI EM. **Volatility:** VIX, MOVE, JPM FX vol (global, G7, EM). **FX:** DXY. **Commodities:** BCOM, WTI, Brent, copper, gold. **US rates:** UST 2Y, 10Y, 2s10s, 3M bill, fed funds (lag 1d), SOFR (lag 1d, from 2018-04). **Foreign 2Y/10Y yields:** AU, CA, DE, JP, UK. **Credit and conditions:** EMBI Global spread, Bloomberg US FCI. **Carry benchmarks:** DB G10 Harvest, DB Balanced Harvest, Bloomberg EM-8 carry |
 | Macro, low frequency (4) | CPI YoY, CPI NSA, M2 YoY (monthly, lag 1 month), nominal GDP (quarterly, lag 2 months, single vintage) |
 | Frequencies | daily (FX, options, market, rates), monthly, quarterly |
 | Sample | 2007-01-01 to 2026-06-30 (234 months) |
-| Proposed split | discovery 2007-01 to 2018-06 (138 months, 59.0%); validation 2018-07 to 2021-06 (36, 15.4%); evaluation 2021-07 to 2026-06 (60, 25.6%) |
+| Split (LOCKED, D0.1) | discovery 2007-01 to 2018-06 (138 months, 59.0%); validation 2018-07 to 2021-06 (36, 15.4%); evaluation 2021-07 to 2026-06 (60, 25.6%) |
 | Event data | none (no FOMC dates, surprises, fed funds futures) |
 
 ## 3. Key verification results
@@ -183,3 +185,114 @@ env/
 - `40d793f` notebook 01 and outputs;
 - `e7c0671` docs and decision log;
 - this summary.
+
+---
+
+# Revision 1 (2026-12-18)
+
+## R1. What changed
+
+- **Notebook 00 is organized by data category.** Steps 1 to 3 stay file-based (file list including the two metadata CSVs, structure, parsing, `inventory_files.csv`, the manifest check). Step 4 builds the **interim layer**. Steps 5 to 8 report FX spot and forwards, FX options, rates and macro, each read from its interim file. Step 9 builds the master series table. All Stage 0 findings and numbers were carried over.
+- **Interim layer (D0.13).** Four files in `data/interim/` (local only):
+
+  | File | Rows | Tickers | Removed |
+  |---|---|---|---|
+  | `fx_spot_forward_long.parquet` | 2,400,264 | 161 | none |
+  | `fx_options_long.parquet` | 9,018,048 | 600 | none |
+  | `rates_long.parquet` | 613,267 | 136 | 90 post-sample rows |
+  | `macro_long.parquet` | 179,088 | 40 | 16 post-sample rows; 34,998 rows of the 7 duplicate tickers |
+
+  The cross-file duplicate check moved here from notebook 01. Only the 7 expected tickers are duplicated, and they are identical on every pre-evaluation overlap day; the `macro_market_proxies_long` copies are removed. Row counts reconcile and there are no duplicate keys.
+- **`series_master.csv`:** 937 rows, one per ticker (161 FX, 600 options, 136 rates, 40 macro), with a plain-English description of each. Identification confidence for the 176 macro and rate tickers: 88 confirmed, 75 likely, 13 unknown.
+- **`src/data.py`:** `INTERIM_DIR`, `INTERIM_CATEGORIES` and `load_interim(category, include_evaluation=False)`. The docstring says later stages must not read the interim layer. The split comment now says LOCKED (D0.1).
+- **Notebook 01** reads the four interim files. It calls `load_interim(..., include_evaluation=True)` only in the cells that build panels or metadata by mechanical transformation, each with a comment; every value-based check uses pre-evaluation data. The duplicate-handling code is gone (a markdown note points to notebook 00). Rate labels come from `series_master.csv`.
+- **New in notebook 01:** the THB onshore/offshore section (D0.11), Step D2 (the CIP gap screen, D0.12), the membership columns in `currency_metadata.csv`, universe sizes by date, 4 new sanity checks (14 in total, all pass), and Section 6 (regression check).
+- **Docs:** data dictionary (interim layer, master table, membership columns, THB), methods notes (onshore vs offshore markets; the time-series CIP gap screen), artifact registry, README, outline Section 8, and the two decision-log placeholders.
+
+## R2. Regression check
+
+The six Stage 0 panels were renamed `*__v1_20261218.parquet` before the rerun, then compared with the new panels.
+
+| Panel | Rows | Same shape and columns | Differing cells |
+|---|---|---|---|
+| fx_daily | 792,544 | yes | 0 |
+| fx_month_end | 37,459 | yes | 0 |
+| options_daily | 603,250 | yes | 0 |
+| macro_daily | 5,087 | yes | 0 |
+| macro_monthly | 234 | yes | 0 |
+| rates_daily | 607,165 | yes | 0 |
+
+**One explained dtype difference.** In `macro_monthly` the four `_ref_period` columns are stored as `datetime64[ns]` instead of `datetime64[ms]`; the dates are identical. Cause: the macro interim file combines raw files whose dates are stored as `date32` (`global_risk`, `macro_market_proxies`) and as `timestamp[ns]` (`em_risk`, `fx_carry_benchmarks`), so the combined column has nanosecond resolution. In v1 the low-frequency series came from `macro_market_proxies` alone. This has no effect on values. I kept it rather than adding a cast whose only purpose would be to match the old storage unit.
+
+**Tables:** `git diff` of the tables notebook 01 regenerates shows only the intended change: `currency_metadata.csv` (four new columns; THB's rule, flags and reason). Everything else is byte-identical.
+
+## R3. THB start date (D0.11)
+
+**$T_{\text{THB}}$ = 2008-05-30.**
+
+| Month | $G_m$ (3M, pp) | $G_m$ (1M, pp) | Below 1.0? | 3-month condition |
+|---|---|---|---|---|
+| 2007-01 to 2007-12 | 2.7 to 10.3 | 3.0 to 12.9 | no | no |
+| 2008-01 | 2.42 | 2.23 | no | no |
+| 2008-02 | 2.49 | 3.18 | no | no |
+| 2008-03 | 0.84 | 1.23 | yes | no |
+| 2008-04 | 0.19 | 0.30 | yes | no |
+| **2008-05** | **0.85** | 1.83 | yes | **yes** |
+| 2008-06 | 2.69 | 3.08 | no | no |
+| 2008-07 to 2009-04 | 1.1 to 4.0 | 1.1 to 3.0 | no | no |
+| 2009-05 to 2009-12 | 0.10 to 0.65 | 0.14 to 0.84 | yes | yes from 2009-07 |
+
+The first month-end with three consecutive months below 1.0 pp is 2008-05-30, later than the 2008-04-30 floor, so $T_{\text{THB}}$ = 2008-05-30. Reading the rule as "the first such month-end overall" or "the first one on or after the floor" gives the same date.
+
+- **Size during the URR:** in 2007 the median forward-implied 3M differential was 4.35 pp, while THBFIX minus LIBOR was −1.02 pp (policy differential about −1.25 pp).
+- **It closed quickly** after 2008-03-03: from 2008-03-04 to 2008-06-30 the implied differential was 0.38 pp against 0.44 pp onshore.
+- **It was the offshore side that diverged.** THBFIX stayed close to onshore policy rates; only the forward ticker moved away.
+
+## R4. CIP gap screen (D0.12)
+
+The screen covers 26 currencies at 3M (9 G10, DKK, HKD and 15 EM including THB). IDR and MXN have only a 1M local rate and are reported for information. SGD (no local rate) and CNY (no forwards) are left out.
+
+**33 episodes, all in EM currencies; none in G10, DKK or HKD.** In those currencies only DKK (−1.61 pp) and GBP (−1.59 pp) cross 1.5 pp, for a single month (2008-11).
+
+| Class | Count | Episodes |
+|---|---|---|
+| A, inconsistent | 2 | THB 2007-01 to 2008-02 (handled by D0.11); **THB 2008-09 to 2009-04** |
+| B, segmented but consistent | 25 | BRL 2011, 2021; CLP 2009; CNH 2010-12, 2013-14, 2015-16; COP 2007, 2010-11, 2011-12; INR (9 episodes, 2008 to 2021); PEN (6 episodes, 2007 to 2016); TRY 2020 |
+| C, stress | 6 | CLP 2008; HUF 2008-09, 2011-12; KRW 2008-09, 2009; THB 2015 |
+
+Full list with causes and class reasons: `outputs/tables/cip_gap_episodes.csv`; figure `outputs/figures/01_cip_gap_monthly_pre_eval.png`.
+
+**Class-A proposal for Theo: THB 2008-09 to 2009-04** (peak $d_m$ = +3.8 pp; $G_m$ above 1 pp every month from 2008-06 to 2009-04).
+- It is the same pair of tickers and the same mechanism as 2007: the limits on baht lending to non-residents stayed in place after the URR ended.
+- In the 2008 crisis the offshore forward-implied yield again ran 2 to 4 pp above THBFIX.
+- D0.11 sets a one-time start date, so THB stays included. The screen is report-only, so I changed nothing.
+- **Recommendation:** keep the LOCKED start date for the main analysis. Add a Stage 1 robustness check that starts THB at **2009-07-31**, the next month-end at which the D0.11 three-month condition holds. The alternative is to exclude THB for 2008-06 to 2009-06 in the main universe, which needs a new decision.
+
+**No other episode looks like class A.** In every other case either spot and forward come from the same market (CNH, deliverable EM), or the forward settles on the onshore fixing (NDFs: BRL, CLP, COP, INR, PEN). INR has the most episodes (9) because its NDF is compared with onshore OIS. For BRL and PEN the local rate is a policy rate, so part of each gap is the proxy lagging market rates.
+
+## R5. Superseded files
+
+Renamed and kept, marked in `docs/artifact_registry.md`:
+- `inventory_series__v1_20261218.csv`: reference (superseded by `series_master.csv`).
+- `rates_metadata__v1_20261218.csv`: reference (superseded by `series_master.csv`; the rate labels are now produced once, in notebook 00).
+- `inventory_macro_rates__v1_20261218.csv`: reference (old version). The new `inventory_macro_rates.csv` has one row per ticker (176) with a `source_file` column.
+
+`inventory_fx.csv`, `inventory_options.csv` and `inventory_macro_rates.csv` are kept, because they add information the master table does not have: bid/ask shares, per-tenor and per-instrument dates, and identification evidence. `macro_duplicates.csv` is now produced by notebook 00, with unchanged content. The six v1 processed panels are kept as reference ("pre-Revision-1, kept for the regression check").
+
+## R6. Problems applying LOCKED rules, and interpretations
+
+- **D0.11 applied as written.** The rule could be applied without improvising. Its result has a weakness that Theo should see: the gap reopened one month after $T_{\text{THB}}$ (2.69 pp in 2008-06). On 2008-05-30 itself the daily gap was already 2.73 pp, although the May median was 0.85 pp. The rule makes this a one-time start date, so it stays included; see the class-A proposal in R4.
+- **D0.12 local rates.** I used the same local rates as the Step D CIP check. For BRL (Selic target) and PEN (BCRP reference rate) these are policy-rate proxies, for COP the DTF deposit rate, and for INR onshore OIS. The thresholds were applied exactly as written (1.5 pp, 3 consecutive calendar months, at 3M). A month with no data breaks a run. Episodes at 1M (IDR, MXN) are information only, because the rule is defined at 3M.
+- **Classifying the episodes is a judgment.** It rests on known policy events (IOF taxes, Peruvian reserve requirements, Turkish swap limits, the PBoC's CNH squeeze, the 2008 USD funding squeeze). The causes in the episodes table are one-line explanations, not verified attributions.
+- **Regression check on the full sample.** The comparison counts differing cells over all dates, including the evaluation period. Counting differences reveals nothing about evaluation-period values, so I treated it as allowed under the protocol; only counts are printed.
+- **`include_from` definition.** For the currencies without a special rule, `include_from` is the first month-end with spot and 1M forward PX_LAST under the D0.6 month-end rule, computed on pre-evaluation data. That is 2007-01-31 for all of them. `options_from` is the later of `include_from` and the first month-end with a 1M ATM vol.
+- **Decision-log headings.** The D0.11 and D0.12 headings also contained the placeholder text. I filled them ("start date 2008-05-30", "results filled in Revision 1") along with the two result lines. Nothing else in the decision log was changed.
+- **Outline Section 8.** It describes the two metadata CSVs as `ticker_manifest.csv` (requested tickers and fields) and `download_coverage_summary.csv` (requested versus fetched counts per group).
+
+## R7. Open items
+
+- **For Theo:** the THB 2008-09 to 2009-04 class-A proposal (R4).
+- **Unchanged:** whether the THB spot, PHP, KWO and IHO quotes are onshore or offshore (optional Bloomberg DES check; no rule depends on it).
+- **Stage 7:** the CIP gap screen must be rerun on 2021-07 to 2026-06, together with the other data-quality screens, before any evaluation-period computation. USD LIBOR stops in 2023-2024, so the screen will need SOFR or OIS as the USD rate there.
+
+Revision 1 does not start Stage 1.
