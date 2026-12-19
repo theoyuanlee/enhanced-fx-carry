@@ -9,14 +9,15 @@ One entry per stage, in the format of `docs/outline.md` Section 7.
 
 ## Stage 0: Repository setup, data inventory, design lock
 
-**Date:** 2026-12-18 (initial run); decisions locked by Theo on 2026-12-18; Revision 1 pending.
+**Date:** 2026-12-18 (initial run); decisions locked by Theo on 2026-12-18; Revision 1 completed; D0.11 revised and D0.12 extended by Theo on 2026-12-18; Revision 2 pending.
 
 **What was done:**
 - Set up the repository.
 - Inventoried the 13 raw parquet files (notebook 00).
 - Cleaned, converted and verified the FX, options, macro and rates data, and saved six processed panels (notebook 01).
 - Wrote the data dictionary, methods notes and artifact registry.
-- Revision 1 (pending): restructure notebook 00 by data category with an interim data layer; investigate THB onshore/offshore separation; add a time-series CIP gap screen for all currencies.
+- Revision 1 (completed): restructured notebook 00 by data category with an interim data layer; investigated THB onshore/offshore separation; added a time-series CIP gap screen for all currencies. The processed panels are unchanged (regression check: 0 differing cells).
+- Revision 2 (pending): apply the revised D0.11 (THB start date 2009-07-31); record Theo's class decisions on the CIP gap episodes; minor fixes to `currency_metadata.csv` and `series_master.csv`.
 
 No returns, portfolios or strategy metrics were computed.
 
@@ -82,8 +83,9 @@ All key series start in 2007-01, except CNH (2010-08 forwards, 2011-02 options) 
   - **NDF currencies:** include. NDFs settle against an onshore fixing, so pairing NDF forwards with onshore spot is consistent. Their implied yields can differ from onshore rates; that is the carry an offshore investor actually earns.
   - **PEN:** include. **Robustness check:** drop PEN (noisy, coarse and often stale points).
   - **PHP:** include, using the `PHP{tenor}` family.
+  - **THB:** included from 2009-07-31 (D0.11). **Diagnostic sensitivity check:** start THB at 2008-05-30, the result of the original rule. This version includes months with inconsistent THB data, so it is **not a tradable alternative**. It only shows how much the exclusion changes the results.
 - The robustness checks above are run in Stage 1. The Stage 1 prompt decides how they are logged in `variant_log.csv`.
-- Machine-readable membership dates are stored in `outputs/tables/currency_metadata.csv` (columns added in Revision 1).
+- Machine-readable membership is stored in `outputs/tables/currency_metadata.csv`: columns `group`, `include_from`, `include_to`, `options_from`, `in_options_universe`, `robustness_checks` (added in Revision 1; `proposed_group` renamed to `group` in Revision 2).
 
 #### D0.6 Trading calendar, month-end rule and month-end price (LOCKED)
 
@@ -123,29 +125,46 @@ The same scale holds for all tenors, and it is stable over 2007-2021. Details ar
 - The EMBI spread (`JPEIGLSP`) is confirmed.
 - The 13 rate tickers of unknown identity are **not used** beyond the Stage 0 CIP check.
 
-#### D0.11 THB onshore/offshore separation (LOCKED rule; start date 2008-05-30)
+#### D0.11 THB onshore/offshore separation (LOCKED; revised in Revision 2; start date 2009-07-31)
 
-**Problem.** From 2006-12 to 2008-03 Thailand imposed a 30% unremunerated reserve requirement on short-term inflows, on top of limits on baht lending to non-residents. These measures blocked arbitrage between the onshore and offshore baht markets. In this period:
-- THB's forward-implied differential was about 5 to 10 pp, against a policy differential of about −0.5 to −2 pp;
-- the THB forward and THBFIX (computed from onshore FX swaps) diverged by 2.61 pp at 1M as late as 2008-06-30.
+**Problem.** From 2006-12 to 2008-03 Thailand imposed a 30% unremunerated reserve requirement (URR) on short-term inflows, on top of limits on baht lending to non-residents. The lending limits stayed in place after the URR was removed. These measures blocked arbitrage between the onshore and offshore baht markets.
 
-So the THB forward ticker most likely quoted the offshore market. Whether the THB spot ticker is onshore or offshore is unknown. Either the measured carry is internally inconsistent (onshore spot paired with offshore points), or it reflects a segmented offshore market that a standard investor could not reliably trade. Both cases lead to the same treatment, so the spot question does not need to be resolved.
+The THB forward ticker most likely quoted the offshore market. Whether the THB spot ticker is onshore or offshore is unknown. Either the measured carry is internally inconsistent (onshore spot paired with offshore points), or it reflects a segmented offshore market that a standard investor could not reliably trade. Both cases lead to the same treatment, so the spot question does not need to be resolved.
+
+**Evidence from Revision 1** (`outputs/figures/01_thb_onshore_offshore_gap.png`, `outputs/tables/thb_gap_monthly.csv`):
+
+| Period | Monthly gap $G_m$ (3M) | Reading |
+|---|---|---|
+| 2007-01 to 2008-02 | 2.4 to 10.3 pp | URR in force: offshore separation |
+| 2008-03 to 2008-05 | 0.19 to 0.85 pp | the gap collapses on the day the URR is removed (2008-03-03) |
+| 2008-06 to 2009-04 | 1.1 to 4.0 pp | the gap reopens: lending limits still in place, plus the 2008 crisis |
+| 2009-05 onward | 0.10 to 0.65 pp | the markets are connected |
+
+The onshore swap-implied differential (THBFIX minus USD LIBOR) stayed close to the policy differential throughout. It was the offshore side that diverged.
 
 **Rule.**
 - THB is excluded from **all** strategy universes (EM, combined, options) at every month-end before its start date $T_{\text{THB}}$. Its data stays in the processed panels.
 - Daily onshore/offshore gap at the 3M tenor:
   $$g_d = \widehat{\Delta i}^{\,\text{THB3M}}_d - \left(i^{\text{THBFIX 3M}}_d - i^{\text{USD LIBOR 3M}}_d\right)$$
   where $\widehat{\Delta i}^{\,\text{THB3M}}_d = 4\,(\log S_d - \log F^{3M}_d)$ in USD per THB, in percentage points.
-- Monthly measure: $G_m$ = median of $|g_d|$ over the weekdays of calendar month $m$ (known at the month-end of $m$).
-- $T_{\text{THB}}$ = the later of:
-  - **2008-04-30** (the first full month-end after the URR was removed on 2008-03-03), and
-  - the first month-end $t$ such that $G_t$, $G_{t-1}$ and $G_{t-2}$ are all below **1.0 pp**.
-- THB is included from month-end $T_{\text{THB}}$ onward: the first THB signal is formed at $T_{\text{THB}}$ and its first outcome is the next month's return.
-- This is a one-time start date. Later deviations are not re-excluded under this rule; they are reported by the D0.12 screen.
-- The rule uses data-quality information only (no returns), on pre-evaluation data. If the condition is never met by 2021-06-30, THB is excluded for the whole pre-evaluation period and Theo decides further.
+- Monthly measure: $G_m$ = median of $|g_d|$ over the weekdays of calendar month $m$.
+- **Revised rule.** $T_{\text{THB}}$ is the first month-end $t$ that meets all three conditions:
+  - $t$ is on or after 2008-04-30 (the first full month-end after the URR was removed);
+  - $t$ falls after the end of THB's **last class-A episode** in the pre-evaluation CIP gap screen (D0.12);
+  - $G_t$, $G_{t-1}$ and $G_{t-2}$ are all below **1.0 pp**.
+- THB is included from month-end $T_{\text{THB}}$ onward: the first THB signal is formed at $T_{\text{THB}}$, and its first outcome is the next month's return.
+- The rule uses data-quality information only (no returns), on pre-evaluation data.
 - No synthetic onshore forward is constructed.
 
-**Result:** $T_{\text{THB}}$ = **2008-05-30**: $G_m$ at 3M was 0.84, 0.19 and 0.85 pp in 2008-03, 2008-04 and 2008-05, the first three consecutive months below 1.0 pp, which is later than the 2008-04-30 floor (notebook 01, `outputs/tables/thb_gap_monthly.csv`).
+**Result:** $T_{\text{THB}}$ = **2009-07-31**. THB's last class-A episode is 2008-09 to 2009-04. $G_m$ at 3M was 0.55, 0.43 and 0.27 pp in 2009-05, 2009-06 and 2009-07.
+
+**Why the rule was revised.**
+- The original rule (Revision 1) set a one-time start date at the first three-month window below 1.0 pp, which gave 2008-05-30. That window was a brief convergence right after the URR ended. On 2008-05-30 the daily gap was already 2.73 pp, and the separation returned from 2008-06 to 2009-04.
+- The 2008-09 to 2009-04 episode has the same tickers, the same mechanism and the same evidence as the 2007 episode, which is excluded. The same evidence standard should apply to both.
+- The episode covers the 2008-2009 carry crash, the months that carry the most weight in the baseline results.
+- Removing currency-periods with large CIP deviations ex post is standard practice in the carry literature (for example, Lustig, Roussanov and Verdelhan 2011 drop such periods, including Malaysia after 1998). It is acceptable because the criterion is a data-quality measure, not returns.
+- **Transparency note:** this rule was revised after seeing the gap data. No return data was looked at.
+- **Diagnostic sensitivity check (Stage 1):** THB from 2008-05-30, the result of the original rule. It includes months with inconsistent data, so it is not a tradable strategy. Its only purpose is to show whether the exclusion drives the results, which guards against a selection bias (class-A episodes tend to coincide with crises).
 
 #### D0.12 Time-series CIP gap screen for all currencies (LOCKED procedure; results filled in Revision 1)
 
@@ -157,12 +176,27 @@ So the THB forward ticker most likely quoted the offshore market. Whether the TH
 - Deviation from the currency's own normal level: $d_m = \bar g_m - \operatorname{median}_m(\bar g_m)$. This removes structural offsets such as the BRL NDF discount or a policy-rate proxy.
 - An **episode** is 3 or more consecutive months with $|d_m| > 1.5$ pp at 3M.
 - Each episode gets a proposed class:
-  - **A, inconsistent:** spot and forward likely come from different markets. Exclusion for the episode requires Theo's explicit approval. THB 2007-2008 is handled by D0.11.
+  - **A, inconsistent:** spot and forward likely come from different markets. The class needs Theo's explicit approval; approved class-A episodes are then treated by the rule below. THB's two class-A episodes are handled by D0.11.
   - **B, segmented but consistent:** an offshore market that is internally consistent (NDF settling against an onshore fixing, CNH, offshore TRY swaps). Keep, flag, robustness check.
   - **C, stress episode:** a short dislocation in an integrated market (for example the 2008 USD funding squeeze). Keep, flag.
 - The screen is **report-only**. No universe changes besides D0.11 without Theo's approval.
 
-**Result:** 33 episodes at 3M in 26 screened currencies, all in EM currencies: **class A 2** (THB 2007-01 to 2008-02, handled by D0.11; THB 2008-09 to 2009-04, proposed for Theo's decision), **class B 25** (BRL 2, CLP 1, CNH 3, COP 3, INR 9, PEN 6, TRY 1), **class C 6** (CLP 1, HUF 2, KRW 2, THB 1). Full list with causes and reasons: `outputs/tables/cip_gap_episodes.csv`.
+**Treatment of approved class-A episodes (LOCKED, Revision 2).** For any currency, an approved class-A episode running from month $m_s$ to month $m_e$ is handled as follows:
+- **Exclusion.** The currency is excluded from all strategy universes at every month-end from the end of month $m_s - 1$ onward, so that no position is held during the episode.
+- **Re-entry measure.** $G'_m$ is the median over the weekdays of month $m$ of $|g_d - c|$, where $c$ is the currency's normal level (its median monthly gap). Removing $c$ handles structural offsets such as the BRL NDF discount.
+- **Re-entry.** The currency re-enters at the first month-end $t$ after $m_e$ at which $G'_t$, $G'_{t-1}$ and $G'_{t-2}$ are all below 1.0 pp.
+- **THB's two pre-evaluation episodes** are governed by D0.11, which uses the raw gap. THB's normal level is close to zero, so the difference does not matter. Any later THB episode, including one in the evaluation period, falls under this general rule.
+
+**Pre-commitment for Stage 7 (LOCKED, Revision 2).** Before any evaluation-period strategy computation, Stage 7 reruns this screen on 2021-07 to 2026-06:
+- **USD rate:** SOFR or OIS, because USD LIBOR stops in 2023-2024.
+- **Normal level $c$:** the currency's median monthly gap over the evaluation period. It is computed in Stage 7, when evaluation data may be used, because the change of USD reference rate shifts the level.
+- **Fixed now:** the thresholds (1.5 pp and 3 months for an episode, 1.0 pp and 3 months for re-entry), the classes and the treatment above. They are not changed after seeing evaluation data.
+- **Approval:** Theo approves the class of each evaluation-period episode before any evaluation-period return is computed.
+- **Reporting:** a class-A exclusion is a data-validity decision, not a trading rule. So every stage that applies one reports the excluded version as the main result, plus a diagnostic version without the exclusion. In Stage 1 that is the THB check in D0.11; in Stage 7 it applies to any evaluation-period class-A episode.
+
+**Result:** 33 episodes at 3M in 26 screened currencies, all in EM currencies: **class A 2** (THB 2007-01 to 2008-02 and THB 2008-09 to 2009-04; both approved by Theo and handled by D0.11), **class B 25** (BRL 2, CLP 1, CNH 3, COP 3, INR 9, PEN 6, TRY 1), **class C 6** (CLP 1, HUF 2, KRW 2, THB 1). Full list with causes and reasons: `outputs/tables/cip_gap_episodes.csv`.
+
+**Theo's decisions (Revision 2):** guiding principle: **everything is judged from the standpoint of actual trading**, so months in which the data cannot represent a real trade are not used. The two THB class-A episodes are approved and handled by D0.11. All class-B and class-C episodes are kept as proposed: flagged, not excluded.
 
 #### D0.13 Data organization: interim layer (LOCKED)
 
@@ -197,7 +231,7 @@ So the THB forward ticker most likely quoted the offshore market. Whether the TH
   - stale runs and jumps;
   - forward-point scale consistency;
   - crossed quotes;
-  - the CIP gap time-series screen (D0.12).
+  - the CIP gap time-series screen, with the pre-committed thresholds and treatment (D0.12).
 
   Any evaluation-period CIP or rate analysis must use OIS or SOFR, because LIBOR stops in 2021 to 2024. PHIREF stops in 2023-06.
 
