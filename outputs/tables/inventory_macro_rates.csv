@@ -1,52 +1,58 @@
-file,ticker,identification,units,frequency,first_date,last_date,n_obs,pre_eval_min,pre_eval_max,level_2008_06_30,level_2012_12_31,level_2019_12_31,confidence,reason
-global_risk_long,BCOM Index,Bloomberg Commodity Index,index,daily,2007-01-03,2026-06-30,4907,59.48,237.953,233.034,139.071,80.887,confirmed,standard ticker
-global_risk_long,CL1 Comdty,WTI crude oil front-month future,USD/bbl,daily,2007-01-02,2026-06-30,4911,-37.63,145.29,140.0,91.82,61.06,confirmed,standard generic ticker; 140 on 2008-06-30
-global_risk_long,CO1 Comdty,Brent crude oil front-month future,USD/bbl,daily,2007-01-02,2026-06-30,5033,19.33,146.08,139.83,111.11,66.0,confirmed,standard generic ticker
-global_risk_long,DXY Curncy,US Dollar Index (ICE),index,daily,2007-01-02,2026-06-30,5071,71.329,103.3,72.463,79.769,96.389,confirmed,"standard ticker; ~72 in mid-2008, ~96 end-2019"
-global_risk_long,HG1 Comdty,COMEX copper front-month future,USc/lb,daily,2007-01-02,2026-06-30,4911,124.75,477.85,389.55,365.25,279.7,confirmed,standard generic ticker; ~390 mid-2008
-global_risk_long,JPMVXYEM Index,JPMorgan EM FX Volatility Index,vol points,daily,2007-01-01,2026-06-30,5080,5.8,32.96,9.37,7.42,6.6,confirmed,standard ticker
-global_risk_long,JPMVXYG7 Index,JPMorgan G7 FX Volatility Index,vol points,daily,2007-01-01,2026-06-30,5081,4.91,24.46,10.28,8.18,5.79,confirmed,standard ticker
-global_risk_long,JPMVXYGL Index,JPMorgan Global FX Volatility Index,vol points,daily,2007-01-02,2026-06-30,5043,5.18,27.02,10.27,8.07,5.98,confirmed,standard ticker; levels 5-27
-global_risk_long,MOVE Index,"ICE BofA MOVE, US Treasury implied vol",bp,daily,2007-01-01,2026-06-30,4998,36.62,264.6,126.0,59.4,58.28,confirmed,standard ticker; plausible levels
-global_risk_long,MXEF Index,MSCI Emerging Markets price index (USD),index,daily,2007-01-01,2026-06-30,5087,454.34,1444.93,1087.12,1055.2,1114.66,confirmed,standard ticker
-global_risk_long,MXWO Index,MSCI World price index (USD),index,daily,2007-01-01,2026-06-30,5087,688.64,3025.22,1402.13,1338.5,2358.47,confirmed,standard ticker
-global_risk_long,NDX Index,Nasdaq-100 price index,index,daily,2007-01-03,2026-06-30,4903,1036.51,14572.75,1837.09,2660.93,8733.07,confirmed,standard ticker
-global_risk_long,RTY Index,Russell 2000 price index,index,daily,2007-01-03,2026-06-30,4905,343.26,2360.168,689.659,849.35,1668.469,confirmed,standard ticker
-global_risk_long,SPX Index,S&P 500 price index,index,daily,2007-01-03,2026-06-30,4903,676.53,4297.5,1280.0,1426.19,3230.78,confirmed,"standard ticker; ~1280 mid-2008, ~3231 end-2019"
-global_risk_long,USGG10YR Index,US Treasury 10Y generic yield,%,daily,2007-01-01,2026-06-30,5084,0.507,5.293,3.969,1.757,1.918,confirmed,standard ticker
-global_risk_long,USGG2YR Index,US Treasury 2Y generic yield,%,daily,2007-01-01,2026-06-30,5084,0.101,5.094,2.616,0.247,1.569,confirmed,standard ticker
-global_risk_long,USYC2Y10 Index,US 2s10s Treasury curve slope (10Y minus 2Y),bp,daily,2007-01-02,2026-06-30,5066,-15.405,291.027,135.257,150.666,34.442,confirmed,equals (USGG10YR - USGG2YR) x 100 approximately
-global_risk_long,VIX Index,"CBOE VIX, S&P 500 30-day implied vol",vol points,daily,2007-01-03,2026-06-30,4934,9.14,82.69,23.95,18.02,13.78,confirmed,"standard ticker; levels 14-80 pre-evaluation, peaks 2008 and 2020"
-global_risk_long,XAU Curncy,Gold spot,USD/oz,daily,2007-01-01,2026-06-30,5068,607.4,2063.54,925.4,1675.35,1517.27,confirmed,standard ticker; ~925 mid-2008
-macro_market_proxies_long,BCOM Index,Bloomberg Commodity Index,index,daily,2007-01-03,2026-06-30,4907,59.48,237.953,233.034,139.071,80.887,confirmed,standard ticker
-macro_market_proxies_long,BFCIUS Index,Bloomberg US Financial Conditions Index,std devs,daily,2007-01-01,2026-06-29,5086,-12.727,1.223,-2.507,-0.112,0.324,confirmed,standard ticker; deeply negative in 2008
-macro_market_proxies_long,CL1 Comdty,WTI crude oil front-month future,USD/bbl,daily,2007-01-02,2026-06-30,4911,-37.63,145.29,140.0,91.82,61.06,confirmed,standard generic ticker; 140 on 2008-06-30
-macro_market_proxies_long,CO1 Comdty,Brent crude oil front-month future,USD/bbl,daily,2007-01-02,2026-06-30,5033,19.33,146.08,139.83,111.11,66.0,confirmed,standard generic ticker
-macro_market_proxies_long,CPI YOY Index,"US CPI-U all items, year-over-year",%,monthly,2007-01-31,2026-05-31,232,-2.1,5.6,5.0,1.7,2.3,confirmed,"standard ticker; monthly, 5.0 for June 2008"
-macro_market_proxies_long,CPURNSA Index,"US CPI-U all items, not seasonally adjusted, index level",index (1982-84=100),monthly,2007-01-31,2026-05-31,232,202.416,271.696,218.815,229.601,256.974,confirmed,standard ticker; 218.8 for June 2008
-macro_market_proxies_long,FEDL01 Index,US effective federal funds rate,%,daily,2007-01-02,2026-06-29,4896,0.04,5.41,2.47,0.09,1.55,confirmed,"standard ticker; 0.09 end-2012, 1.55 end-2019"
-macro_market_proxies_long,GACGB10 Index,Australia govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5079,0.611,6.786,6.447,3.272,1.37,confirmed,standard ticker
-macro_market_proxies_long,GACGB2 Index,Australia govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5079,0.013,7.17,6.806,2.637,0.921,confirmed,standard ticker
-macro_market_proxies_long,GCAN10YR Index,Canada govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5081,0.432,4.732,3.734,1.798,1.702,confirmed,standard ticker
-macro_market_proxies_long,GCAN2YR Index,Canada govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5081,0.15,4.744,3.245,1.141,1.697,confirmed,standard ticker
-macro_market_proxies_long,GDBR10 Index,Germany govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5078,-0.856,4.681,4.621,1.316,-0.185,confirmed,standard ticker
-macro_market_proxies_long,GDBR2 Index,Germany govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5077,-1.003,4.7,4.597,-0.015,-0.601,confirmed,standard ticker
-macro_market_proxies_long,GDP CUR$ Index,"US nominal GDP, SAAR",USD bn,quarterly,2007-03-31,2026-03-31,77,14215.65,23425.91,14865.7,16420.42,21933.22,confirmed,standard ticker; quarterly; ~14.9 tn in 2008
-macro_market_proxies_long,GJGB10 Index,Japan govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5077,-0.287,1.974,1.601,0.791,-0.011,confirmed,standard ticker
-macro_market_proxies_long,GJGB2 Index,Japan govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5080,-0.361,1.088,0.805,0.098,-0.131,confirmed,standard ticker
-macro_market_proxies_long,GUKG10 Index,UK govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5069,0.077,5.548,5.13,1.828,0.822,confirmed,standard ticker
-macro_market_proxies_long,GUKG2 Index,UK govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5069,-0.16,5.83,5.226,0.323,0.545,confirmed,standard ticker
-macro_market_proxies_long,HG1 Comdty,COMEX copper front-month future,USc/lb,daily,2007-01-02,2026-06-30,4911,124.75,477.85,389.55,365.25,279.7,confirmed,standard generic ticker; ~390 mid-2008
-macro_market_proxies_long,M2% YOY Index,"US M2 money stock, year-over-year",%,monthly,2007-01-31,2026-05-31,233,1.6,26.8,6.3,8.3,6.7,likely,ticker name; monthly; plausible values
-macro_market_proxies_long,SOFRRATE Index,Secured Overnight Financing Rate,%,daily,2018-04-02,2026-06-29,2058,0.01,5.25,,,1.55,confirmed,standard ticker; starts 2018-04-02 (SOFR launch)
-macro_market_proxies_long,USGG10YR Index,US Treasury 10Y generic yield,%,daily,2007-01-01,2026-06-30,5084,0.507,5.293,3.969,1.757,1.918,confirmed,standard ticker
-macro_market_proxies_long,USGG2YR Index,US Treasury 2Y generic yield,%,daily,2007-01-01,2026-06-30,5084,0.101,5.094,2.616,0.247,1.569,confirmed,standard ticker
-macro_market_proxies_long,XAU Curncy,Gold spot,USD/oz,daily,2007-01-01,2026-06-30,5068,607.4,2063.54,925.4,1675.35,1517.27,confirmed,standard ticker; ~925 mid-2008
+source_file,ticker,identification,units,frequency,first_date,last_date,n_obs,pre_eval_min,pre_eval_max,level_2008_06_30,level_2012_12_31,level_2019_12_31,confidence,reason
+em_interest_rates_long,BCCDIO Curncy,Brazil CDI overnight rate,%,daily,2007-01-02,2015-12-15,2242,0.67,14.375,12.17,7.25,,likely,ticker name; ~Selic level; ends 2015-12
+em_interest_rates_long,BCSWAPD Curncy,Brazil pre-DI swap rate (tenor unknown),%,daily,2009-09-30,2016-02-22,1416,6.933,14.397,,6.968,,unknown,ticker name suggests a DI swap; 2009-09 to 2016-02 only
+em_interest_rates_long,BZSTSETA Index,Brazil Selic target rate,%,daily,2007-01-03,2026-06-30,5023,2.0,14.25,12.25,7.25,4.5,confirmed,"12.25 mid-2008, 7.25 end-2012, 13.75 end-2016, 4.50 end-2019 match the BCB"
+em_interest_rates_long,CHSWP1 Index,Chile camara (OIS) swap 1Y,%,daily,2007-01-02,2026-06-30,4734,0.36,9.005,7.605,5.23,1.71,likely,ticker name; levels near BCCh rate
+em_interest_rates_long,CHSWPC Index,Chile camara (OIS) swap 3M,%,daily,2007-01-04,2026-06-30,4286,0.315,8.695,7.28,5.035,1.74,likely,ticker name; levels near BCCh rate
+em_interest_rates_long,CLTN30DS Curncy,"Chile 30-day rate, quoted per month (best guess)",% per month,daily,2007-01-02,2010-05-14,842,0.04,1.0,0.61,,,unknown,value 0.61 in mid-2008 is a monthly rate (~7.3% a year); ends 2010-05
+em_interest_rates_long,COMM1YR Index,Colombia 1Y rate (best guess),%,daily,2007-01-02,2026-06-24,4813,2.06,11.57,6.67,5.97,4.79,unknown,ticker does not identify the market; levels 4.8-6.7
+em_interest_rates_long,CORRRMIN Index,Colombia central bank minimum repo (policy) rate,%,daily,2007-01-01,2026-06-30,5072,1.75,10.0,9.75,4.25,4.25,confirmed,"9.75 mid-2008, 4.25 end-2012, 7.50 end-2016, 4.25 end-2019 match BanRep"
+em_interest_rates_long,DTF RATE Index,Colombia DTF 90-day deposit rate,%,daily,2007-01-01,2026-06-30,5085,1.7,10.33,9.92,5.22,4.46,likely,standard Colombian benchmark name
+em_interest_rates_long,IDBIRATE Index,Bank Indonesia BI Rate,%,daily,2007-01-04,2016-07-21,797,5.75,9.5,8.5,5.75,,confirmed,"8.50 mid-2008, 5.75 end-2012; ends 2016-07 when BI switched to the 7-day reverse repo"
+em_interest_rates_long,IDRE1MO Index,Indonesia 1M rate (best guess: IDR 1M reference rate),%,daily,2012-04-02,2026-06-30,2873,3.568,11.533,,,5.636,unknown,starts 2012-04; levels 5.6-6.3
+em_interest_rates_long,IHSWOOA Curncy,IDR swap or OIS (best guess),%,daily,2007-01-24,2026-06-30,396,3.0,12.38,8.3,,,unknown,"only 396 observations, median gap 2 days"
+em_interest_rates_long,JIBA12M Index,South Africa JIBAR 12M,%,daily,2007-01-02,2026-06-30,4870,3.442,14.004,13.85,5.466,7.642,confirmed,standard ticker
+em_interest_rates_long,JIBA1M Index,South Africa JIBAR 1M,%,daily,2007-01-02,2026-06-30,4871,3.308,12.2,12.15,5.019,6.633,confirmed,standard ticker; 12.15 mid-2008 vs SARB 12.0
+em_interest_rates_long,JIBA3M Index,South Africa JIBAR 3M,%,daily,2007-01-02,2026-06-30,4871,3.333,12.575,12.375,5.125,6.8,confirmed,standard ticker
+em_interest_rates_long,JIIN1M Index,Indonesia JIBOR 1M,%,daily,2007-01-02,2025-12-31,4638,3.552,11.792,8.862,4.789,5.44,likely,ticker name; ends 2025-12
+em_interest_rates_long,KLIB1M Index,Malaysia KLIBOR 1M,%,daily,2007-01-03,2026-06-30,4792,1.85,3.62,3.61,3.1,3.17,likely,ticker name; ~3.6 mid-2008 vs OPR 3.5
+em_interest_rates_long,KLIB3M Index,Malaysia KLIBOR 3M,%,daily,2007-01-03,2026-06-30,4793,1.93,3.87,3.69,3.21,3.35,likely,ticker name
+em_interest_rates_long,KOCRD Index,Korea overnight call rate,%,daily,2007-01-02,2026-06-29,4950,0.42,5.28,5.01,2.77,1.39,likely,ticker name; 5.0 mid-2008 vs BoK 5.0
+em_interest_rates_long,KRBO1M Index,Korea KORIBOR 1M,%,daily,2007-01-02,2026-06-29,4833,0.53,5.57,5.18,2.8,1.33,likely,ticker name
+em_interest_rates_long,KWCDC Index,Korea 91-day CD rate,%,daily,2007-01-02,2026-06-30,4826,0.63,6.17,5.37,2.89,1.53,likely,standard Korean benchmark
+em_interest_rates_long,KWSWO1 Index,KRW interest rate swap 1Y,%,daily,2007-01-01,2026-06-30,4950,0.68,6.04,5.765,2.782,1.405,likely,ticker name
+em_interest_rates_long,MPSW1A Index,"Mexico TIIE swap, short tenor (best guess)",%,daily,2009-09-30,2024-12-31,3780,3.313,8.865,,4.91,6.99,unknown,2009-09 to 2024-12; levels close to TIIE
+em_interest_rates_long,MPSWC Index,Mexico TIIE swap 3M (best guess),%,daily,2009-09-30,2024-12-31,3699,3.25,8.635,,4.845,7.47,unknown,as above
+em_interest_rates_long,MRSWQO1 Index,MYR interest rate swap 1Y,%,daily,2007-01-03,2026-06-30,4595,1.795,4.305,4.195,3.2,3.272,likely,ticker name
+em_interest_rates_long,MXIBTIIE Index,Mexico TIIE 28-day interbank rate,%,daily,2007-01-02,2026-06-30,4918,3.274,8.8,8.175,4.848,7.555,confirmed,standard ticker; 8.2 mid-2008 vs Banxico 7.75
+em_interest_rates_long,MXONBR Index,Banxico overnight target rate,%,daily,2008-01-18,2026-06-30,4700,3.0,8.25,7.75,4.5,7.25,confirmed,"7.75 mid-2008, 4.50 end-2012, 5.75 end-2016, 7.25 end-2019 match Banxico"
+em_interest_rates_long,PPSWO1 Index,PHP interest rate swap 1Y,%,daily,2011-05-04,2023-06-30,2986,0.35,5.75,,1.075,3.362,likely,ticker name; 2011-05 to 2023-06
+em_interest_rates_long,PRBOPRB1 Index,Unknown Philippine or Peruvian 1M rate,%,daily,2007-01-02,2021-07-15,3559,0.96,8.775,7.14,5.428,4.097,unknown,levels 4.1-7.1; ends 2021-07-15; does not match either policy rate
+em_interest_rates_long,PRBOPRB3 Index,Unknown Philippine or Peruvian 3M rate,%,daily,2007-01-02,2021-07-15,3559,0.68,7.971,6.72,5.049,3.585,unknown,as above
+em_interest_rates_long,PRBOPRBI Index,Unknown Philippine or Peruvian overnight/interbank rate,%,daily,2007-01-02,2021-07-15,3559,0.56,7.113,6.48,4.218,3.105,unknown,as above
+em_interest_rates_long,PREF1MO Index,Philippines PHIREF 1M (FX-implied interbank reference rate),%,daily,2007-01-02,2023-06-30,4039,-3.75,7.938,5.188,-1.382,2.137,likely,negative in 2012 like PHP NDF implied yields; ends 2023-06
+em_interest_rates_long,PREF3MO Index,Philippines PHIREF 3M,%,daily,2007-01-02,2023-06-30,4039,-1.307,7.344,5.75,-0.176,3.055,likely,as above
+em_interest_rates_long,PRRRONUS Index,Peru BCRP reference (policy) rate,%,daily,2007-01-01,2026-06-30,4959,0.25,6.5,5.75,4.25,2.25,confirmed,"5.75 mid-2008, 4.25 end-2012/2016, 2.25 end-2019 match the BCRP"
+em_onshore_rates_long,BUBOR01M Index,Hungary BUBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.01,12.0,8.51,5.75,0.12,confirmed,standard ticker; 8.5 mid-2008 vs NBH 8.5
+em_onshore_rates_long,BUBOR03M Index,Hungary BUBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.02,12.4,8.84,5.75,0.16,confirmed,standard ticker
+em_onshore_rates_long,GIND3M Index,India 3M T-bill yield,%,daily (7-day calendar),2007-01-01,2026-06-30,6104,2.89,11.6,8.81,8.184,5.04,likely,Bloomberg generic govt ticker; stored on a 7-day calendar
+em_onshore_rates_long,IRSWOA Curncy,INR OIS (MIBOR) 1M,%,daily,2007-01-01,2026-06-30,5087,3.115,12.75,9.2,8.1,5.24,likely,Bloomberg OIS code
+em_onshore_rates_long,IRSWOC Curncy,INR OIS (MIBOR) 3M,%,daily,2007-01-01,2026-06-30,5087,3.275,10.91,9.575,7.975,5.33,likely,Bloomberg OIS code
+em_onshore_rates_long,NSERO Index,India NSE overnight MIBOR,%,daily (7-day calendar),2007-01-01,2026-06-30,6104,0.17,68.27,8.77,8.23,6.78,likely,ticker name; stored on a 7-day calendar
+em_onshore_rates_long,SHIF1M Index,China SHIBOR 1M,%,daily (7-day calendar),2007-01-01,2026-06-30,7121,1.013,9.698,3.735,4.899,2.978,confirmed,standard ticker; stored on a 7-day calendar
+em_onshore_rates_long,SHIF3M Index,China SHIBOR 3M,%,daily (7-day calendar),2007-01-01,2026-06-30,7121,1.204,6.461,4.483,3.9,3.02,confirmed,standard ticker; stored on a 7-day calendar
+em_onshore_rates_long,TELBOR01M Index,Israel TELBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.069,5.03,4.14,1.75,0.244,confirmed,standard ticker
+em_onshore_rates_long,TELBOR03M Index,Israel TELBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.049,5.01,4.23,1.69,0.175,confirmed,standard ticker
+em_onshore_rates_long,THFX1M Index,Thailand THBFIX 1M (FX-swap-implied rate),%,daily,2007-01-01,2026-06-30,5087,-1.304,5.37,3.078,2.412,1.105,likely,"ticker name; THBFIX is derived from USD/THB swaps, so it is not independent of forwards"
+em_onshore_rates_long,THFX3M Index,Thailand THBFIX 3M,%,daily,2007-01-01,2026-06-30,5087,-0.078,5.378,3.552,2.44,1.244,likely,as above
+em_onshore_rates_long,TRLIB1M Index,Turkey TRLIBOR 1M,%,daily,2007-01-01,2026-06-30,5087,4.72,27.715,18.679,5.798,11.022,confirmed,standard ticker
+em_onshore_rates_long,TRLIB3M Index,Turkey TRLIBOR 3M,%,daily,2007-01-01,2026-06-30,5087,4.851,29.203,19.177,5.93,11.022,confirmed,standard ticker
+em_onshore_rates_long,WIBR1M Index,Poland WIBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.17,6.59,6.29,4.21,1.63,confirmed,standard ticker
+em_onshore_rates_long,WIBR3M Index,Poland WIBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.21,6.87,6.65,4.11,1.71,confirmed,standard ticker
 em_risk_long,JPEIGLSP Index,JPMorgan EMBI Global sovereign spread,bp,daily,2007-01-01,2026-06-30,5087,151.09,890.9,308.42,265.78,277.39,confirmed,levels 151-891 pre-evaluation; peak 891 on 2008-10-24
 fx_carry_benchmarks_long,DBHVBUSI Index,Deutsche Bank Currency Harvest Balanced Index (USD; G10 + EM),index,daily,2007-01-01,2026-06-30,5087,201.14,280.17,269.65,258.43,261.72,likely,ticker name; falls 28% from 2008-08 to 2008-10
 fx_carry_benchmarks_long,DBHVG10U Index,"Deutsche Bank G10 Currency Future Harvest Index (USD, excess return)",index,daily,2007-01-01,2026-06-30,5087,113.06,179.66,163.76,161.72,154.4,likely,ticker name; falls 37% from 2007-07 to 2009-02 (G10 carry crash)
 fx_carry_benchmarks_long,FXCTEM8 Index,"Bloomberg FX Carry Trade Index, 8 EM currencies funded in USD",index,daily,2007-01-01,2026-06-30,5087,195.362,307.036,265.83,281.879,256.907,likely,ticker name; falls 29% from 2008-08 to 2009-03 (EM carry crash)
-usd_riskfree_long,USGG3M Index,US Treasury 3M bill generic yield,%,daily,2007-01-01,2026-06-30,5087,-0.137,5.175,1.731,0.041,1.544,confirmed,"standard ticker; 1.73 mid-2008, 0.04 end-2012"
 g10_interest_rates_long,ADBB12M Curncy,AUD bank bill rate 12M,%,daily,2007-01-31,2026-06-30,4439,0.03,5.79,,2.91,0.99,likely,ticker name; starts 2007-01-31
 g10_interest_rates_long,ADBB1M Curncy,AUD bank bill rate (BBSW) 1M,%,daily,2007-01-01,2026-06-30,5066,0.005,7.85,7.57,3.1,0.87,likely,ticker name; ~7.6 mid-2008 vs RBA 7.25
 g10_interest_rates_long,ADBB3M Curncy,AUD bank bill rate (BBSW) 3M,%,daily,2007-01-01,2026-06-30,5063,0.008,8.11,7.92,3.04,0.91,likely,ticker name; level consistent with RBA
@@ -132,53 +138,40 @@ g10_rates_gaps_long,CIBO01M Index,DKK CIBOR 1M,%,daily,2007-01-01,2026-06-30,508
 g10_rates_gaps_long,CIBO03M Index,DKK CIBOR 3M,%,daily,2007-01-01,2026-06-30,5087,-0.54,6.437,5.348,0.28,-0.397,confirmed,standard ticker
 g10_rates_gaps_long,HIHD01M Index,HKD HIBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.05,5.704,1.901,0.278,2.666,confirmed,standard ticker
 g10_rates_gaps_long,HIHD03M Index,HKD HIBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.099,5.451,2.313,0.398,2.428,confirmed,standard ticker
-em_interest_rates_long,BCCDIO Curncy,Brazil CDI overnight rate,%,daily,2007-01-02,2015-12-15,2242,0.67,14.375,12.17,7.25,,likely,ticker name; ~Selic level; ends 2015-12
-em_interest_rates_long,BCSWAPD Curncy,Brazil pre-DI swap rate (tenor unknown),%,daily,2009-09-30,2016-02-22,1416,6.933,14.397,,6.968,,unknown,ticker name suggests a DI swap; 2009-09 to 2016-02 only
-em_interest_rates_long,BZSTSETA Index,Brazil Selic target rate,%,daily,2007-01-03,2026-06-30,5023,2.0,14.25,12.25,7.25,4.5,confirmed,"12.25 mid-2008, 7.25 end-2012, 13.75 end-2016, 4.50 end-2019 match the BCB"
-em_interest_rates_long,CHSWP1 Index,Chile camara (OIS) swap 1Y,%,daily,2007-01-02,2026-06-30,4734,0.36,9.005,7.605,5.23,1.71,likely,ticker name; levels near BCCh rate
-em_interest_rates_long,CHSWPC Index,Chile camara (OIS) swap 3M,%,daily,2007-01-04,2026-06-30,4286,0.315,8.695,7.28,5.035,1.74,likely,ticker name; levels near BCCh rate
-em_interest_rates_long,CLTN30DS Curncy,"Chile 30-day rate, quoted per month (best guess)",% per month,daily,2007-01-02,2010-05-14,842,0.04,1.0,0.61,,,unknown,value 0.61 in mid-2008 is a monthly rate (~7.3% a year); ends 2010-05
-em_interest_rates_long,COMM1YR Index,Colombia 1Y rate (best guess),%,daily,2007-01-02,2026-06-24,4813,2.06,11.57,6.67,5.97,4.79,unknown,ticker does not identify the market; levels 4.8-6.7
-em_interest_rates_long,CORRRMIN Index,Colombia central bank minimum repo (policy) rate,%,daily,2007-01-01,2026-06-30,5072,1.75,10.0,9.75,4.25,4.25,confirmed,"9.75 mid-2008, 4.25 end-2012, 7.50 end-2016, 4.25 end-2019 match BanRep"
-em_interest_rates_long,DTF RATE Index,Colombia DTF 90-day deposit rate,%,daily,2007-01-01,2026-06-30,5085,1.7,10.33,9.92,5.22,4.46,likely,standard Colombian benchmark name
-em_interest_rates_long,IDBIRATE Index,Bank Indonesia BI Rate,%,daily,2007-01-04,2016-07-21,797,5.75,9.5,8.5,5.75,,confirmed,"8.50 mid-2008, 5.75 end-2012; ends 2016-07 when BI switched to the 7-day reverse repo"
-em_interest_rates_long,IDRE1MO Index,Indonesia 1M rate (best guess: IDR 1M reference rate),%,daily,2012-04-02,2026-06-30,2873,3.568,11.533,,,5.636,unknown,starts 2012-04; levels 5.6-6.3
-em_interest_rates_long,IHSWOOA Curncy,IDR swap or OIS (best guess),%,daily,2007-01-24,2026-06-30,396,3.0,12.38,8.3,,,unknown,"only 396 observations, median gap 2 days"
-em_interest_rates_long,JIBA12M Index,South Africa JIBAR 12M,%,daily,2007-01-02,2026-06-30,4870,3.442,14.004,13.85,5.466,7.642,confirmed,standard ticker
-em_interest_rates_long,JIBA1M Index,South Africa JIBAR 1M,%,daily,2007-01-02,2026-06-30,4871,3.308,12.2,12.15,5.019,6.633,confirmed,standard ticker; 12.15 mid-2008 vs SARB 12.0
-em_interest_rates_long,JIBA3M Index,South Africa JIBAR 3M,%,daily,2007-01-02,2026-06-30,4871,3.333,12.575,12.375,5.125,6.8,confirmed,standard ticker
-em_interest_rates_long,JIIN1M Index,Indonesia JIBOR 1M,%,daily,2007-01-02,2025-12-31,4638,3.552,11.792,8.862,4.789,5.44,likely,ticker name; ends 2025-12
-em_interest_rates_long,KLIB1M Index,Malaysia KLIBOR 1M,%,daily,2007-01-03,2026-06-30,4792,1.85,3.62,3.61,3.1,3.17,likely,ticker name; ~3.6 mid-2008 vs OPR 3.5
-em_interest_rates_long,KLIB3M Index,Malaysia KLIBOR 3M,%,daily,2007-01-03,2026-06-30,4793,1.93,3.87,3.69,3.21,3.35,likely,ticker name
-em_interest_rates_long,KOCRD Index,Korea overnight call rate,%,daily,2007-01-02,2026-06-29,4950,0.42,5.28,5.01,2.77,1.39,likely,ticker name; 5.0 mid-2008 vs BoK 5.0
-em_interest_rates_long,KRBO1M Index,Korea KORIBOR 1M,%,daily,2007-01-02,2026-06-29,4833,0.53,5.57,5.18,2.8,1.33,likely,ticker name
-em_interest_rates_long,KWCDC Index,Korea 91-day CD rate,%,daily,2007-01-02,2026-06-30,4826,0.63,6.17,5.37,2.89,1.53,likely,standard Korean benchmark
-em_interest_rates_long,KWSWO1 Index,KRW interest rate swap 1Y,%,daily,2007-01-01,2026-06-30,4950,0.68,6.04,5.765,2.782,1.405,likely,ticker name
-em_interest_rates_long,MPSW1A Index,"Mexico TIIE swap, short tenor (best guess)",%,daily,2009-09-30,2024-12-31,3780,3.313,8.865,,4.91,6.99,unknown,2009-09 to 2024-12; levels close to TIIE
-em_interest_rates_long,MPSWC Index,Mexico TIIE swap 3M (best guess),%,daily,2009-09-30,2024-12-31,3699,3.25,8.635,,4.845,7.47,unknown,as above
-em_interest_rates_long,MRSWQO1 Index,MYR interest rate swap 1Y,%,daily,2007-01-03,2026-06-30,4595,1.795,4.305,4.195,3.2,3.272,likely,ticker name
-em_interest_rates_long,MXIBTIIE Index,Mexico TIIE 28-day interbank rate,%,daily,2007-01-02,2026-06-30,4918,3.274,8.8,8.175,4.848,7.555,confirmed,standard ticker; 8.2 mid-2008 vs Banxico 7.75
-em_interest_rates_long,MXONBR Index,Banxico overnight target rate,%,daily,2008-01-18,2026-06-30,4700,3.0,8.25,7.75,4.5,7.25,confirmed,"7.75 mid-2008, 4.50 end-2012, 5.75 end-2016, 7.25 end-2019 match Banxico"
-em_interest_rates_long,PPSWO1 Index,PHP interest rate swap 1Y,%,daily,2011-05-04,2023-06-30,2986,0.35,5.75,,1.075,3.362,likely,ticker name; 2011-05 to 2023-06
-em_interest_rates_long,PRBOPRB1 Index,Unknown Philippine or Peruvian 1M rate,%,daily,2007-01-02,2021-07-15,3559,0.96,8.775,7.14,5.428,4.097,unknown,levels 4.1-7.1; ends 2021-07-15; does not match either policy rate
-em_interest_rates_long,PRBOPRB3 Index,Unknown Philippine or Peruvian 3M rate,%,daily,2007-01-02,2021-07-15,3559,0.68,7.971,6.72,5.049,3.585,unknown,as above
-em_interest_rates_long,PRBOPRBI Index,Unknown Philippine or Peruvian overnight/interbank rate,%,daily,2007-01-02,2021-07-15,3559,0.56,7.113,6.48,4.218,3.105,unknown,as above
-em_interest_rates_long,PREF1MO Index,Philippines PHIREF 1M (FX-implied interbank reference rate),%,daily,2007-01-02,2023-06-30,4039,-3.75,7.938,5.188,-1.382,2.137,likely,negative in 2012 like PHP NDF implied yields; ends 2023-06
-em_interest_rates_long,PREF3MO Index,Philippines PHIREF 3M,%,daily,2007-01-02,2023-06-30,4039,-1.307,7.344,5.75,-0.176,3.055,likely,as above
-em_interest_rates_long,PRRRONUS Index,Peru BCRP reference (policy) rate,%,daily,2007-01-01,2026-06-30,4959,0.25,6.5,5.75,4.25,2.25,confirmed,"5.75 mid-2008, 4.25 end-2012/2016, 2.25 end-2019 match the BCRP"
-em_onshore_rates_long,BUBOR01M Index,Hungary BUBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.01,12.0,8.51,5.75,0.12,confirmed,standard ticker; 8.5 mid-2008 vs NBH 8.5
-em_onshore_rates_long,BUBOR03M Index,Hungary BUBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.02,12.4,8.84,5.75,0.16,confirmed,standard ticker
-em_onshore_rates_long,GIND3M Index,India 3M T-bill yield,%,daily (7-day calendar),2007-01-01,2026-06-30,6104,2.89,11.6,8.81,8.184,5.04,likely,Bloomberg generic govt ticker; stored on a 7-day calendar
-em_onshore_rates_long,IRSWOA Curncy,INR OIS (MIBOR) 1M,%,daily,2007-01-01,2026-06-30,5087,3.115,12.75,9.2,8.1,5.24,likely,Bloomberg OIS code
-em_onshore_rates_long,IRSWOC Curncy,INR OIS (MIBOR) 3M,%,daily,2007-01-01,2026-06-30,5087,3.275,10.91,9.575,7.975,5.33,likely,Bloomberg OIS code
-em_onshore_rates_long,NSERO Index,India NSE overnight MIBOR,%,daily (7-day calendar),2007-01-01,2026-06-30,6104,0.17,68.27,8.77,8.23,6.78,likely,ticker name; stored on a 7-day calendar
-em_onshore_rates_long,SHIF1M Index,China SHIBOR 1M,%,daily (7-day calendar),2007-01-01,2026-06-30,7121,1.013,9.698,3.735,4.899,2.978,confirmed,standard ticker; stored on a 7-day calendar
-em_onshore_rates_long,SHIF3M Index,China SHIBOR 3M,%,daily (7-day calendar),2007-01-01,2026-06-30,7121,1.204,6.461,4.483,3.9,3.02,confirmed,standard ticker; stored on a 7-day calendar
-em_onshore_rates_long,TELBOR01M Index,Israel TELBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.069,5.03,4.14,1.75,0.244,confirmed,standard ticker
-em_onshore_rates_long,TELBOR03M Index,Israel TELBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.049,5.01,4.23,1.69,0.175,confirmed,standard ticker
-em_onshore_rates_long,THFX1M Index,Thailand THBFIX 1M (FX-swap-implied rate),%,daily,2007-01-01,2026-06-30,5087,-1.304,5.37,3.078,2.412,1.105,likely,"ticker name; THBFIX is derived from USD/THB swaps, so it is not independent of forwards"
-em_onshore_rates_long,THFX3M Index,Thailand THBFIX 3M,%,daily,2007-01-01,2026-06-30,5087,-0.078,5.378,3.552,2.44,1.244,likely,as above
-em_onshore_rates_long,TRLIB1M Index,Turkey TRLIBOR 1M,%,daily,2007-01-01,2026-06-30,5087,4.72,27.715,18.679,5.798,11.022,confirmed,standard ticker
-em_onshore_rates_long,TRLIB3M Index,Turkey TRLIBOR 3M,%,daily,2007-01-01,2026-06-30,5087,4.851,29.203,19.177,5.93,11.022,confirmed,standard ticker
-em_onshore_rates_long,WIBR1M Index,Poland WIBOR 1M,%,daily,2007-01-01,2026-06-30,5087,0.17,6.59,6.29,4.21,1.63,confirmed,standard ticker
-em_onshore_rates_long,WIBR3M Index,Poland WIBOR 3M,%,daily,2007-01-01,2026-06-30,5087,0.21,6.87,6.65,4.11,1.71,confirmed,standard ticker
+global_risk_long,BCOM Index,Bloomberg Commodity Index,index,daily,2007-01-03,2026-06-30,4907,59.48,237.953,233.034,139.071,80.887,confirmed,standard ticker
+global_risk_long,CL1 Comdty,WTI crude oil front-month future,USD/bbl,daily,2007-01-02,2026-06-30,4911,-37.63,145.29,140.0,91.82,61.06,confirmed,standard generic ticker; 140 on 2008-06-30
+global_risk_long,CO1 Comdty,Brent crude oil front-month future,USD/bbl,daily,2007-01-02,2026-06-30,5033,19.33,146.08,139.83,111.11,66.0,confirmed,standard generic ticker
+global_risk_long,DXY Curncy,US Dollar Index (ICE),index,daily,2007-01-02,2026-06-30,5071,71.329,103.3,72.463,79.769,96.389,confirmed,"standard ticker; ~72 in mid-2008, ~96 end-2019"
+global_risk_long,HG1 Comdty,COMEX copper front-month future,USc/lb,daily,2007-01-02,2026-06-30,4911,124.75,477.85,389.55,365.25,279.7,confirmed,standard generic ticker; ~390 mid-2008
+global_risk_long,JPMVXYEM Index,JPMorgan EM FX Volatility Index,vol points,daily,2007-01-01,2026-06-30,5080,5.8,32.96,9.37,7.42,6.6,confirmed,standard ticker
+global_risk_long,JPMVXYG7 Index,JPMorgan G7 FX Volatility Index,vol points,daily,2007-01-01,2026-06-30,5081,4.91,24.46,10.28,8.18,5.79,confirmed,standard ticker
+global_risk_long,JPMVXYGL Index,JPMorgan Global FX Volatility Index,vol points,daily,2007-01-02,2026-06-30,5043,5.18,27.02,10.27,8.07,5.98,confirmed,standard ticker; levels 5-27
+global_risk_long,MOVE Index,"ICE BofA MOVE, US Treasury implied vol",bp,daily,2007-01-01,2026-06-30,4998,36.62,264.6,126.0,59.4,58.28,confirmed,standard ticker; plausible levels
+global_risk_long,MXEF Index,MSCI Emerging Markets price index (USD),index,daily,2007-01-01,2026-06-30,5087,454.34,1444.93,1087.12,1055.2,1114.66,confirmed,standard ticker
+global_risk_long,MXWO Index,MSCI World price index (USD),index,daily,2007-01-01,2026-06-30,5087,688.64,3025.22,1402.13,1338.5,2358.47,confirmed,standard ticker
+global_risk_long,NDX Index,Nasdaq-100 price index,index,daily,2007-01-03,2026-06-30,4903,1036.51,14572.75,1837.09,2660.93,8733.07,confirmed,standard ticker
+global_risk_long,RTY Index,Russell 2000 price index,index,daily,2007-01-03,2026-06-30,4905,343.26,2360.168,689.659,849.35,1668.469,confirmed,standard ticker
+global_risk_long,SPX Index,S&P 500 price index,index,daily,2007-01-03,2026-06-30,4903,676.53,4297.5,1280.0,1426.19,3230.78,confirmed,"standard ticker; ~1280 mid-2008, ~3231 end-2019"
+global_risk_long,USGG10YR Index,US Treasury 10Y generic yield,%,daily,2007-01-01,2026-06-30,5084,0.507,5.293,3.969,1.757,1.918,confirmed,standard ticker
+global_risk_long,USGG2YR Index,US Treasury 2Y generic yield,%,daily,2007-01-01,2026-06-30,5084,0.101,5.094,2.616,0.247,1.569,confirmed,standard ticker
+global_risk_long,USYC2Y10 Index,US 2s10s Treasury curve slope (10Y minus 2Y),bp,daily,2007-01-02,2026-06-30,5066,-15.405,291.027,135.257,150.666,34.442,confirmed,equals (USGG10YR - USGG2YR) x 100 approximately
+global_risk_long,VIX Index,"CBOE VIX, S&P 500 30-day implied vol",vol points,daily,2007-01-03,2026-06-30,4934,9.14,82.69,23.95,18.02,13.78,confirmed,"standard ticker; levels 14-80 pre-evaluation, peaks 2008 and 2020"
+global_risk_long,XAU Curncy,Gold spot,USD/oz,daily,2007-01-01,2026-06-30,5068,607.4,2063.54,925.4,1675.35,1517.27,confirmed,standard ticker; ~925 mid-2008
+macro_market_proxies_long,BFCIUS Index,Bloomberg US Financial Conditions Index,std devs,daily,2007-01-01,2026-06-29,5086,-12.727,1.223,-2.507,-0.112,0.324,confirmed,standard ticker; deeply negative in 2008
+macro_market_proxies_long,CPI YOY Index,"US CPI-U all items, year-over-year",%,monthly,2007-01-31,2026-05-31,232,-2.1,5.6,5.0,1.7,2.3,confirmed,"standard ticker; monthly, 5.0 for June 2008"
+macro_market_proxies_long,CPURNSA Index,"US CPI-U all items, not seasonally adjusted, index level",index (1982-84=100),monthly,2007-01-31,2026-05-31,232,202.416,271.696,218.815,229.601,256.974,confirmed,standard ticker; 218.8 for June 2008
+macro_market_proxies_long,FEDL01 Index,US effective federal funds rate,%,daily,2007-01-02,2026-06-29,4896,0.04,5.41,2.47,0.09,1.55,confirmed,"standard ticker; 0.09 end-2012, 1.55 end-2019"
+macro_market_proxies_long,GACGB10 Index,Australia govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5079,0.611,6.786,6.447,3.272,1.37,confirmed,standard ticker
+macro_market_proxies_long,GACGB2 Index,Australia govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5079,0.013,7.17,6.806,2.637,0.921,confirmed,standard ticker
+macro_market_proxies_long,GCAN10YR Index,Canada govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5081,0.432,4.732,3.734,1.798,1.702,confirmed,standard ticker
+macro_market_proxies_long,GCAN2YR Index,Canada govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5081,0.15,4.744,3.245,1.141,1.697,confirmed,standard ticker
+macro_market_proxies_long,GDBR10 Index,Germany govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5078,-0.856,4.681,4.621,1.316,-0.185,confirmed,standard ticker
+macro_market_proxies_long,GDBR2 Index,Germany govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5077,-1.003,4.7,4.597,-0.015,-0.601,confirmed,standard ticker
+macro_market_proxies_long,GDP CUR$ Index,"US nominal GDP, SAAR",USD bn,quarterly,2007-03-31,2026-03-31,77,14215.65,23425.91,14865.7,16420.42,21933.22,confirmed,standard ticker; quarterly; ~14.9 tn in 2008
+macro_market_proxies_long,GJGB10 Index,Japan govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5077,-0.287,1.974,1.601,0.791,-0.011,confirmed,standard ticker
+macro_market_proxies_long,GJGB2 Index,Japan govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5080,-0.361,1.088,0.805,0.098,-0.131,confirmed,standard ticker
+macro_market_proxies_long,GUKG10 Index,UK govt 10Y generic yield,%,daily,2007-01-01,2026-06-30,5069,0.077,5.548,5.13,1.828,0.822,confirmed,standard ticker
+macro_market_proxies_long,GUKG2 Index,UK govt 2Y generic yield,%,daily,2007-01-01,2026-06-30,5069,-0.16,5.83,5.226,0.323,0.545,confirmed,standard ticker
+macro_market_proxies_long,M2% YOY Index,"US M2 money stock, year-over-year",%,monthly,2007-01-31,2026-05-31,233,1.6,26.8,6.3,8.3,6.7,likely,ticker name; monthly; plausible values
+macro_market_proxies_long,SOFRRATE Index,Secured Overnight Financing Rate,%,daily,2018-04-02,2026-06-29,2058,0.01,5.25,,,1.55,confirmed,standard ticker; starts 2018-04-02 (SOFR launch)
+usd_riskfree_long,USGG3M Index,US Treasury 3M bill generic yield,%,daily,2007-01-01,2026-06-30,5087,-0.137,5.175,1.731,0.041,1.544,confirmed,"standard ticker; 1.73 mid-2008, 0.04 end-2012"

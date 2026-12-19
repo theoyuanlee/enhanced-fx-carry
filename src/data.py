@@ -2,7 +2,14 @@
 
 Every later notebook loads processed data through `load_processed`, which drops
 the evaluation period by default. The split dates below are the single place in
-the code where they are defined. See docs/decision_log.md for the decision.
+the code where they are defined. See docs/decision_log.md (D0.1) for the decision.
+
+Data layers:
+- data/raw/: files as delivered (read only by notebook 00).
+- data/interim/: four category files built by notebook 00 (read only by
+  notebook 01, through `load_interim`).
+- data/processed/: panels built by notebook 01 (read by every later stage,
+  through `load_processed`).
 
 Conventions used throughout (see docs/data_dictionary.md):
 - Spot S and forward F are USD per unit of foreign currency after conversion.
@@ -18,8 +25,8 @@ import numpy as np
 import pandas as pd
 
 # ---------------------------------------------------------------------------
-# Sample split (PROPOSED in Stage 0, see docs/decision_log.md).
-# Change these only after Theo locks a new decision in the decision log.
+# Sample split (LOCKED, decision D0.1 in docs/decision_log.md).
+# Do not change these without an explicit new decision by Theo.
 # ---------------------------------------------------------------------------
 SAMPLE_START = pd.Timestamp("2007-01-01")
 DISCOVERY_END = pd.Timestamp("2018-06-30")
@@ -30,7 +37,17 @@ SAMPLE_END = pd.Timestamp("2026-06-30")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = REPO_ROOT / "data" / "raw"
+INTERIM_DIR = REPO_ROOT / "data" / "interim"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
+
+# Interim category files (decision D0.13) and the raw files each one combines.
+INTERIM_CATEGORIES = {
+    "fx_spot_forward": ["g10_fx_spot_forward_long", "em_fx_spot_forward_long"],
+    "fx_options": ["g10_fx_options_long", "em_fx_options_long"],
+    "rates": ["g10_interest_rates_long", "g10_rates_gaps_long", "em_interest_rates_long",
+              "em_onshore_rates_long", "usd_riskfree_long"],
+    "macro": ["global_risk_long", "macro_market_proxies_long", "em_risk_long", "fx_carry_benchmarks_long"],
+}
 
 
 # ---------------------------------------------------------------------------
@@ -345,3 +362,26 @@ def load_processed(name, include_evaluation=False):
     else:
         panel = panel[pd.DatetimeIndex(panel.index) <= end]
     return panel
+
+
+def load_interim(category, include_evaluation=False):
+    """Load one interim category file from data/interim/ with the evaluation guard.
+
+    Only notebook 01 may call this. Later stages must not read data/interim/;
+    they load the processed panels with `load_processed`.
+
+    Inputs
+    - category: "fx_spot_forward", "fx_options", "rates" or "macro".
+    - include_evaluation: if False (default), drop every row dated after
+      VALIDATION_END (2021-06-30). Notebook 01 sets it to True only in the
+      cells that build the processed panels by mechanical transformation.
+
+    Output: long DataFrame with columns date, ticker, field, value, source_file,
+    as written by notebook 00 (numbers parsed, rows after SAMPLE_END dropped,
+    the 7 duplicate macro tickers removed, nothing else cleaned).
+    """
+    if category not in INTERIM_CATEGORIES:
+        raise ValueError(f"unknown interim category {category!r}; expected one of {list(INTERIM_CATEGORIES)}")
+    frame = pd.read_parquet(INTERIM_DIR / f"{category}_long.parquet")
+    end = SAMPLE_END if include_evaluation else VALIDATION_END
+    return frame[frame["date"] <= end].reset_index(drop=True)
