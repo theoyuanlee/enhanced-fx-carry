@@ -896,25 +896,25 @@ rates,JIBA3M Index,South Africa JIBAR 3M,ZAR,IBOR,,3M,PX_LAST,2007-01-02,2026-06
 rates,PRBOPRB1 Index,Unknown Philippine or Peruvian 1M rate (ceased 2021-07-15),unknown (PHP or PEN),local money market,,1M,PX_LAST,2007-01-02,2021-07-15,3559,0.9383,daily,%,em_interest_rates_long,unknown
 rates,PRBOPRB3 Index,Unknown Philippine or Peruvian 3M rate (ceased 2021-07-15),unknown (PHP or PEN),local money market,,3M,PX_LAST,2007-01-02,2021-07-15,3559,0.9383,daily,%,em_interest_rates_long,unknown
 rates,PRBOPRBI Index,Unknown Philippine or Peruvian overnight/interbank rate (ceased 2021-07-15),unknown (PHP or PEN),local money market,,ON,PX_LAST,2007-01-02,2021-07-15,3559,0.9383,daily,%,em_interest_rates_long,unknown
-macro,CPI YOY Index,"US CPI-U all items, year-over-year (%)",,US macro (low frequency),,,PX_LAST,2007-01-31,2026-05-31,232,0.0325,monthly,%,macro_market_proxies_long,confirmed
-macro,CPURNSA Index,"US CPI-U all items, not seasonally adjusted, index level (index (1982-84=100))",,US macro (low frequency),,,PX_LAST,2007-01-31,2026-05-31,232,0.0325,monthly,index (1982-84=100),macro_market_proxies_long,confirmed
-macro,GDP CUR$ Index,"US nominal GDP, SAAR (USD bn)",,US macro (low frequency),,,PX_LAST,2007-03-31,2026-03-31,77,0.0111,quarterly,USD bn,macro_market_proxies_long,confirmed
-macro,M2% YOY Index,"US M2 money stock, year-over-year (%)",,US macro (low frequency),,,PX_LAST,2007-01-31,2026-05-31,233,0.0327,monthly,%,macro_market_proxies_long,likely
-macro,DBHVBUSI Index,Deutsche Bank Currency Harvest Balanced Index (USD; G10 + EM) (index),,carry benchmark,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,fx_carry_benchmarks_long,likely
-macro,DBHVG10U Index,"Deutsche Bank G10 Currency Future Harvest Index (USD, excess return) (index)",,carry benchmark,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,fx_carry_benchmarks_long,likely
-macro,FXCTEM8 Index,"Bloomberg FX Carry Trade Index, 8 EM currencies funded in USD (index)",,carry benchmark,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,fx_carry_benchmarks_long,likely
-macro,BCOM Index,Bloomberg Commodity Index (index),,commodity,,,PX_LAST,2007-01-03,2026-06-30,4907,0.965,daily,index,global_risk_long,confirmed
+macro,CPI YOY Index,"US CPI-U all items, year-over-year (%)",,US macro (low frequency),,,PX_LAST,2007-01-31,2026-05-31,232,,monthly,%,macro_market_proxies_long,confirmed
+macro,CPURNSA Index,"US CPI-U all items, not seasonally adjusted, index level (1982-84=100)",,US macro (low frequency),,,PX_LAST,2007-01-31,2026-05-31,232,,monthly,index (1982-84=100),macro_market_proxies_long,confirmed
+macro,GDP CUR$ Index,"US nominal GDP, SAAR (USD bn)",,US macro (low frequency),,,PX_LAST,2007-03-31,2026-03-31,77,,quarterly,USD bn,macro_market_proxies_long,confirmed
+macro,M2% YOY Index,"US M2 money stock, year-over-year (%)",,US macro (low frequency),,,PX_LAST,2007-01-31,2026-05-31,233,,monthly,%,macro_market_proxies_long,likely
+macro,DBHVBUSI Index,Deutsche Bank Currency Harvest Balanced Index (USD; G10 + EM),,carry benchmark,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,fx_carry_benchmarks_long,likely
+macro,DBHVG10U Index,"Deutsche Bank G10 Currency Future Harvest Index (USD, excess return)",,carry benchmark,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,fx_carry_benchmarks_long,likely
+macro,FXCTEM8 Index,"Bloomberg FX Carry Trade Index, 8 EM currencies funded in USD",,carry benchmark,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,fx_carry_benchmarks_long,likely
+macro,BCOM Index,Bloomberg Commodity Index,,commodity,,,PX_LAST,2007-01-03,2026-06-30,4907,0.965,daily,index,global_risk_long,confirmed
 macro,CL1 Comdty,WTI crude oil front-month future (USD/bbl),,commodity,,,PX_LAST,2007-01-02,2026-06-30,4911,0.9656,daily,USD/bbl,global_risk_long,confirmed
 macro,CO1 Comdty,Brent crude oil front-month future (USD/bbl),,commodity,,,PX_LAST,2007-01-02,2026-06-30,5033,0.9896,daily,USD/bbl,global_risk_long,confirmed
 macro,HG1 Comdty,COMEX copper front-month future (USc/lb),,commodity,,,PX_LAST,2007-01-02,2026-06-30,4911,0.9656,daily,USc/lb,global_risk_long,confirmed
 macro,XAU Curncy,Gold spot (USD/oz),,commodity,,,PX_LAST,2007-01-01,2026-06-30,5068,0.9963,daily,USD/oz,global_risk_long,confirmed
 macro,JPEIGLSP Index,JPMorgan EMBI Global sovereign spread (bp),,credit spread,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,bp,em_risk_long,confirmed
-macro,DXY Curncy,US Dollar Index (ICE) (index),,currency index,,,PX_LAST,2007-01-02,2026-06-30,5071,0.9971,daily,index,global_risk_long,confirmed
-macro,MXEF Index,MSCI Emerging Markets price index (USD) (index),,equity index,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,global_risk_long,confirmed
-macro,MXWO Index,MSCI World price index (USD) (index),,equity index,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,global_risk_long,confirmed
-macro,NDX Index,Nasdaq-100 price index (index),,equity index,,,PX_LAST,2007-01-03,2026-06-30,4903,0.9642,daily,index,global_risk_long,confirmed
-macro,RTY Index,Russell 2000 price index (index),,equity index,,,PX_LAST,2007-01-03,2026-06-30,4905,0.9646,daily,index,global_risk_long,confirmed
-macro,SPX Index,S&P 500 price index (index),,equity index,,,PX_LAST,2007-01-03,2026-06-30,4903,0.9642,daily,index,global_risk_long,confirmed
+macro,DXY Curncy,US Dollar Index (ICE),,currency index,,,PX_LAST,2007-01-02,2026-06-30,5071,0.9971,daily,index,global_risk_long,confirmed
+macro,MXEF Index,MSCI Emerging Markets price index (USD),,equity index,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,global_risk_long,confirmed
+macro,MXWO Index,MSCI World price index (USD),,equity index,,,PX_LAST,2007-01-01,2026-06-30,5087,1.0,daily,index,global_risk_long,confirmed
+macro,NDX Index,Nasdaq-100 price index,,equity index,,,PX_LAST,2007-01-03,2026-06-30,4903,0.9642,daily,index,global_risk_long,confirmed
+macro,RTY Index,Russell 2000 price index,,equity index,,,PX_LAST,2007-01-03,2026-06-30,4905,0.9646,daily,index,global_risk_long,confirmed
+macro,SPX Index,S&P 500 price index,,equity index,,,PX_LAST,2007-01-03,2026-06-30,4903,0.9642,daily,index,global_risk_long,confirmed
 macro,BFCIUS Index,Bloomberg US Financial Conditions Index (std devs),,financial conditions index,,,PX_LAST,2007-01-01,2026-06-29,5086,1.0,daily,std devs,macro_market_proxies_long,confirmed
 macro,FEDL01 Index,US effective federal funds rate (%),,overnight rate,,,PX_LAST,2007-01-02,2026-06-29,4896,0.9628,daily,%,macro_market_proxies_long,confirmed
 macro,SOFRRATE Index,Secured Overnight Financing Rate (%),,overnight rate,,,PX_LAST,2018-04-02,2026-06-29,2058,0.9568,daily,%,macro_market_proxies_long,confirmed
