@@ -26,11 +26,11 @@ No returns, portfolios or strategy metrics were computed. Every value-based chec
 |---|---|
 | Raw currencies | 30 spot currencies (11 in the G10 file, 19 in the EM file) + 1 reference-only forward series (PHP_PPN) |
 | G10 (9) | AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK |
-| EM (18) | BRL, CLP, CNH (from 2010-08-31), COP, HUF, IDR, ILS, INR, KRW, MXN, MYR, PEN, PHP, PLN, SGD, THB (from 2008-05-30, D0.11), TRY, ZAR |
+| EM (18) | BRL, CLP, CNH (from 2010-08-31), COP, HUF, IDR, ILS, INR, KRW, MXN, MYR, PEN, PHP, PLN, SGD, THB (from 2009-07-31, D0.11 revised), TRY, ZAR |
 | Excluded | HKD, DKK, CNY (+ PHP_PPN), kept in processed data |
-| Options universe (21) | 9 G10 + BRL, CNH (from 2011-02-28), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from 2008-05-30), TRY, ZAR |
-| Universe sizes (G10 / EM / combined / options) | 2007-01-31: 9 / 16 / 25 / 19; 2008-05-30 (THB enters): 9 / 17 / 26 / 20; 2010-08-31 (CNH enters): 9 / 18 / 27 / 20; 2011-02-28 (CNH options): 9 / 18 / 27 / 21; unchanged to 2021-06-30 |
-| Robustness checks (Stage 1) | MYR dropped from 2016-11-30; PEN dropped; CHF floor months 2011-09 to 2015-01 excluded |
+| Options universe (21) | 9 G10 + BRL, CNH (from 2011-02-28), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from 2009-07-31), TRY, ZAR |
+| Universe sizes (G10 / EM / combined / options) | 2007-01-31: 9 / 16 / 25 / 19; 2009-06-30: 9 / 16 / 25 / 19; 2009-07-31 (THB enters): 9 / 17 / 26 / 20; 2010-08-31 (CNH enters): 9 / 18 / 27 / 20; 2011-02-28 (CNH options): 9 / 18 / 27 / 21; 2021-06-30: 9 / 18 / 27 / 21 |
+| Robustness checks (Stage 1) | MYR dropped from 2016-11-30; PEN dropped; CHF floor months 2011-09 to 2015-01 excluded; THB from 2008-05-30 (diagnostic only, not tradable) |
 | Option instruments | ATM vol, 25D RR, 10D RR, 25D BF, 10D BF; tenors 1W, 1M, 3M, 6M, 1Y; vol points |
 | Forwards | points (never outright); 1W (G10 file only), 1M, 3M, 6M, 12M; NDFs: BRL, CLP, COP, IDR, INR, KRW, PEN (+ PHP_PPN) |
 | Macro, daily (37) | **Equity:** SPX, NDX, RTY, MSCI World, MSCI EM. **Volatility:** VIX, MOVE, JPM FX vol (global, G7, EM). **FX:** DXY. **Commodities:** BCOM, WTI, Brent, copper, gold. **US rates:** UST 2Y, 10Y, 2s10s, 3M bill, fed funds (lag 1d), SOFR (lag 1d, from 2018-04). **Foreign 2Y/10Y yields:** AU, CA, DE, JP, UK. **Credit and conditions:** EMBI Global spread, Bloomberg US FCI. **Carry benchmarks:** DB G10 Harvest, DB Balanced Harvest, Bloomberg EM-8 carry |
@@ -228,6 +228,8 @@ The six Stage 0 panels were renamed `*__v1_20261218.parquet` before the rerun, t
 
 ## R3. THB start date (D0.11)
 
+*Superseded in Revision 2: the revised D0.11 gives 2009-07-31 (see Revision 2 below). Kept here as the record of Revision 1.*
+
 **$T_{\text{THB}}$ = 2008-05-30.**
 
 | Month | $G_m$ (3M, pp) | $G_m$ (1M, pp) | Below 1.0? | 3-month condition |
@@ -291,8 +293,94 @@ Renamed and kept, marked in `docs/artifact_registry.md`:
 
 ## R7. Open items
 
-- **For Theo:** the THB 2008-09 to 2009-04 class-A proposal (R4).
+- ~~For Theo: the THB 2008-09 to 2009-04 class-A proposal (R4).~~ Resolved in Revision 2: approved; THB starts 2009-07-31.
 - **Unchanged:** whether the THB spot, PHP, KWO and IHO quotes are onshore or offshore (optional Bloomberg DES check; no rule depends on it).
 - **Stage 7:** the CIP gap screen must be rerun on 2021-07 to 2026-06, together with the other data-quality screens, before any evaluation-period computation. USD LIBOR stops in 2023-2024, so the screen will need SOFR or OIS as the USD rate there.
 
 Revision 1 does not start Stage 1.
+
+---
+
+# Revision 2 (2026-12-19)
+
+## V1. What changed
+
+- **THB start date** computed under the revised D0.11: **2009-07-31** (was 2008-05-30). The rule now also requires the start date to fall after THB's last approved class-A episode. Notebook 01 reads the episodes from `cip_gap_episodes.csv` rather than typing them in.
+- **Cell order.** No cells had to move. The CIP gap screen (Step D2, Section 4.2) already runs before the THB section (Section 4.5). The order is now explained in markdown in both places.
+- **Theo's episode decisions** are recorded in the new column `theo_decision` of `cip_gap_episodes.csv`. Both THB class-A episodes are approved and excluded; all 25 class-B and 6 class-C episodes are kept.
+- **`currency_metadata.csv`:**
+  - `proposed_group` is now `group`, and `proposed_inclusion_rule` is now `inclusion_rule`. No other column started with `proposed_`.
+  - THB: `include_from` = `options_from` = 2009-07-31. Its `robustness_checks` reads "diagnostic only: start at 2008-05-30 (original D0.11 rule; includes inconsistent months, not tradable)". Its reason, inclusion rule and regime flags were updated.
+  - The previous file is kept as `currency_metadata__v2_20261218.csv`.
+- **`series_master.csv`:**
+  - `weekday_coverage_px_last` is now missing for the 4 non-daily series: CPI YoY, CPI NSA and M2 YoY (monthly) and nominal GDP (quarterly).
+  - 11 macro descriptions no longer repeat units. CPI NSA had the one nested bracket: "index level (index (1982-84=100))" is now "index level (1982-84=100)". Ten index series lost a redundant "(index)" suffix: the three carry benchmarks, BCOM, DXY, MSCI World, MSCI EM, Nasdaq-100, Russell 2000 and S&P 500.
+  - Two new notebook 00 sanity checks pass: no nested brackets, and weekday coverage is missing exactly for the non-daily series.
+- **THB figure:** a solid line at $T_{\text{THB}}$ = 2009-07-31; a dashed line at 2008-05-30 labelled "original rule (diagnostic check)"; both class-A episodes shaded.
+- **Docs:** data dictionary (THB date, `group`, `theo_decision`, the weekday coverage note), a new methods note "Ex post data-quality exclusions", the artifact registry, and the notebook headers and closing summaries ("LOCKED (D0.11, revised in Revision 2)").
+
+## V2. $T_{\text{THB}}$ = 2009-07-31
+
+| Condition | Value |
+|---|---|
+| Floor | 2008-04-30 |
+| THB's approved class-A episodes (from `cip_gap_episodes.csv`) | 2007-01 to 2008-02; 2008-09 to 2009-04, so $t$ must fall after 2009-04 |
+| $G_m$ (3M) in 2009-05, 2009-06, 2009-07 | 0.553, 0.428, 0.274 pp (all below 1.0) |
+| First month-end meeting all three conditions | **2009-07-31** |
+| Original rule (Revision 1, superseded) | 2008-05-30: floor and three-month condition only |
+
+This matches the date in the decision log. The gap story, from the monthly median absolute gap:
+
+| Period | Gap |
+|---|---|
+| 2007 (URR in force) | 2.7 to 10.3 pp |
+| 2008-03 to 2008-05 (URR removed on 2008-03-03) | collapses to 0.19 to 0.85 pp |
+| 2008-06 to 2009-04 | reopens at 1.1 to 4.0 pp; median implied 3M differential 2.96 pp against 0.77 pp onshore |
+| 2009-05 to 2009-12 | settles at 0.10 to 0.65 pp |
+
+THB's first signal is formed at 2009-07-31; its first outcome is the August 2009 return.
+
+**Universe sizes** (G10 / EM / combined / options):
+
+| Month-end | G10 | EM | Combined | Options |
+|---|---|---|---|---|
+| 2007-01-31 | 9 | 16 | 25 | 19 |
+| 2009-06-30 | 9 | 16 | 25 | 19 |
+| 2009-07-31 (THB enters) | 9 | 17 | 26 | 20 |
+| 2010-08-31 (CNH enters) | 9 | 18 | 27 | 20 |
+| 2011-02-28 (CNH options) | 9 | 18 | 27 | 21 |
+| 2021-06-30 | 9 | 18 | 27 | 21 |
+
+## V3. Regression check
+
+Both notebooks were rerun in order. The six processed panels still have **0 differing cells** against the `__v1_20261218` files: fx_daily (792,544 rows), fx_month_end (37,459), options_daily (603,250), macro_daily (5,087), macro_monthly (234) and rates_daily (607,165). The only difference is unchanged from Revision 1: the timestamp storage unit (ms → ns) of the four `_ref_period` columns in `macro_monthly`. All 14 notebook 01 sanity checks pass.
+
+`git diff` after the rerun showed changes only in the intended outputs (plus the two notebooks). Column-level checks confirmed that `cip_gap_episodes.csv` and `thb_gap_monthly.csv` differ only by their new column, and that `currency_metadata.csv` differs only in the two renamed columns and the THB row. `cip_gap_monthly.csv`, `01_cip_gap_monthly_pre_eval.png` and every other table and figure are unchanged.
+
+## V4. Changed files
+
+- **Notebooks:** `notebooks/00_data_inventory.ipynb`, `notebooks/01_data_cleaning.ipynb`
+- **Tables:**
+  - `outputs/tables/currency_metadata.csv`
+  - `outputs/tables/currency_metadata__v2_20261218.csv` (new: the Revision 1 version)
+  - `outputs/tables/cip_gap_episodes.csv`
+  - `outputs/tables/thb_gap_monthly.csv`
+  - `outputs/tables/series_master.csv`
+- **Figure:** `outputs/figures/01_thb_onshore_offshore_gap.png`
+- **Docs:** `docs/data_dictionary.md`, `docs/methods_notes.md`, `docs/artifact_registry.md`, `outputs/stage_0_summary.md`
+- **Not changed:** `docs/decision_log.md`, as instructed.
+
+## V5. Problems and interpretations
+
+- **No problem applying the revised D0.11.** The computed date equals the logged 2009-07-31.
+- **"Approved" class-A episodes.** The THB rule uses episodes with `proposed_class` = A *and* a `theo_decision` that starts with "approved class A". Both THB episodes meet this, so the choice does not change the result. It makes the rule follow the decision log's wording ("approved class-A episodes").
+- **`class_reason` of THB 2008-09 to 2009-04** still reads "proposed class A for Theo's decision". The prompt said not to change any column other than adding `theo_decision`, so the approval appears only in `theo_decision`.
+- **Rates descriptions.** Five rate descriptions have two bracket groups in a row, such as "(best guess) (ceased 2024-12-31)". They do not repeat units, so I left them unchanged.
+
+## V6. Open items
+
+- Whether the THB spot, PHP, KWO and IHO quotes are onshore or offshore (optional Bloomberg DES check; no rule depends on it).
+- **Stage 1:** run the THB diagnostic check (THB from 2008-05-30) next to the main result, together with the MYR, PEN and CHF robustness checks.
+- **Stage 7:** the pre-commitment in D0.12. Rerun the screen on 2021-07 to 2026-06 with SOFR or OIS as the USD rate and the fixed thresholds, and get Theo's approval of each episode's class before any evaluation-period return is computed.
+
+Revision 2 does not start Stage 1.
