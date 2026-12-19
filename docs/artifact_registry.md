@@ -1,0 +1,69 @@
+# Artifact registry
+
+Every output file, the notebook that produces it, the notebooks that consume it, and its status.
+- **required:** later stages depend on it. Never delete.
+- **reference:** documents a check or decision. Never delete.
+- **temporary:** can be regenerated or removed.
+
+When a rerun overwrites an output that may be needed for comparison, the old file is renamed with the suffix `__v{N}_{YYYYMMDD}`, and the change is recorded in the table below.
+
+## Processed data (`data/processed/`, local only, gitignored; full sample to 2026-06-30, load with `src.data.load_processed`)
+
+| Path | Producer | Consumers | Status | Notes |
+|---|---|---|---|---|
+| `data/processed/fx_daily.parquet` | 01_data_cleaning | Stage 1+ (baselines, costs, daily risk management) | required | spot and outright forwards in USD per foreign; bid/mid/ask/last; `bid_ask_crossed` flag |
+| `data/processed/fx_month_end.parquet` | 01_data_cleaning | Stage 1+ (monthly signals and returns) | required | month-end values with `source_date`, `is_fallback` |
+| `data/processed/options_daily.parquet` | 01_data_cleaning | Stage 3+ (option signals) | required | ATM vol, aligned and raw RR, BF |
+| `data/processed/macro_daily.parquet` | 01_data_cleaning | Stage 3+, Stage 6 | required | 37 de-duplicated daily series; FEDL01 and SOFR lagged 1 day |
+| `data/processed/macro_monthly.parquet` | 01_data_cleaning | Stage 3+ | required | month-end daily series plus lagged CPI, M2 and GDP with `_ref_period` columns |
+| `data/processed/rates_daily.parquet` | 01_data_cleaning | reference (CIP checks) | reference | 136 rate series, tidy, with currency, rate type and tenor |
+
+## Tables (`outputs/tables/`)
+
+| Path | Producer | Consumers | Status | Notes |
+|---|---|---|---|---|
+| `inventory_files.csv` | 00_data_inventory | docs | reference | one row per raw file |
+| `inventory_series.csv` | 00_data_inventory | docs | reference | 2,466 ticker × field rows: dates, counts, weekday coverage |
+| `inventory_fx.csv` | 00_data_inventory | 01_data_cleaning, docs | reference | per currency: tickers, quote direction, forward type, bid/ask shares |
+| `inventory_options.csv` | 00_data_inventory | docs | reference | per currency: pattern, instruments, tenors, dates |
+| `inventory_macro_rates.csv` | 00_data_inventory | 01_data_cleaning, docs | reference | identification and confidence of 183 macro and rate rows (176 tickers) |
+| `variant_log.csv` | setup | every stage | required | header only in Stage 0 (no variants tested) |
+| `forward_point_scales.csv` | 01_data_cleaning | Stage 1, docs | required | scale, implied vs policy differentials, CIP gaps and verdict per family × tenor |
+| `ndf_mapping_check.csv` | 01_data_cleaning | docs | reference | NDF ticker → currency tests |
+| `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | proposed group, inclusion rule, regime flags, scales |
+| `stale_runs_fx.csv` | 01_data_cleaning | Stage 1 (data-quality flags) | reference | runs of 5+ identical values, pre-evaluation |
+| `known_event_checks.csv` | 01_data_cleaning | docs | reference | historical event sign checks |
+| `rr_sign_checks.csv` | 01_data_cleaning | docs | reference | aligned RR in 2008 and 2020 risk-off episodes |
+| `options_coverage.csv` | 01_data_cleaning | Stage 3, docs | reference | first and last date and coverage per currency × instrument × tenor |
+| `macro_duplicates.csv` | 01_data_cleaning | docs | reference | comparison of duplicated macro tickers |
+| `rates_metadata.csv` | 01_data_cleaning | docs | reference | rate series identification and cessation |
+| `month_end_fallbacks.csv` | 01_data_cleaning | Stage 1 | reference | fallback and missing month-ends per currency |
+
+## Figures (`outputs/figures/`)
+
+| Path | Producer | Status | Notes |
+|---|---|---|---|
+| `00_benchmarks_embi_pre_eval.png` | 00_data_inventory | reference | carry benchmarks and EMBI spread, pre-evaluation |
+| `01_implied_differentials_pre_eval.png` | 01_data_cleaning | reference | implied 1M differentials at the chosen scales, pre-evaluation |
+| `01_pen_investigation.png` | 01_data_cleaning | reference | PEN implied differential vs policy differential |
+| `01_php_investigation.png` | 01_data_cleaning | reference | PHP and PPN families vs PHIREF |
+| `01_rr_alignment_2008.png` | 01_data_cleaning | reference | aligned 25D RR around 2008 |
+| `01_coverage_heatmap_spot.png` | 01_data_cleaning | reference | availability, full sample |
+| `01_coverage_heatmap_fwd_1m.png` | 01_data_cleaning | reference | availability, full sample (mid) |
+| `01_coverage_heatmap_atm_vol_1m.png` | 01_data_cleaning | reference | availability, full sample |
+| `01_coverage_heatmap_rr25_aligned_1m.png` | 01_data_cleaning | reference | availability, full sample |
+
+## Summaries and documents
+
+| Path | Producer | Status | Notes |
+|---|---|---|---|
+| `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review |
+| `docs/decision_log.md` | every stage | required | Stage 0 entry, all PROPOSED |
+| `docs/data_dictionary.md` | Stage 0 | required | reference for all series and processed columns |
+| `docs/methods_notes.md` | every stage | required | method entries |
+
+## Version history
+
+| Date | Path | Change |
+|---|---|---|
+| 2026-12-18 | all of the above | first version (Stage 0) |
