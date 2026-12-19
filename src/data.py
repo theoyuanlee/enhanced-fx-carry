@@ -385,3 +385,92 @@ def load_interim(category, include_evaluation=False):
     frame = pd.read_parquet(INTERIM_DIR / f"{category}_long.parquet")
     end = SAMPLE_END if include_evaluation else VALIDATION_END
     return frame[frame["date"] <= end].reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# Stage 1 helpers: periods, month-end calendar, month-end price tables
+# ---------------------------------------------------------------------------
+def assign_period(dates):
+    """Map realization dates to their sample period (decision D0.2).
+
+    Input: DatetimeIndex, Series or list of dates. For monthly returns these
+    must be REALIZATION dates (t+1), because an observation belongs to the
+    period in which its outcome is realized.
+
+    Output: numpy array of strings, "discovery" (date <= DISCOVERY_END) or
+    "validation" (VALIDATION_START <= date <= VALIDATION_END).
+
+    Raises ValueError for any date after VALIDATION_END, so evaluation-period
+    returns can never be assigned to a period by accident before Stage 7.
+    """
+    dates = pd.DatetimeIndex(pd.to_datetime(dates))
+    if (dates > VALIDATION_END).any():
+        raise ValueError(f"dates after VALIDATION_END ({VALIDATION_END.date()}) found: evaluation period")
+    if (dates < SAMPLE_START).any():
+        raise ValueError("dates before SAMPLE_START found")
+    return np.where(dates <= DISCOVERY_END, "discovery", "validation")
+
+
+def month_end_calendar(start=SAMPLE_START, end=VALIDATION_END):
+    """List of month-end dates: the last weekday (Mon-Fri) of each month (D0.6).
+
+    Inputs: start and end dates (inclusive by month). The default end is
+    VALIDATION_END, so the calendar never reaches the evaluation period.
+    Output: DatetimeIndex named "date", e.g. 2007-01-31, 2007-02-28, ...,
+    2021-06-30 (174 dates for the default range).
+
+    In Stage 1 "t+1" always means the next date in this calendar (P1.2).
+    """
+    months = pd.period_range(pd.Timestamp(start), pd.Timestamp(end), freq="M")
+    dates = [_roll_back_to_weekday(m.to_timestamp(how="end").normalize()) for m in months]
+    dates = [d for d in dates if pd.Timestamp(start) <= d <= pd.Timestamp(end)]
+    return pd.DatetimeIndex(dates, name="date")
+
+
+def month_end_price_table(fx_month_end, instrument):
+    """Wide month-end price table using the D1.4 price rule.
+
+    Inputs
+    - fx_month_end: the processed panel (columns date, currency, instrument,
+      mid, last, ...), as returned by load_processed("fx_month_end").
+    - instrument: e.g. "SPOT" or "FWD_1M".
+
+    Output: (price, price_is_last_fallback)
+    - price: DataFrame (month-end date x currency), USD per foreign. Mid where
+      available, otherwise PX_LAST (D1.4).
+    - price_is_last_fallback: boolean DataFrame, True where PX_LAST was used
+      because mid was missing.
+    Timing: indexed by the month-end date t; the value comes from the D0.6
+    `source_date`, which is t or up to 3 weekdays earlier, so it is known at t.
+    """
+    rows = fx_month_end[fx_month_end["instrument"] == instrument]
+    mid = rows.pivot(index="date", columns="currency", values="mid").sort_index()
+    last = rows.pivot(index="date", columns="currency", values="last").sort_index()
+    price = mid.where(mid.notna(), last)
+    price_is_last_fallback = mid.isna() & last.notna()
+    return price, price_is_last_fallback
+
+
+def month_end_source_dates(fx_month_end, instrument="SPOT"):
+    """Wide table (month-end date x currency) of the D0.6 `source_date`.
+
+    Used to explain differences between month-end and daily prices: when the
+    source date is earlier than the month-end date, a fallback day was used.
+    """
+    rows = fx_month_end[fx_month_end["instrument"] == instrument]
+    return rows.pivot(index="date", columns="currency", values="source_date").sort_index()
+
+
+def daily_price_table(fx_daily, instrument="SPOT"):
+    """Wide daily price table (date x currency) using the D1.4 price rule.
+
+    Mid where available, otherwise PX_LAST. Returns (price, price_is_last_fallback).
+    Dates are as in the processed panel (weekdays with data); no filling here.
+    Timing: the value dated d is the New York close of day d.
+    """
+    rows = fx_daily[fx_daily["instrument"] == instrument]
+    mid = rows.pivot(index="date", columns="currency", values="mid").sort_index()
+    last = rows.pivot(index="date", columns="currency", values="last").sort_index()
+    price = mid.where(mid.notna(), last)
+    price_is_last_fallback = mid.isna() & last.notna()
+    return price, price_is_last_fallback
