@@ -1,0 +1,3 @@
+window,n_month_ends,n_fallback,fallback_dates,n_missing,missing_dates,n_months_sitting_out,early_exits_held_EM,early_exits_held_Combined,early_exits_held_Options,early_exit_months
+2016-11 to 2017-12,14,3,"2016-11-30<-2016-11-25, 2016-12-30<-2016-12-29, 2017-01-31<-2017-01-26",3,"2017-09-29, 2017-10-31, 2017-12-29",3,1,0,0,"2017-08-31->2017-09-29 (exit 2017-09-29), 2017-11-30->2017-12-29 (exit 2017-12-28)"
+2020-05 to 2020-09,5,3,"2020-05-29<-2020-05-28, 2020-08-31<-2020-08-28, 2020-09-30<-2020-09-28",0,,0,0,0,0,
