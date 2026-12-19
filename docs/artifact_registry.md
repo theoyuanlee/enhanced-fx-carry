@@ -29,6 +29,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `data/processed/macro_monthly.parquet` | 01_data_cleaning | Stage 3+ | required | month-end daily series plus lagged CPI, M2 and GDP with `_ref_period` columns |
 | `data/processed/rates_daily.parquet` | 01_data_cleaning | reference (CIP checks) | reference | 136 rate series, tidy, with currency, rate type and tenor |
 | `data/processed/{fx_daily,fx_month_end,options_daily,macro_daily,macro_monthly,rates_daily}__v1_20261218.parquet` | 01_data_cleaning (Stage 0, before Revision 1) | 01_data_cleaning (regression check) | reference | pre-Revision-1, kept for the regression check |
+| `data/processed/carry_month_end.parquet` | 02_baseline_carry | 03_vol_targeting_baseline, Stage 2+ | required | month-end spot, 1M forward, carry, PX_LAST flags, `source_date`; `date` = formation month-end; pre-evaluation only |
+| `data/processed/currency_returns_monthly.parquet` | 02_baseline_carry | 03_vol_targeting_baseline, Stage 2+ | required | monthly log excess returns with `formation_date`, D1.7 `early_exit` and `exit_date`; `date` = realization month-end; pre-evaluation only |
+| `data/processed/currency_returns_daily.parquet` | 03_vol_targeting_baseline | Stage 2+ (daily risk, Stage 3 targets, Stage 6) | required | D1.5 daily returns (spot change + carry accrual) with flags; `date` = day of realization; pre-evaluation only |
 
 ## Tables (`outputs/tables/`)
 
@@ -40,7 +43,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `inventory_options.csv` | 00_data_inventory | docs | reference | per currency: pattern, instruments, tenors, dates (kept: per-instrument and per-tenor dates) |
 | `inventory_macro_rates.csv` | 00_data_inventory | docs | reference | identification evidence and confidence of the 176 macro and rate tickers (kept: adds the identification reasoning); Revision 1 version has one row per ticker and a `source_file` column |
 | `macro_duplicates.csv` | 00_data_inventory (Revision 1; previously 01_data_cleaning) | docs | reference | comparison of the 7 duplicated macro tickers, pre-evaluation |
-| `variant_log.csv` | setup | every stage | required | header only in Stage 0 (no variants tested) |
+| `variant_log.csv` | setup; Stage 1: 02_baseline_carry (S1-001 to S1-028), 03_vol_targeting_baseline (S1-029 to S1-050) | every stage | required | header only in Stage 0; 50 Stage 1 variants (P1.10) |
 | `forward_point_scales.csv` | 01_data_cleaning | Stage 1, docs | required | scale, implied vs policy differentials, CIP gaps and verdict per family × tenor |
 | `ndf_mapping_check.csv` | 01_data_cleaning | docs | reference | NDF ticker → currency tests |
 | `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | `group`, `inclusion_rule`, regime flags, scales; `include_from`, `include_to`, `options_from`, `robustness_checks` (Revision 1); Revision 2 renames `proposed_group`/`proposed_inclusion_rule` and sets THB from 2009-07-31 |
@@ -56,6 +59,28 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `inventory_series__v1_20261218.csv` | 00_data_inventory (Stage 0) | none | reference (superseded by `series_master.csv`) | 2,466 ticker × field rows |
 | `rates_metadata__v1_20261218.csv` | 01_data_cleaning (Stage 0) | none | reference (superseded by `series_master.csv`) | rate identification and cessation; now produced once in notebook 00 |
 | `inventory_macro_rates__v1_20261218.csv` | 00_data_inventory (Stage 0) | none | reference (old version of `inventory_macro_rates.csv`) | 183 rows (ticker × source file); replaced by the one-row-per-ticker version |
+| `universe_sizes.csv` | 02_baseline_carry | docs | reference | universe sizes at six formation dates; matches Stage 0 |
+| `zero_spread_counts.csv` | 02_baseline_carry | Stage 2 | required | pre-evaluation days with bid = ask, spot and 1M forward, per currency (P1.15) |
+| `krw_thin_months.csv` | 02_baseline_carry | docs | reference | KRW fallbacks, missing month-ends, sit-outs and early exits in the two thin windows (H3) |
+| `baseline_weights.csv` | 02_baseline_carry | 03_vol_targeting_baseline, Stage 2 (turnover, costs) | required | unscaled weights per universe; `formation_date`; weights and legs only |
+| `baseline_returns_monthly.csv` | 02_baseline_carry | 03_vol_targeting_baseline (cross-check), Stage 2+ | required | unscaled gross portfolio returns per universe; `realization_date` |
+| `baseline_performance.csv` | 02_baseline_carry | stage summary | reference | metrics per universe × period (P1.3), full sample from 2007-02 |
+| `portfolio_composition.csv` | 02_baseline_carry | docs | reference | share of months long / short per currency and universe |
+| `stress_episodes.csv` | 02_baseline_carry | docs | reference | D1.10 episodes, unscaled |
+| `benchmark_comparison.csv` | 02_baseline_carry | docs | reference | correlations and metrics vs DBHVG10U, DBHVBUSI, FXCTEM8 (DB indices up to 2020-02) |
+| `k_grid_discovery.csv` | 02_baseline_carry | docs, Stage 7 multiple-testing count | reference | full k grid on discovery (D1.3) |
+| `robustness_checks.csv` | 02_baseline_carry | docs | reference | D1.8 checks, unscaled, vs main |
+| `stage1_variant_metrics.csv` | 02_baseline_carry and 03_vol_targeting_baseline | Stage 7 (variant counts, deflated Sharpe) | required | full metrics per variant ID and period |
+| `daily_identity_check.csv` | 03_vol_targeting_baseline | docs | reference | D1.5 identity: counts per currency and cause (no return levels) |
+| `daily_identity_mismatches.csv` | 03_vol_targeting_baseline | docs | reference | the 69 mismatching currency-months with difference, cause and source dates |
+| `vol_forecasts.csv` | 03_vol_targeting_baseline | Stage 2 (scaled turnover), Stage 4/5 (comparison) | required | $\hat\sigma_t$, $s_t$, cap and short-history flags per universe and method; `formation_date` |
+| `vol_target_weights.csv` | 03_vol_targeting_baseline | Stage 2 (costs) | required | scaled weights $s_t w_t$; `formation_date` |
+| `vol_target_returns_monthly.csv` | 03_vol_targeting_baseline | Stage 2+ | required | vol-targeted gross returns per universe from 2007-05; `realization_date` |
+| `vol_target_performance.csv` | 03_vol_targeting_baseline | stage summary | reference | scaled vs unscaled on the common sample |
+| `vol_target_stress_episodes.csv` | 03_vol_targeting_baseline | docs | reference | D1.10 episodes, scaled vs unscaled |
+| `vol_target_robustness_checks.csv` | 03_vol_targeting_baseline | docs | reference | D1.8 checks, vol-targeted, each with its own $\sigma^*$ |
+| `vol_forecast_vs_realized.csv`, `vol_forecast_vs_realized_monthly.csv` | 03_vol_targeting_baseline | Stage 3 (risk targets) | reference | forecast vs realized volatility, summary and month by month |
+| `ewma_discovery.csv` | 03_vol_targeting_baseline | docs | reference | EWMA vs sample covariance, discovery only (P1.7) |
 
 ## Figures (`outputs/figures/`)
 
@@ -72,14 +97,23 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `01_coverage_heatmap_fwd_1m.png` | 01_data_cleaning | reference | availability, full sample (mid) |
 | `01_coverage_heatmap_atm_vol_1m.png` | 01_data_cleaning | reference | availability, full sample |
 | `01_coverage_heatmap_rr25_aligned_1m.png` | 01_data_cleaning | reference | availability, full sample |
+| `02_funding_carry_2008.png` | 02_baseline_carry | reference | 1M carry of funding currencies, 2008-2009 (formation-dated) |
+| `02_baseline_cumulative_drawdown_rolling_sharpe.png` | 02_baseline_carry | reference | three panels, unscaled baselines (realization-dated) |
+| `02_baseline_cumulative.png`, `02_baseline_drawdown.png`, `02_baseline_rolling_sharpe.png` | 02_baseline_carry | reference | the same three panels as separate figures |
+| `02_benchmarks.png` | 02_baseline_carry | reference | baselines vs benchmark indices, rescaled to the same discovery volatility |
+| `02_k_grid_discovery.png` | 02_baseline_carry | reference | k grid metrics on discovery |
+| `03_scale_over_time.png` | 03_vol_targeting_baseline | reference | $s_t$ per universe with cap-binding months |
+| `03_scaled_vs_unscaled_cumulative_drawdown.png` | 03_vol_targeting_baseline | reference | cumulative returns and drawdowns, common sample |
+| `03_forecast_vs_realized_vol.png` | 03_vol_targeting_baseline | reference | scatter of $\hat\sigma_t$ vs realized volatility of the same holdings |
 
 ## Summaries and documents
 
 | Path | Producer | Status | Notes |
 |---|---|---|---|
 | `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review, with a Revision 1 section |
+| `outputs/stage_1_summary.md` | Stage 1 | reference | stage summary for review, with a proposed Stage 1 decision-log entry |
 | `docs/decision_log.md` | every stage | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2 |
-| `docs/data_dictionary.md` | Stage 0 | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -104,3 +138,6 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-19 | `01_thb_onshore_offshore_gap.png` | Revision 2: main line at $T_{\text{THB}}$ = 2009-07-31, dashed 2008-05-30 (original rule, diagnostic), class-A episodes shaded |
 | 2026-12-19 | `cip_gap_episodes.csv` | Stage 1 housekeeping (H1): `class_reason` of THB 2008-09 to 2009-04 updated to "approved class A by Theo (Revision 2); falls before T_THB = 2009-07-31". Only this cell changed; the old text is in git history |
 | 2026-12-19 | `notebooks/01_data_cleaning.ipynb` | Stage 1 housekeeping (H2): Step F text now says the F/S ratio test is weak evidence; results unchanged. Regression check after the rerun: 0 differing cells |
+| 2026-12-19 | Stage 1 outputs (`data/processed/carry_month_end.parquet`, `currency_returns_monthly.parquet`, `currency_returns_daily.parquet`; 23 tables and 10 figures listed above) | new (Stage 1, notebooks 02 and 03) |
+| 2026-12-19 | `variant_log.csv` | Stage 1: 50 rows added (S1-001 to S1-050) |
+| 2026-12-19 | `docs/data_dictionary.md` | Stage 1: Section 9 (new panels and date conventions); frozen DB benchmark note; fixed a broken `\text` in the THB `include_from` row |

@@ -2,9 +2,9 @@
 
 Reference for every raw file, every series family, and every processed panel. Later stages should use this document instead of reopening the raw data.
 
-**Producing notebooks:** `notebooks/00_data_inventory.ipynb` (raw facts) and `notebooks/01_data_cleaning.ipynb` (conversions and processed panels). Facts that depend on values were established on data up to **2021-06-30** only (Stage 0 evaluation-period protocol). Availability facts (first and last dates, counts) use the full sample.
+**Producing notebooks:** `notebooks/00_data_inventory.ipynb` (raw facts), `notebooks/01_data_cleaning.ipynb` (conversions and processed panels), and from Stage 1 `notebooks/02_baseline_carry.ipynb` and `notebooks/03_vol_targeting_baseline.ipynb` (Section 9). Facts that depend on values were established on data up to **2021-06-30** only (Stage 0 evaluation-period protocol). Availability facts (first and last dates, counts) use the full sample.
 
-**Status:** Stage 0, Revision 2. Universe and rule choices are **LOCKED** in `docs/decision_log.md` (D0.1 to D0.13); this document cites the decision numbers.
+**Status:** Stage 0, Revision 2, plus the Stage 1 panels (Section 9). Universe and rule choices are **LOCKED** in `docs/decision_log.md` (D0.1 to D0.13, D1.1 to D1.12); this document cites the decision numbers.
 
 ## 1. Raw files (`data/raw/`, local only)
 
@@ -264,6 +264,8 @@ All 8 mappings are accepted. `KWO` and `IHO` differ from the usual Bloomberg NDF
 | `FEDL01`, `SOFRRATE` | business day $t$ | 1 weekday | the value stored at $t$ is the rate for $t-1$ |
 
 GDP is a single, latest vintage that includes revisions not known in real time. This is a limitation for any GDP-based feature. SOFR starts on 2018-04-02.
+
+**Frozen benchmark indices (found in Stage 1, notebook 02).** `DBHVG10U` and `DBHVBUSI` stop changing on **2020-03-24**. Their level is identical on all 331 remaining pre-evaluation weekdays, up to 2021-06-30. Whether the indices were discontinued or the data feed stopped is unknown. Stage 1 uses their monthly returns only up to the return dated 2020-02-28. `FXCTEM8` is live throughout. The Stage 0 stale screen covered FX prices only. The Stage 7 screen should check whether the freeze continues into the evaluation period (an availability check).
 
 ## 6. Interest rates (`g10_interest_rates_long`, `g10_rates_gaps_long`, `em_interest_rates_long`, `em_onshore_rates_long`, `usd_riskfree_long`)
 
@@ -525,7 +527,7 @@ One row per panel currency code (31 rows, including the reference-only `PHP_PPN`
 | `regime_flags` | pegs, managed bands, capital controls, onshore/offshore splits, known episodes |
 | `first_forward_date` | first date with both spot and a 1M forward |
 | `inclusion_rule`, `reason` | the rule in words and why (`inclusion_rule` was called `proposed_inclusion_rule` until Revision 2) |
-| **`include_from`** | first eligible month-end for the FX universes (Revision 1). 2007-01-31 for most currencies (first month-end with spot and 1M forward PX_LAST under the month-end rule), **CNH 2010-08-31**, **THB 2009-07-31** ($T_{	ext{THB}}$, D0.11 revised in Revision 2). Empty for excluded currencies. |
+| **`include_from`** | first eligible month-end for the FX universes (Revision 1). 2007-01-31 for most currencies (first month-end with spot and 1M forward PX_LAST under the month-end rule), **CNH 2010-08-31**, **THB 2009-07-31** ($T_{\text{THB}}$, D0.11 revised in Revision 2). Empty for excluded currencies. |
 | **`include_to`** | last eligible month-end; empty means open (no currency has an end date under the LOCKED rules) |
 | **`options_from`** | first eligible month-end for the options universe: the later of `include_from` and the first month-end with a 1M ATM vol (CNH 2011-02-28, THB 2009-07-31, others 2007-01-31). Empty if not in the options universe. |
 | **`robustness_checks`** | Stage 1 robustness checks: MYR "drop from 2016-11-30", PEN "drop entirely", CHF "exclude 2011-09 to 2015-01"; THB "diagnostic only: start at 2008-05-30 (original D0.11 rule; includes inconsistent months, not tradable)" |
@@ -538,3 +540,68 @@ A currency is in a universe at month-end $t$ if `include_from` ≤ $t$ and (`inc
 - The original Revision 1 rule gave 2008-05-30. It is kept only as a **diagnostic** sensitivity check (`robustness_checks`); it includes months with inconsistent THB data and is not a tradable alternative.
 
 **CIP gap episodes (`outputs/tables/cip_gap_episodes.csv`, D0.12).** Columns: `currency`, `start`, `end`, `n_months`, `peak_abs_d_pp`, `peak_sign`, `local_rate`, `likely_cause`, `proposed_class` (A, B or C), `class_reason`, and `theo_decision` (Revision 2: "approved class A; excluded (D0.11)", "approved class A; excluded (D0.11, revised)", "kept (class B)" or "kept (class C)"). `thb_gap_monthly.csv` has the column `after_last_class_A` (True for months after THB's last approved class-A episode, 2009-04).
+
+## 9. Stage 1 panels and tables (notebooks 02 and 03)
+
+### 9.1 Processed currency-level panels (`data/processed/`, local only)
+
+These are close to the raw prices, so they stay local [P1.14]. Each has a `date` column, so `load_processed()` applies its guard. All are built on pre-evaluation data only, because notebooks 02 and 03 load their inputs with the default guard.
+
+**`carry_month_end.parquet`**: one row per currency and month-end with a valid carry (27 strategy currencies).
+- **Dating:** `date` is the **formation month-end $t$** (D1.12).
+
+| Column | Meaning |
+|---|---|
+| `date` | formation month-end $t$ (last weekday of the month, D0.6) |
+| `currency` | ISO code (G10 and EM only; excluded currencies are not included) |
+| `spot`, `fwd_1m` | month-end spot and 1M outright forward, USD per foreign, D1.4 price (mid, or PX_LAST where mid is missing) |
+| `carry` | $c_{i,t} = \log S_{i,t} - \log F_{i,t}$; $12c$ ≈ annualized rate differential versus USD |
+| `spot_is_last`, `fwd_1m_is_last` | True where PX_LAST replaced a missing mid [P1.1] |
+| `source_date` | D0.6 source date (equal to `date` unless a fallback was used) |
+
+**`currency_returns_monthly.parquet`**: one row per currency and month with a return.
+- **Dating:** `date` is the **realization month-end $t+1$** (D1.12). The February 2015 return is dated 2015-02-27.
+
+| Column | Meaning |
+|---|---|
+| `date` | realization month-end $t+1$ |
+| `formation_date` | formation month-end $t$ (the previous date in the month-end calendar) |
+| `currency` | ISO code |
+| `log_return` | $r_{i,t+1} = \log S_{i,t+1} - \log F_{i,t}$, the log excess return of a long 1M forward |
+| `early_exit` | True if the D1.7 exit rule applied (no month-end price at $t+1$; closed at the latest daily price in $(t, t+1]$) |
+| `exit_date` | the day of the exit price (missing if not an early exit) |
+
+**`currency_returns_daily.parquet`**: one row per currency and weekday from the first holding month after the currency's first valid carry.
+- **Dating:** `date` is the **day the return is realized**.
+
+| Column | Meaning |
+|---|---|
+| `date` | weekday of realization |
+| `currency` | ISO code |
+| `formation_date` | month-end $t$ whose carry accrues on this day ($t$ < `date` ≤ $t+1$) |
+| `n_weekdays` | $N_{t+1}$, number of weekdays in $(t, t+1]$ |
+| `spot_return` | $\Delta\log S$ from the D1.4 daily price, forward-filled across missing days (0 on a filled day) |
+| `carry_accrual` | $c_{i,t}/N_{t+1}$, or 0 if the carry at $t$ is missing |
+| `daily_return` | `spot_return` + `carry_accrual` (D1.5) |
+| `price_filled` | True if the day's spot was forward-filled |
+| `accrual_available` | False if the carry at $t$ is missing (the currency sat out that month) |
+
+The daily returns of a holding month add up exactly to the monthly return, except in 69 currency-months where the D0.6 month-end used a fallback source date (`outputs/tables/daily_identity_check.csv`).
+
+### 9.2 Portfolio-level tables (`outputs/tables/`)
+
+Date-column convention [P1.14]:
+- weights and scales carry **`formation_date`** ($t$);
+- returns carry **`realization_date`** ($t+1$).
+
+| Table | Content |
+|---|---|
+| `baseline_weights.csv` | `formation_date`, `universe`, `variant` (`unscaled`), `currency`, `leg`, `weight` (±1/k); includes the end-June 2021 weights (not paired with a return) |
+| `vol_target_weights.csv` | same columns; `weight` = $s_t w_{i,t}$ (`variant` = `vol_targeted_sample63_cap2`) |
+| `baseline_returns_monthly.csv` | `realization_date`, one column per universe (`{U}_unscaled`), gross |
+| `vol_target_returns_monthly.csv` | `realization_date`, `{U}_vol_targeted`, gross, from 2007-05-31 |
+| `vol_forecasts.csv` | `formation_date`, `universe`, `method` (`sample63_cap2`, `sample63_nocap`, `ewma094_cap2`), `sigma_hat`, `scale`, `cap_binding`, `short_history` |
+| `baseline_performance.csv`, `vol_target_performance.csv` | metrics per universe × period (P1.3); the vol-target table is on the common sample (returns from 2007-05) |
+| `stage1_variant_metrics.csv` | full metrics per variant ID (`S1-001` to `S1-050`) and period |
+| `universe_sizes.csv`, `portfolio_composition.csv`, `stress_episodes.csv`, `vol_target_stress_episodes.csv`, `benchmark_comparison.csv`, `k_grid_discovery.csv`, `robustness_checks.csv`, `vol_target_robustness_checks.csv`, `ewma_discovery.csv`, `vol_forecast_vs_realized.csv` (+ `_monthly`), `daily_identity_check.csv`, `daily_identity_mismatches.csv`, `krw_thin_months.csv`, `zero_spread_counts.csv` | see `docs/artifact_registry.md` |
+

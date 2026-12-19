@@ -176,3 +176,151 @@ Bloomberg uses different defaults for different pairs and tenors, and the data d
 **Transparency about the THB revision.** The THB rule was revised in Revision 2 **after seeing the gap data, not returns**. The original rule (Revision 1) gave 2008-05-30, at a brief convergence right after Thailand removed its reserve requirement. The gap then reopened for 11 months (2008-06 to 2009-04) with the same tickers and mechanism, so the same evidence standard was applied to both episodes, and THB now starts on 2009-07-31. The original result is kept as the diagnostic robustness check, so readers can see what the revision changes.
 
 **Limitations.** The class assignment (A, B or C) is a judgment based on known policy events, and the thresholds are conventions, not estimates. A different threshold could move a start date by a few months.
+
+## The carry trade portfolio: a cross-sectional sort (Stage 1, notebook 02)
+
+**What it is.** At each month-end, every currency in the universe is ranked by its carry, the forward discount $c = \log S - \log F$. That is roughly its interest rate minus the USD rate. The portfolio buys forwards on the $k$ highest-carry currencies and sells forwards on the $k$ lowest, with equal weights $+1/k$ and $-1/k$, and holds them for one month.
+
+**Why it is used here.** It is the standard construction in the FX literature (for example Lustig, Roussanov and Verdelhan 2011; Menkhoff, Sarno, Schmeling and Schrimpf 2012). It is the baseline that every later signal must beat.
+- Long and short legs of equal size make the portfolio **dollar-neutral**: a general USD move affects both legs equally and cancels out.
+- What remains is the return of high-yield against low-yield currencies.
+
+**Key assumptions.**
+- Uncovered interest parity fails: high-rate currencies do not depreciate enough to offset their interest advantage, at least on average.
+- The usual explanation is compensation for crash risk. High-yield currencies tend to fall together in global risk-off episodes.
+
+**Limitations.**
+- The number of currencies per leg ($k$) is a design choice, so the results are reported over a grid of $k$.
+- Equal weights ignore differences in volatility across currencies.
+- In a mixed G10 and EM universe the sort becomes mostly "long EM, short low-yield G10", so the portfolio's risk is concentrated in that one trade.
+
+## Log excess return of a forward and the value-date approximation (Stage 1, notebook 02)
+
+**What it is.** Buying a 1M forward at $F_t$ (USD per foreign) and receiving the foreign currency a month later at spot $S_{t+1}$ earns the log excess return $r_{t+1} = \log S_{t+1} - \log F_t$.
+- It splits into the spot change plus the carry: $(\log S_{t+1} - \log S_t) + (\log S_t - \log F_t)$.
+- It is an *excess* return because a forward needs no cash up front, so no risk-free rate is subtracted.
+
+**Why it is used here.** It is the standard return in the carry literature. It needs only month-end spot and forward prices, and it is exactly tradable up to the value-date issue below.
+
+**The value-date approximation.**
+- A 1M forward bought at month-end $t$ settles about one month plus two business days after $t$, on its value date.
+- The return pairs it with the spot at the next month-end, which is not exactly the settlement date.
+- The error is a few days of spot movement and carry. It is small relative to a month's return, and it is standard practice to ignore it (decision D1.4).
+
+**Limitations.**
+- Log returns are not exactly additive across currencies within a portfolio; the error is second order for monthly returns.
+- The return is gross of bid-ask costs (Stage 2).
+
+## Daily carry accrual (Stage 1, notebook 03)
+
+**What it is.** A daily return for a forward held over a month: $r_d = \Delta\log S_d + c_t/N$.
+- $\Delta\log S_d$ is the daily spot change.
+- $c_t/N$ spreads the monthly carry evenly over the $N$ weekdays of the holding month.
+
+The daily returns of a month add up exactly to the monthly return when the same prices are used at both ends.
+
+**Why it is used here.** Volatility forecasts need daily data (63 days instead of 3 months). Spot moves dominate daily risk, and the carry adds only a small constant drift.
+
+**Limitations.**
+- It ignores the daily change in the forward's value from interest-rate moves. Daily mark-to-market of the held forward is the more exact alternative, left open for Stages 2 and 6.
+- A holiday gets a zero spot return, and the move lands on the next day with data.
+
+## Ex-ante portfolio volatility from a covariance matrix (Stage 1, notebook 03)
+
+**What it is.** The volatility the current portfolio would have had over a recent window: $\hat\sigma_t = \sqrt{252\, w_t^\top \hat\Sigma_t w_t}$.
+- $w_t$ are today's weights.
+- $\hat\Sigma_t$ is the sample covariance matrix of daily currency returns over the last 63 trading days.
+
+It equals the volatility of a "pseudo-portfolio" that held today's weights throughout that window.
+
+**Why it is used here.** The strategy's own past returns come from older holdings. When the ranking changes, today's portfolio can be much more or less risky than last month's. The covariance approach uses the portfolio that is actually about to be held (decision D1.6).
+
+**Key assumptions.** Recent volatility and correlations are a reasonable forecast of next month's, because volatility clusters.
+
+**Limitations.**
+- A 63-day window reacts slowly at the start of a crisis and stays high after it.
+- A covariance estimate needs enough history, so a currency that has just entered gets no forecast (the short-history rule).
+- Daily returns can be slightly autocorrelated, so $\sqrt{252}\times$ daily volatility need not equal monthly volatility. In this sample, daily-based volatility exceeds monthly volatility on discovery.
+
+## EWMA covariance (Stage 1, notebook 03)
+
+**What it is.** An exponentially weighted moving average estimate of the covariance matrix. A day $j$ days back gets weight proportional to $\lambda^j$; with $\lambda = 0.94$ (the RiskMetrics value for daily data), half the weight falls on the last 11 days.
+
+**Why it is used here.** It is an exploration alternative to the equal-weight 63-day window (decision D1.6). It reacts faster to a volatility shock and forgets it faster.
+
+**Limitations.**
+- $\lambda$ is a convention, not an estimate.
+- Faster reaction means a noisier scale and higher turnover.
+- The pandas implementation subtracts an EWMA mean rather than assuming a zero mean; the difference is negligible for daily currency returns.
+
+## Volatility targeting and the role of the cap (Stage 1, notebook 03)
+
+**What it is.** The portfolio is scaled each month by $s_t = \min(\sigma^*/\hat\sigma_t, 2)$ so that its forecast volatility equals a target $\sigma^*$:
+- the position is smaller when forecast volatility is high and larger when it is low;
+- the cap of 2 limits leverage in very calm periods.
+
+**Why it is used here.** It is the simplest risk-based exposure rule, and every signal-based scaling (hypothesis H5) must beat it. Moreira and Muir (2017) argue that it can raise the Sharpe ratio when volatility is predictable and expected returns do not rise one for one with it.
+
+**The role of $\sigma^*$ and the cap.**
+- Without the cap, $\sigma^*$ multiplies every month's position by the same constant. It changes the level of returns and volatility but not the Sharpe ratio. Notebook 03 checks this numerically.
+- With the cap, a higher $\sigma^*$ makes the cap bind more often, and only then does $\sigma^*$ affect the Sharpe ratio.
+- $\sigma^*$ is set to the unscaled baseline's discovery volatility (D1.6). That uses discovery data, but at this value the cap binds in at most 5 of 171 months, so it hardly matters.
+
+**Limitations.**
+- A trailing-volatility forecast cannot anticipate a crash that starts in a calm market. In such months it raises exposure just before the loss (for example March 2020).
+- Rescaling all positions every month raises turnover, and therefore costs (Stage 2).
+- Later work (for example Cederburg, O'Doherty, Wang and Yan 2020) finds that the gains of vol-managed portfolios are often not robust out of sample.
+
+## The Sharpe ratio and its approximate standard error (Stage 1, notebook 02)
+
+**What it is.** The annualized Sharpe ratio is $\sqrt{12}\,\bar r/\hat\sigma$ for monthly excess returns: the average return per unit of volatility. Its approximate standard error is $\sqrt{12}\sqrt{(1+\tfrac12 SR_m^2)/T}$, where $SR_m$ is the monthly Sharpe ratio and $T$ the number of months (Lo 2002, iid case).
+
+**Why it is used here.**
+- The Sharpe ratio is the main performance measure in the outline (Section 5.4).
+- The standard error shows how precisely it is measured. With 137 months it is about 0.30, so differences of 0.1 between strategies are noise.
+
+**Key assumptions.** Returns are independent and identically distributed.
+
+**Limitations.**
+- Autocorrelation, fat tails and skewness make the true uncertainty larger. That is why Stage 4 onward uses bootstrap and HAC-based tests.
+- In Stage 1 the standard error is information only; no test is run.
+
+## Maximum drawdown, additive (Stage 1, notebook 02)
+
+**What it is.** The largest fall of the cumulative return from its previous peak. Here the cumulative return is the **sum** of monthly log returns (not compounded), and the running peak starts at 0. A maximum drawdown of 0.12 means the strategy lost 12 percentage points of notional from its best point before recovering.
+
+**Why it is used here.** Investors experience losses as paths, not as single months. Drawdown captures the depth of a losing streak, which volatility does not.
+
+**Limitations.**
+- It depends on one path and one episode, so it is a noisy statistic.
+- It grows with the sample length.
+- The additive version slightly differs from a compounded drawdown for large losses.
+
+## Expected shortfall versus value at risk (Stage 1, notebook 02)
+
+**What it is.**
+- The 95% **value at risk** (VaR) is the 5th percentile of the return distribution: a loss exceeded in 5% of months.
+- The 95% **expected shortfall** (ES) is the average return in those worst 5% of months. Here it is the mean of the lowest $\lceil 0.05\,T\rceil$ monthly returns, reported as a negative number.
+
+**Why ES is used here.** VaR says nothing about how bad the tail is once it is reached. ES averages the tail, so it reflects crash size, which is the main risk of carry.
+
+**Limitations.** With 137 months the ES averages only 7 observations, and with 36 validation months only 2. It is therefore very noisy and dominated by single crash months.
+
+## Skewness (Stage 1, notebook 02)
+
+**What it is.** The third standardized moment of returns, using the bias-corrected sample estimator (pandas). A negative skew means large losses are more likely than equally large gains: the "picking up nickels in front of a steamroller" profile typical of carry.
+
+**Why it is used here.** Negative skewness is one of the textbook features of carry (the Stage 1 gate). Whether a strategy improves the tail is one of the project's questions (H5, H6, H7).
+
+**Limitations.** Sample skewness is extremely sensitive to one or two extreme months. One crash month can move it from near zero to strongly negative.
+
+## Turnover (Stage 1, notebook 02)
+
+**What it is.** The two-way turnover of a rebalancing is $\sum_i |w_{i,t} - w_{i,t-1}|$, the total size of the trades as a share of the notional of one leg.
+- Swapping one currency in a leg of three is $1/3 + 1/3 = 2/3$.
+- Annualized turnover is the monthly average times 12.
+- For a vol-targeted portfolio the weights are $s_t w_t$, so a change in the scale alone also counts as turnover.
+
+**Why it is used here.** Transaction costs (Stage 2) are proportional to turnover. A strategy with a higher gross Sharpe ratio but much higher turnover may be worse after costs.
+
+**Limitations.** Stage 1 turnover ignores the forward roll. Every forward expires after a month and must be replaced, even if the weight is unchanged. Stage 2 adds that cost.

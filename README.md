@@ -18,12 +18,12 @@ docs/
 data/                   Local only, gitignored (Bloomberg data)
   raw/                  Raw long-format parquet files as delivered
   interim/              Four category files built by notebook 00 (read only by notebook 01)
-  processed/            Cleaned panels written by notebook 01
+  processed/            Cleaned panels written by notebook 01, plus Stage 1 currency-level carry and return panels (notebooks 02 and 03)
 src/
   data.py               Loading, conversion, and cleaning helpers; load_interim(), load_processed()
-  signals.py            Signal construction (from Stage 1)
-  backtest.py           Portfolios, returns, costs (from Stage 1)
-  metrics.py            Performance metrics (from Stage 1)
+  signals.py            Signal construction (carry from Stage 1)
+  backtest.py           Membership, returns, ranking, pairing (D1.12), daily returns, vol targeting
+  metrics.py            Performance metrics, drawdown, expected shortfall, stress episodes
   stats.py              Regressions and tests (from Stage 3)
 notebooks/              Numbered notebooks, run in order
 outputs/
@@ -50,11 +50,17 @@ Run the notebooks in numerical order from the `notebooks/` folder. Each one read
 cd notebooks
 jupyter nbconvert --to notebook --execute --inplace 00_data_inventory.ipynb
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 01_data_cleaning.ipynb
+jupyter nbconvert --to notebook --execute --inplace 02_baseline_carry.ipynb
+jupyter nbconvert --to notebook --execute --inplace 03_vol_targeting_baseline.ipynb
 ```
+
+Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_returns_monthly`), so run 02 first. Both append their own rows to `outputs/tables/variant_log.csv` (02 writes S1-001 to S1-028, 03 writes S1-029 to S1-050).
 
 | Notebook | Stage | What it does |
 |---|---|---|
 | `00_data_inventory.ipynb` | 0 | Describes every raw file as delivered, by data category; builds the interim layer and the master series table |
 | `01_data_cleaning.ipynb` | 0 | Reads the interim layer; conversions, verification, THB start date, CIP gap screen, universes, processed panels |
+| `02_baseline_carry.ipynb` | 1 | Carry signals and monthly currency returns; unscaled carry baselines on G10, EM, Combined and Options; k grid, robustness checks, stress episodes, benchmark comparison |
+| `03_vol_targeting_baseline.ipynb` | 1 | Daily returns and the daily-to-monthly identity; ex-ante volatility; vol-targeted baselines with the 2x cap; uncapped and EWMA diagnostics; forecast vs realized volatility |
 
 Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default. They must not read `data/raw/` or `data/interim/`.
