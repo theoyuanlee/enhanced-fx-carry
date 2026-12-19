@@ -1,0 +1,347 @@
+"""Loading and cleaning helpers for the FX carry project.
+
+Every later notebook loads processed data through `load_processed`, which drops
+the evaluation period by default. The split dates below are the single place in
+the code where they are defined. See docs/decision_log.md for the decision.
+
+Conventions used throughout (see docs/data_dictionary.md):
+- Spot S and forward F are USD per unit of foreign currency after conversion.
+- Raw forward tickers hold forward points; outright = spot + points / scale,
+  computed in the ticker's own quote direction before any inversion.
+- Risk reversals are sign-aligned so that higher = more expensive protection
+  against foreign-currency depreciation.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+# ---------------------------------------------------------------------------
+# Sample split (PROPOSED in Stage 0, see docs/decision_log.md).
+# Change these only after Theo locks a new decision in the decision log.
+# ---------------------------------------------------------------------------
+SAMPLE_START = pd.Timestamp("2007-01-01")
+DISCOVERY_END = pd.Timestamp("2018-06-30")
+VALIDATION_START = pd.Timestamp("2018-07-01")
+VALIDATION_END = pd.Timestamp("2021-06-30")
+EVALUATION_START = pd.Timestamp("2021-07-01")
+SAMPLE_END = pd.Timestamp("2026-06-30")
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = REPO_ROOT / "data" / "raw"
+PROCESSED_DIR = REPO_ROOT / "data" / "processed"
+
+
+# ---------------------------------------------------------------------------
+# Raw loading and reshaping
+# ---------------------------------------------------------------------------
+def load_raw_long(path, keep_raw_string=False, drop_after_sample_end=True):
+    """Load one raw long-format parquet file.
+
+    Inputs
+    - path: file path (str or Path), or a bare file stem such as
+      "g10_fx_spot_forward_long" which is looked up in data/raw/.
+    - keep_raw_string: if True, keep the original `value` column as
+      `value_raw` so parsing failures can be inspected.
+    - drop_after_sample_end: if True, drop rows dated after SAMPLE_END
+      (2026-06-30). Those dates are outside the research sample.
+
+    Output
+    - DataFrame with columns date (datetime64), ticker, field, value (float).
+      Values that cannot be parsed as numbers become NaN.
+
+    Timing: dates are as delivered (Bloomberg close of that day). No shifting.
+    """
+    path = Path(path)
+    if path.suffix != ".parquet":
+        path = RAW_DIR / f"{path.name}.parquet"
+    raw = pd.read_parquet(path)
+    out = pd.DataFrame(
+        {
+            "date": pd.to_datetime(raw["date"]),
+            "ticker": raw["ticker"].astype(str),
+            "field": raw["field"].astype(str),
+            "value": pd.to_numeric(raw["value"], errors="coerce"),
+        }
+    )
+    if keep_raw_string:
+        out["value_raw"] = raw["value"]
+    if drop_after_sample_end:
+        out = out[out["date"] <= SAMPLE_END]
+    return out.reset_index(drop=True)
+
+
+def pivot_long_to_wide(df, field):
+    """Pivot a long table to wide format for one field.
+
+    Inputs
+    - df: long DataFrame with columns date, ticker, field, value.
+    - field: e.g. "PX_LAST", "PX_BID" or "PX_ASK".
+
+    Output
+    - DataFrame indexed by date, one column per ticker. Raises an error if a
+      (date, ticker) pair appears more than once, so duplicates can never be
+      silently averaged.
+    """
+    subset = df[df["field"] == field]
+    return subset.pivot(index="date", columns="ticker", values="value").sort_index()
+
+
+def drop_weekends(df, date_col="date"):
+    """Drop Saturday and Sunday rows (the FX trading calendar is Mon-Fri).
+
+    Input: DataFrame with a datetime column `date_col` (or a DatetimeIndex if
+    date_col is None). Output: same DataFrame without weekend rows.
+    """
+    dates = df.index if date_col is None else df[date_col]
+    return df[pd.DatetimeIndex(dates).dayofweek < 5]
+
+
+def filter_dates(df, end=VALIDATION_END, date_col="date"):
+    """Keep only rows dated on or before `end` (default: validation end).
+
+    Used in Stage 0 to restrict every value-based check to pre-evaluation data.
+    Works on a date column or, if date_col is None, on the index.
+    """
+    dates = df.index if date_col is None else df[date_col]
+    return df[pd.DatetimeIndex(dates) <= end]
+
+
+# ---------------------------------------------------------------------------
+# FX conversions
+# ---------------------------------------------------------------------------
+def forward_points_to_outright(spot, points, scale):
+    """Convert forward points to an outright forward.
+
+    F_quote = S_quote + points / scale, in the ticker's own quote direction
+    (apply BEFORE any inversion to USD per foreign).
+
+    Inputs: spot and points as floats, Series or DataFrames on the same dates;
+    scale as a positive number (1, 10, 100, 1000 or 10000).
+    Output: outright forward, same shape as the inputs.
+    Timing: same date as the inputs.
+    """
+    return spot + points / scale
+
+
+def to_usd_per_foreign(bid, mid, ask, quote_direction):
+    """Express bid, mid and ask in USD per unit of foreign currency.
+
+    Inputs
+    - bid, mid, ask: quotes in the raw direction (floats or Series).
+    - quote_direction: "USD_PER_FOREIGN" (e.g. AUDUSD) or "FOREIGN_PER_USD"
+      (e.g. USDJPY).
+
+    Output
+    - (bid, mid, ask) in USD per foreign. For FOREIGN_PER_USD quotes the
+      reciprocal is taken and bid and ask swap: the new bid is 1 / old ask and
+      the new ask is 1 / old bid, so that bid < ask is preserved.
+    Timing: unchanged.
+    """
+    if quote_direction == "USD_PER_FOREIGN":
+        return bid, mid, ask
+    if quote_direction == "FOREIGN_PER_USD":
+        return 1.0 / ask, 1.0 / mid, 1.0 / bid
+    raise ValueError(f"Unknown quote_direction: {quote_direction}")
+
+
+def align_risk_reversal(rr, option_quote_direction):
+    """Sign-align a risk reversal to 'protection against foreign depreciation'.
+
+    A Bloomberg RR is vol(call on base ccy) - vol(put on base ccy).
+    - XXXUSD (foreign is the base): a put on the base is protection against
+      foreign depreciation, so expensive protection means RR < 0. Aligned = -RR.
+    - USDXXX (USD is the base): a USD call is a put on the foreign currency,
+      so expensive protection means RR > 0. Aligned = +RR.
+
+    Output: aligned RR (higher = more expensive downside protection on the
+    foreign currency). Timing: unchanged.
+    """
+    if option_quote_direction == "XXXUSD":
+        return -rr
+    if option_quote_direction == "USDXXX":
+        return rr
+    raise ValueError(f"Unknown option_quote_direction: {option_quote_direction}")
+
+
+def implied_annual_differential(spot_usd_per_foreign, fwd_usd_per_foreign, tenor_months):
+    """Annualized interest differential implied by a forward (approximation).
+
+    c = log(S) - log(F) with S, F in USD per foreign. Under covered interest
+    parity c is approximately (i_foreign - i_usd) * tenor_months / 12, so the
+    annualized differential is c * 12 / tenor_months. This ignores day-count
+    and the exact spot/forward value dates (an error of a few percent of the
+    differential itself, far smaller than the factor-10 errors we screen for).
+
+    Output: annualized differential in decimal units (0.05 = 5% per year).
+    """
+    carry = np.log(spot_usd_per_foreign) - np.log(fwd_usd_per_foreign)
+    return carry * 12.0 / tenor_months
+
+
+# ---------------------------------------------------------------------------
+# Calendar helpers
+# ---------------------------------------------------------------------------
+def last_weekday_of_month(dates):
+    """Return the last Monday-Friday date of the calendar month of each date.
+
+    Input: DatetimeIndex, Series of datetimes, or a single Timestamp.
+    Output: same type with each date replaced by its month's last weekday.
+    """
+    calendar_month_end = pd.to_datetime(dates) + pd.offsets.MonthEnd(0)
+    if isinstance(calendar_month_end, pd.Timestamp):
+        return _roll_back_to_weekday(calendar_month_end.normalize())
+    return calendar_month_end.map(lambda d: _roll_back_to_weekday(d.normalize()))
+
+
+def _roll_back_to_weekday(date):
+    """Move a date back to the nearest Monday-Friday (unchanged if a weekday)."""
+    while date.dayofweek >= 5:
+        date = date - pd.Timedelta(days=1)
+    return date
+
+
+def month_end_values(daily_df, max_fallback_days=3, key_columns=None):
+    """Take one observation per calendar month at the month-end date.
+
+    Rule (PROPOSED in Stage 0):
+    - The month-end date is the last weekday (Mon-Fri) of the calendar month.
+    - Use the row on that date if all `key_columns` are non-missing there.
+    - Otherwise use the most recent earlier weekday, at most
+      `max_fallback_days` weekdays back, on which all key columns are
+      non-missing. Backward only, so no look-ahead is possible.
+    - Otherwise the month is left missing.
+    - All columns are taken from the same source date, so e.g. spot and
+      forward for one currency always come from the same day.
+
+    Inputs
+    - daily_df: DataFrame indexed by date (weekdays), one column per series.
+    - max_fallback_days: number of weekdays the rule may step back.
+    - key_columns: columns that must be non-missing on the source date
+      (default: all columns).
+
+    Output
+    - DataFrame indexed by month-end date (last weekday of the month) with the
+      same columns plus `source_date` (date the values come from) and
+      `is_fallback` (True if source_date is earlier than the month-end date).
+      Months with no usable date have NaN values and NaT source_date.
+    Timing: every value is known at the close of its month-end date.
+    """
+    if key_columns is None:
+        key_columns = list(daily_df.columns)
+    daily_df = daily_df.sort_index()
+    usable = daily_df[key_columns].notna().all(axis=1)
+
+    months = pd.period_range(daily_df.index.min(), daily_df.index.max(), freq="M")
+    rows = []
+    for month in months:
+        target = _roll_back_to_weekday(month.to_timestamp(how="end").normalize())
+        window = pd.bdate_range(end=target, periods=max_fallback_days + 1)
+        candidates = [d for d in window[::-1] if d in usable.index and usable.loc[d]]
+        if candidates:
+            source = candidates[0]
+            row = daily_df.loc[source].to_dict()
+            row.update({"source_date": source, "is_fallback": source != target})
+        else:
+            row = {col: np.nan for col in daily_df.columns}
+            row.update({"source_date": pd.NaT, "is_fallback": False})
+        row["date"] = target
+        rows.append(row)
+    result = pd.DataFrame(rows).set_index("date")
+    return result[list(daily_df.columns) + ["source_date", "is_fallback"]]
+
+
+def apply_publication_lag(monthly_series, lag_months):
+    """Shift a low-frequency series to the month-end at which it is usable.
+
+    Inputs
+    - monthly_series: Series indexed by the reference-period end date
+      (e.g. 2007-01-31 for January CPI, 2007-03-31 for Q1 GDP).
+    - lag_months: number of months after the reference month at which the
+      value is first used. 1 means "usable from the month-end of m+1".
+
+    Output
+    - DataFrame indexed by the availability date (last weekday of the month
+      reference month + lag_months) with columns `value` and
+      `reference_period` (the reference-period end date the value describes).
+    Timing: a value indexed at month-end t was published on or before t under
+    the assumed lag, so it may be used at t.
+    """
+    ref_month = pd.DatetimeIndex(monthly_series.index).to_period("M")
+    available_month = ref_month + lag_months
+    available_date = [
+        _roll_back_to_weekday(p.to_timestamp(how="end").normalize()) for p in available_month
+    ]
+    return pd.DataFrame(
+        {
+            "value": monthly_series.to_numpy(),
+            "reference_period": pd.DatetimeIndex(monthly_series.index),
+        },
+        index=pd.DatetimeIndex(available_date, name="date"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Data-quality screens
+# ---------------------------------------------------------------------------
+def weekday_coverage(series):
+    """Share of weekdays between the first and last valid date that have data.
+
+    Input: Series indexed by date. Output: float in [0, 1] (NaN if empty).
+    This is metadata (availability), not a statistic of values.
+    """
+    valid = series.dropna()
+    if valid.empty:
+        return np.nan
+    weekdays = pd.bdate_range(valid.index.min(), valid.index.max())
+    observed = pd.DatetimeIndex(valid.index)
+    return observed[observed.dayofweek < 5].nunique() / len(weekdays)
+
+
+def stale_runs(series, min_run=5):
+    """Find runs of identical consecutive values.
+
+    Input: Series indexed by date (missing values are dropped first, so a
+    run is "identical across consecutive available observations").
+    Output: DataFrame with start, end, length, value for every run of length
+    >= min_run, sorted by length (longest first).
+    """
+    valid = series.dropna()
+    if valid.empty:
+        return pd.DataFrame(columns=["start", "end", "length", "value"])
+    run_id = (valid != valid.shift()).cumsum()
+    grouped = valid.groupby(run_id)
+    runs = pd.DataFrame(
+        {
+            "start": grouped.apply(lambda s: s.index.min()),
+            "end": grouped.apply(lambda s: s.index.max()),
+            "length": grouped.size(),
+            "value": grouped.first(),
+        }
+    )
+    runs = runs[runs["length"] >= min_run]
+    return runs.sort_values("length", ascending=False).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# Processed data access (all later stages must use this)
+# ---------------------------------------------------------------------------
+def load_processed(name, include_evaluation=False):
+    """Load a processed panel from data/processed/ with the evaluation guard.
+
+    Inputs
+    - name: file stem, e.g. "fx_daily" or "fx_month_end".
+    - include_evaluation: if False (default), drop every row dated after
+      VALIDATION_END (2021-06-30). Only Stage 7 may set this to True.
+
+    Output: DataFrame. Rows dated after SAMPLE_END are always dropped.
+    The date is taken from a `date` column if present, else from the index.
+    """
+    panel = pd.read_parquet(PROCESSED_DIR / f"{name}.parquet")
+    end = SAMPLE_END if include_evaluation else VALIDATION_END
+    if "date" in panel.columns:
+        panel = panel[panel["date"] <= end]
+    else:
+        panel = panel[pd.DatetimeIndex(panel.index) <= end]
+    return panel

@@ -1,0 +1,14 @@
+file,rows,tickers,fields,first_date,last_date,rows_after_sample_end,frequency,delivered_value_dtype
+g10_fx_spot_forward_long,1007085,66,"PX_ASK, PX_BID, PX_LAST",2007-01-01,2026-06-30,0,daily (66),str
+em_fx_spot_forward_long,1393179,95,"PX_ASK, PX_BID, PX_LAST",2007-01-01,2026-06-30,0,daily (95),str
+g10_fx_options_long,4170477,275,"PX_ASK, PX_BID, PX_LAST",2007-01-01,2026-06-30,0,daily (275),str
+em_fx_options_long,4847571,325,"PX_ASK, PX_BID, PX_LAST",2007-01-01,2026-06-30,0,daily (325),str
+global_risk_long,95156,19,PX_LAST,2007-01-01,2026-06-30,0,daily (19),str
+macro_market_proxies_long,98582,24,PX_LAST,2007-01-01,2026-06-30,0,"daily (20), monthly (3), quarterly (1)",str
+em_risk_long,5091,1,PX_LAST,2007-01-01,2026-07-06,4,daily (1),float64
+fx_carry_benchmarks_long,15273,3,PX_LAST,2007-01-01,2026-07-06,12,daily (3),float64
+usd_riskfree_long,5091,1,PX_LAST,2007-01-01,2026-07-06,4,daily (1),float64
+g10_interest_rates_long,365973,81,PX_LAST,2007-01-01,2026-06-30,0,daily (81),str
+g10_rates_gaps_long,20364,4,PX_LAST,2007-01-01,2026-07-06,16,daily (4),float64
+em_interest_rates_long,134365,34,PX_LAST,2007-01-01,2026-06-30,0,daily (34),str
+em_onshore_rates_long,87564,16,PX_LAST,2007-01-01,2026-07-06,70,daily (16),float64
