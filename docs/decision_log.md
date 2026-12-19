@@ -1,18 +1,22 @@
 # Decision log
 
-One entry per stage, in the format of `docs/outline.md` Section 7. Entries marked **PROPOSED** wait for Theo's confirmation. Theo edits them to **LOCKED** (or changes them) after review. Nothing marked PROPOSED should be treated as final.
+One entry per stage, in the format of `docs/outline.md` Section 7.
+- **LOCKED** entries are final. Claude Code must not change them without an explicit instruction from Theo.
+- **PROPOSED** entries wait for Theo's confirmation.
+- Text in `[TO BE FILLED IN REVISION 1]` is a placeholder for a result that Claude Code computes under a LOCKED rule. Claude Code fills it in and must not change the rule itself.
 
 ---
 
 ## Stage 0: Repository setup, data inventory, design lock
 
-**Date:** 2026-12-18
+**Date:** 2026-12-18 (initial run); decisions locked by Theo on 2026-12-18; Revision 1 pending.
 
 **What was done:**
 - Set up the repository.
 - Inventoried the 13 raw parquet files (notebook 00).
 - Cleaned, converted and verified the FX, options, macro and rates data, and saved six processed panels (notebook 01).
 - Wrote the data dictionary, methods notes and artifact registry.
+- Revision 1 (pending): restructure notebook 00 by data category with an interim data layer; investigate THB onshore/offshore separation; add a time-series CIP gap screen for all currencies.
 
 No returns, portfolios or strategy metrics were computed.
 
@@ -21,10 +25,11 @@ No returns, portfolios or strategy metrics were computed.
 - **Forward points:** every forward ticker holds forward points. The scales are 10000 (20 families), 100 (JPY, HUF, INR, THB) and 1 (CLP, COP, IDR, KRW, PHP, PHP-PPN). Verdicts: 25 verified, 5 verified with explained gap, 0 unresolved.
 - **NDF mapping:** all 8 mappings accepted. BCN=BRL, CHN=CLP, CLN=COP, IHO=IDR and KWO=KRW are verified by tests. IRN=INR, PPN=PHP and PSN=PEN are supported by elimination plus a forward/spot ratio near 1.
 - **Checks:** all 11 known-event checks and 44 of 45 RR sign checks pass, and all 10 sanity checks pass.
+- **Found in review:** THB's forward-implied differential was about 5 to 10 pp in 2007, while the Thai-US policy differential was about −0.5 to −2 pp. On 2008-06-30 the 1M gap against THBFIX was still 2.61 pp. This coincides with Thailand's capital controls (30% unremunerated reserve requirement, 2006-12 to 2008-03, plus limits on baht lending to non-residents). See D0.11.
 
 ### Decisions and reasons
 
-#### D0.1 Sample split (PROPOSED)
+#### D0.1 Sample split (LOCKED)
 
 | Period | Months | Share of 234 months |
 |---|---|---|
@@ -34,7 +39,7 @@ No returns, portfolios or strategy metrics were computed.
 
 The shares match the outline's targets (about 60 / 15 / 25). The split dates are stored in one place, `src/data.py` (`DISCOVERY_END`, `VALIDATION_START`, `VALIDATION_END`, `EVALUATION_START`, `SAMPLE_END`). `load_processed()` drops every date after 2021-06-30 unless `include_evaluation=True`.
 
-#### D0.2 Boundary rule (PROPOSED)
+#### D0.2 Boundary rule (LOCKED)
 
 An observation belongs to the period in which its **outcome is realized**:
 - **Monthly returns.** A return $r_{t+1} = \log S_{t+1} - \log F_t$, formed at month-end $t$, belongs to the period that contains month $t+1$. Its signal is known at $t$, but its outcome is realized at $t+1$.
@@ -46,7 +51,7 @@ An observation belongs to the period in which its **outcome is realized**:
 - **Daily data** belong to the period of their date.
 - **Daily strategy returns:** a position decided at the close of day $t$ earns the return of day $t+1$, which belongs to the period of $t+1$.
 
-#### D0.3 Warm-up for rolling signals (PROPOSED, informational)
+#### D0.3 Warm-up for rolling signals (informational)
 
 Rolling signals need history before they exist. Take a 60-month z-score with a 24-month minimum:
 - **Signals built from month-end levels** (for example carry, from 2007-01): the 24th observation is the **end of December 2008**. That is the first signal, and its first outcome is the **January 2009** return.
@@ -54,32 +59,33 @@ Rolling signals need history before they exist. Take a 60-month z-score with a 2
 
 So the effective discovery sample for such signals is about **2009-01 to 2018-06 (114 return months)**, not 137. For **CNH** (forwards from 2010-08), the first full 24-month window closes at end-July 2012. For **CNH options** (from 2011-02), it closes at end-January 2013.
 
-#### D0.4 Should the split dates change? (PROPOSED: no change)
+The 2008 carry crash therefore serves only as warm-up for rolling signals with a 24-month minimum. Whether to use a shorter minimum window is a **Stage 3 design choice**, not a reason to move the split. Baselines (Stage 1) do not need a warm-up and include 2008.
+
+#### D0.4 Should the split dates change? (LOCKED: no change)
 
 All key series start in 2007-01, except CNH (2010-08 forwards, 2011-02 options) and SOFR (2018-04, not needed for signals). The coverage found does not argue for moving the dates.
 
-One consideration: the warm-up shortens discovery for rolling signals to about 9.5 years, which includes the 2008 crisis only as warm-up. If Theo wants rolling-signal backtests to include the 2008 carry crash, the minimum window would have to be shorter (for example 12 months, giving a first signal at end-December 2007). That is a Stage 3 design choice, not a reason to move the split.
-
-#### D0.5 Universes (PROPOSED)
+#### D0.5 Universes (LOCKED, THB start date per D0.11)
 
 - **G10 (9):** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK.
-- **EM (18):** BRL, CLP, CNH (from 2010-08), COP, HUF, IDR, ILS, INR, KRW, MXN, MYR, PEN, PHP, PLN, SGD, THB, TRY, ZAR.
+- **EM (18):** BRL, CLP, CNH (from 2010-08), COP, HUF, IDR, ILS, INR, KRW, MXN, MYR, PEN, PHP, PLN, SGD, THB (from the date set by D0.11), TRY, ZAR.
 - **Excluded from all strategy universes, kept in processed data for reference:**
   - HKD (hard peg to USD);
   - DKK (ERM II peg to EUR);
   - CNY (no forwards; CNH used instead);
   - PHP_PPN (second PHP forward family, patchy after 2016).
-- **Options universe (21):** the 9 G10 plus BRL, CNH (from 2011-02), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB, TRY, ZAR. Strategies using option signals are compared with a baseline on this same universe.
+- **Options universe (21):** the 9 G10 plus BRL, CNH (from 2011-02), HUF, ILS, INR, KRW, MXN, PLN, SGD, THB (from the D0.11 date), TRY, ZAR. Strategies using option signals are compared with a baseline on this same universe.
 - **Edge cases:**
   - **SGD:** include, flag the MAS band.
-  - **MYR:** include for the full sample, flag 2016-11 onward. The alternative is to drop it from 2016-11.
-  - **CHF floor (2011-09 to 2015-01):** keep CHF and flag the period, for robustness checks.
-  - **NDF currencies:** include. All forward scales are verified.
-  - **PEN:** include, but its points are noisy; run a robustness check without it.
+  - **MYR:** include for the full sample, flag 2016-11 onward. **Robustness check required:** drop MYR from 2016-11 (offshore NDF restrictions; non-residents' access to MYR forwards is doubtful after that date).
+  - **CHF floor (2011-09 to 2015-01):** keep CHF and flag the period. **Robustness check:** exclude the floor months.
+  - **NDF currencies:** include. NDFs settle against an onshore fixing, so pairing NDF forwards with onshore spot is consistent. Their implied yields can differ from onshore rates; that is the carry an offshore investor actually earns.
+  - **PEN:** include. **Robustness check:** drop PEN (noisy, coarse and often stale points).
   - **PHP:** include, using the `PHP{tenor}` family.
-- Details are in `outputs/tables/currency_metadata.csv`.
+- The robustness checks above are run in Stage 1. The Stage 1 prompt decides how they are logged in `variant_log.csv`.
+- Machine-readable membership dates are stored in `outputs/tables/currency_metadata.csv` (columns added in Revision 1).
 
-#### D0.6 Trading calendar and month-end rule (PROPOSED)
+#### D0.6 Trading calendar, month-end rule and month-end price (LOCKED)
 
 - **Calendar:** Monday to Friday. The 7 ILS Sundays in 2011 are dropped. Weekday holidays stay missing.
 - **Month-end:**
@@ -88,8 +94,9 @@ One consideration: the warm-up shortens discovery for rolling signals to about 9
   - All instruments of a currency come from the same source date.
   - Pre-evaluation, 173 currency-months use a fallback and 36 are missing (23 of them PHP_PPN). G10 has none of either.
   - The date is chosen on PX_LAST rather than mid, because bid/ask are missing on some days where PX_LAST exists (ZAR 1M, 2007-09 to 2008-06).
+- **Month-end price for returns and signals:** use **mid**. Where mid is missing, use PX_LAST and flag the observation. Reason: Stage 2 computes net returns as the mid-based gross return minus the half-spread, so using mid for gross returns keeps that decomposition consistent. PX_LAST lies inside the bid-ask range on 99.65% or more of pre-evaluation days, so the fallback changes little.
 
-#### D0.7 Forward-point scales (PROPOSED)
+#### D0.7 Forward-point scales (LOCKED)
 
 - **10000:** AUD, CAD, CHF, DKK, EUR, GBP, HKD, NOK, NZD, SEK, BRL (BCN), CNH, ILS, MXN, MYR, PLN, PEN (PSN), SGD, TRY, ZAR.
 - **100:** JPY, HUF, INR (IRN), THB.
@@ -97,27 +104,101 @@ One consideration: the warm-up shortens discovery for rolling signals to about 9
 
 The same scale holds for all tenors, and it is stable over 2007-2021. Details are in `outputs/tables/forward_point_scales.csv`.
 
-#### D0.8 Quote direction, bid/ask and options (PROPOSED)
+#### D0.8 Quote direction, bid/ask and options (LOCKED)
 
 - All spot and forwards are converted to USD per foreign, with the bid/ask swap on inversion.
 - Crossed bid/ask quotes (bid > ask, 0.05% of rows) get bid and ask set to missing and are flagged.
 - Risk reversals are aligned: XXXUSD → −RR, USDXXX → +RR.
 
-#### D0.9 Macro publication lags (PROPOSED)
+#### D0.9 Macro publication lags and de-duplication (LOCKED)
 
 - CPI YoY, CPI NSA and M2 YoY: 1 month (reference month $m$ usable at the month-end of $m+1$).
-- Nominal GDP: 2 months after the quarter-end.
+- Nominal GDP: 2 months after the quarter-end. Single vintage (revised values); a known limitation for any GDP-based signal.
 - FEDL01 and SOFR: 1 weekday.
-- The duplicate tickers in `macro_market_proxies_long` are dropped in favor of `global_risk_long` (identical values).
+- The 7 duplicate tickers in `macro_market_proxies_long` are dropped in favor of `global_risk_long` (identical values on all pre-evaluation overlap days).
+
+#### D0.10 Series identities (LOCKED)
+
+- The carry benchmark identities are accepted as **likely**: `DBHVG10U` (DB G10 Currency Harvest), `DBHVBUSI` (DB Currency Harvest Balanced), `FXCTEM8` (Bloomberg EM-8 carry). They are used only for comparison with the Stage 1 baselines, never as signals.
+- The EMBI spread (`JPEIGLSP`) is confirmed.
+- The 13 rate tickers of unknown identity are **not used** beyond the Stage 0 CIP check.
+
+#### D0.11 THB onshore/offshore separation (LOCKED rule; start date [TO BE FILLED IN REVISION 1])
+
+**Problem.** From 2006-12 to 2008-03 Thailand imposed a 30% unremunerated reserve requirement on short-term inflows, on top of limits on baht lending to non-residents. These measures blocked arbitrage between the onshore and offshore baht markets. In this period:
+- THB's forward-implied differential was about 5 to 10 pp, against a policy differential of about −0.5 to −2 pp;
+- the THB forward and THBFIX (computed from onshore FX swaps) diverged by 2.61 pp at 1M as late as 2008-06-30.
+
+So the THB forward ticker most likely quoted the offshore market. Whether the THB spot ticker is onshore or offshore is unknown. Either the measured carry is internally inconsistent (onshore spot paired with offshore points), or it reflects a segmented offshore market that a standard investor could not reliably trade. Both cases lead to the same treatment, so the spot question does not need to be resolved.
+
+**Rule.**
+- THB is excluded from **all** strategy universes (EM, combined, options) at every month-end before its start date $T_{\text{THB}}$. Its data stays in the processed panels.
+- Daily onshore/offshore gap at the 3M tenor:
+  $$g_d = \widehat{\Delta i}^{\,\text{THB3M}}_d - \left(i^{\text{THBFIX 3M}}_d - i^{\text{USD LIBOR 3M}}_d\right)$$
+  where $\widehat{\Delta i}^{\,\text{THB3M}}_d = 4\,(\log S_d - \log F^{3M}_d)$ in USD per THB, in percentage points.
+- Monthly measure: $G_m$ = median of $|g_d|$ over the weekdays of calendar month $m$ (known at the month-end of $m$).
+- $T_{\text{THB}}$ = the later of:
+  - **2008-04-30** (the first full month-end after the URR was removed on 2008-03-03), and
+  - the first month-end $t$ such that $G_t$, $G_{t-1}$ and $G_{t-2}$ are all below **1.0 pp**.
+- THB is included from month-end $T_{\text{THB}}$ onward: the first THB signal is formed at $T_{\text{THB}}$ and its first outcome is the next month's return.
+- This is a one-time start date. Later deviations are not re-excluded under this rule; they are reported by the D0.12 screen.
+- The rule uses data-quality information only (no returns), on pre-evaluation data. If the condition is never met by 2021-06-30, THB is excluded for the whole pre-evaluation period and Theo decides further.
+- No synthetic onshore forward is constructed.
+
+**Result:** $T_{\text{THB}}$ = [TO BE FILLED IN REVISION 1].
+
+#### D0.12 Time-series CIP gap screen for all currencies (LOCKED procedure; results [TO BE FILLED IN REVISION 1])
+
+**Why.** The Stage 0 CIP check reported median gaps over the whole pre-evaluation period. A median can hide a long episode, as it did for THB in 2007.
+
+**Procedure** (pre-evaluation only):
+- For every currency with a matching local short rate (the rates used in notebook 01, Step D), compute the daily gap $g_d$ at 3M (and at 1M where available), defined as in D0.11 with the currency's local rate.
+- Monthly gap $\bar g_m$ = median of daily $g_d$ (signed) in month $m$.
+- Deviation from the currency's own normal level: $d_m = \bar g_m - \operatorname{median}_m(\bar g_m)$. This removes structural offsets such as the BRL NDF discount or a policy-rate proxy.
+- An **episode** is 3 or more consecutive months with $|d_m| > 1.5$ pp at 3M.
+- Each episode gets a proposed class:
+  - **A, inconsistent:** spot and forward likely come from different markets. Exclusion for the episode requires Theo's explicit approval. THB 2007-2008 is handled by D0.11.
+  - **B, segmented but consistent:** an offshore market that is internally consistent (NDF settling against an onshore fixing, CNH, offshore TRY swaps). Keep, flag, robustness check.
+  - **C, stress episode:** a short dislocation in an integrated market (for example the 2008 USD funding squeeze). Keep, flag.
+- The screen is **report-only**. No universe changes besides D0.11 without Theo's approval.
+
+**Result:** [TO BE FILLED IN REVISION 1: number of episodes per class, and the list or a pointer to `outputs/tables/cip_gap_episodes.csv`].
+
+#### D0.13 Data organization: interim layer (LOCKED)
+
+- Notebook 00 combines the raw files into four category files in `data/interim/` (local only, gitignored):
+  - `fx_spot_forward_long.parquet`
+  - `fx_options_long.parquet`
+  - `rates_long.parquet`
+  - `macro_long.parquet`
+- **Category assignment:**
+  - **rates:** `g10_interest_rates`, `g10_rates_gaps`, `em_interest_rates`, `em_onshore_rates`, `usd_riskfree`;
+  - **macro:** `global_risk`, `macro_market_proxies`, `em_risk`, `fx_carry_benchmarks`.
+- **What the interim files contain:**
+  - long format (`date, ticker, field, value, source_file`);
+  - numbers parsed;
+  - rows after 2026-06-30 dropped;
+  - the 7 duplicate macro tickers removed (D0.9).
+- No other cleaning happens at this layer. Weekend rows and gaps are kept; calendar decisions stay in notebook 01.
+- Notebook 01 reads only from `data/interim/`. The processed panels must be identical to the pre-revision version.
+- A master series table (`outputs/tables/series_master.csv`) lists every ticker with a plain-English description.
 
 ### Open issues / revisit later
 
-- **Missing workbook:** `FX_extra_data.xlsx` was not delivered (two metadata CSVs were found instead). The outline's statement that its values match the parquet files could not be re-checked.
-- **Onshore or offshore:** the status of the PHP-family, KWO and IHO forward quotes is unconfirmed.
-- **Month-end price for Stage 1:** use PX_LAST or mid (mid is missing in a few months, for example ZAR 2007-09 to 2008-06).
-- **Stage 1 baseline choices** (k, weighting, rebalancing day) are to be fixed before Stage 1 runs.
-- **Daily forward return method**, for Stage 2 and Stage 6.
+- **Missing workbook:** `FX_extra_data.xlsx` was not delivered (two metadata CSVs were found instead). The outline's statement that its values match the parquet files could not be re-checked. Not needed.
+- **Onshore or offshore:** the status of the THB spot ticker, and of the PHP-family, KWO and IHO forward quotes, is unconfirmed. Optional: Theo checks the Bloomberg DES pages of `THB Curncy`, `THB1M Curncy`, `KWO1M Curncy`, `IHO1M Curncy` and `PHP1M Curncy` if a terminal is available. No current rule depends on the answer.
+- **Stage 1 baseline choices** (k, weighting, rebalancing day) are to be fixed in the Stage 1 prompt.
+- **Daily forward return method** for Stages 2 and 6. Recommended: spot return plus daily carry accrual as the default, and daily mark-to-market of the held forward for G10 as a check.
+- **For Stage 1:** the KRW 1M forward (`KWO1M`) is thin in 2016-11 to 2017-12 and 2020-05 to 2020-09. Check how many KRW month-ends rely on fallbacks, and whether a 3M-based carry is needed as a substitute.
+- **For Stage 1:** funding currencies (EUR, CHF, DKK, JPY, CAD) show large negative 1M implied-differential spikes in late 2008 (CIP basis blowout), and 1M forwards that span year-end can carry turn-of-year effects. These are real, tradable prices and are kept, but they affect carry rankings in those months.
+- **For Stage 3:** option signals at month-end must use the same `source_date` as the FX month-end values of that currency.
 - **FOMC dates** need to be collected externally for Stage 6.
-- **Stage 7 data-quality screen:** before any evaluation-period computation, rerun the data-quality screens (stale runs, jumps, forward-point scale consistency, crossed quotes) on 2021-07 to 2026-06.
+- **Stage 7 data-quality screen:** before any evaluation-period computation, rerun on 2021-07 to 2026-06:
+  - stale runs and jumps;
+  - forward-point scale consistency;
+  - crossed quotes;
+  - the CIP gap time-series screen (D0.12).
+
+  Any evaluation-period CIP or rate analysis must use OIS or SOFR, because LIBOR stops in 2021 to 2024. PHIREF stops in 2023-06.
 
 **Variants added to log:** 0 (running total 0).
