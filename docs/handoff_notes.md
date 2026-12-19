@@ -4,13 +4,14 @@ These notes carry working context from one chat to the next. Decisions themselve
 
 ---
 
-## State at the end of the Stage 0 chat (2026-12-18)
+## State at the end of the Stage 0 chat (2026-12-19)
 
 - **Stage 0** is complete through Revision 2 (`outputs/stage_0_summary.md`, sections "Revision 1" and "Revision 2"). The processed panels are unchanged since the first run: the regression check gave 0 differing cells.
 - **Gate:** two of the three items are satisfied; the memory item is deferred by Theo (decision log, Stage 0 gate status). Before reviewing Stage 1:
   - run a short quiz in chat on the Stage 0 gate facts (`outputs/stage_0_summary.md`, Section 2);
   - let Theo explain both Stage 0 notebooks in his own words (workflow step 3).
-- **Stage 1** design choices are agreed and LOCKED in the decision log (D1.1 to D1.11). The next chat writes the Stage 1 prompt from them. Theo asked for the Stage 1 prompt to be written in a new chat.
+- **Timing conventions** are written out in outline Section 5.6, with the 2015-01 worked example (added at Theo's request).
+- **Stage 1** design choices are agreed and LOCKED in the decision log (D1.1 to D1.12). The next chat writes the Stage 1 prompt from them. Theo asked for the Stage 1 prompt to be written in a new chat.
 
 ## Working preferences (Theo)
 
@@ -31,10 +32,16 @@ These are small fixes left over from Stage 0. Include them as a first section of
 1. **THB episode text.** In `outputs/tables/cip_gap_episodes.csv`, the `class_reason` of THB 2008-09 to 2009-04 still reads "proposed class A for Theo's decision". It is approved; the approval is only recorded in `theo_decision`. Update the text.
 2. **NDF ratio test.** Notebook 01, Step F, result markdown says a wrong NDF mapping "would give ratios far from 1". That overstates the F/S ratio test. Since $F/S = 1 + p/(\text{scale}\cdot S)$, pairing a family with the wrong spot often still gives a ratio near 1, so the test is only weak evidence. That is why the three discriminating tests exist. Correct the wording; the result does not change.
 3. **KRW thin months.** `KWO1M` is thin in 2016-11 to 2017-12 and 2020-05 to 2020-09. Report how many KRW month-ends in those windows use a fallback or are missing. Do not substitute a 3M-based carry unless Theo decides to.
+4. **Return-series dating is LOCKED (D1.12; Theo confirmed on 2026-12-19).** The prompt must implement it:
+   - signals and weights are dated by their formation month-end $t$;
+   - realized returns are dated by their realization month-end $t+1$;
+   - the pairing shift lives in `src/`, with a docstring and a sanity check in every notebook that pairs signals with returns;
+   - every table and figure states its convention.
 
 ## Points to check when reviewing Stage 1
 
 - **The daily-to-monthly identity of D1.5** must hold. Mismatches must be counted and explained, not hidden.
+- **Dating (D1.12).** Check the pairing shift: each month's portfolio return must use the previous month-end's weights. Check also that no return dated after 2021-06-30 appears; the last return is dated 2021-06-30 and is the June 2021 return, formed at the end of May 2021.
 - **No look-ahead in membership:**
   - currencies are never dropped at $t$ because data is missing at $t+1$ (D1.7);
   - THB enters at 2009-07-31 and CNH at 2010-08-31, with CNH options from 2011-02-28;

@@ -221,7 +221,7 @@ The onshore swap-implied differential (THBFIX minus USD LIBOR) stayed close to t
 
 - **Missing workbook:** `FX_extra_data.xlsx` was not delivered (two metadata CSVs were found instead). The outline's statement that its values match the parquet files could not be re-checked. Not needed.
 - **Onshore or offshore:** the status of the THB spot ticker, and of the PHP-family, KWO and IHO forward quotes, is unconfirmed. Optional: Theo checks the Bloomberg DES pages of `THB Curncy`, `THB1M Curncy`, `KWO1M Curncy`, `IHO1M Curncy` and `PHP1M Curncy` if a terminal is available. No current rule depends on the answer.
-- **Stage 1 baseline choices** (k, weighting, rebalancing day) are to be fixed in the Stage 1 prompt.
+- **Stage 1 baseline choices** (k, weighting, rebalancing day): resolved before Stage 1 as D1.1 to D1.12.
 - **Daily forward return method** for Stages 2 and 6. Recommended: spot return plus daily carry accrual as the default, and daily mark-to-market of the held forward for G10 as a check.
 - **For Stage 1:** the KRW 1M forward (`KWO1M`) is thin in 2016-11 to 2017-12 and 2020-05 to 2020-09. Check how many KRW month-ends rely on fallbacks, and whether a 3M-based carry is needed as a substitute.
 - **For Stage 1:** funding currencies (EUR, CHF, DKK, JPY, CAD) show large negative 1M implied-differential spikes in late 2008 (CIP basis blowout), and 1M forwards that span year-end can carry turn-of-year effects. These are real, tradable prices and are kept, but they affect carry rankings in those months.
@@ -246,7 +246,7 @@ The onshore swap-implied differential (THBFIX minus USD LIBOR) stayed close to t
 
 ## Stage 1: Baselines
 
-**Date:** design choices agreed by Theo on 2026-12-18, before the Stage 1 prompt was written. Not yet run.
+**Date:** design choices agreed by Theo on 2026-12-18 (D1.1 to D1.11) and 2026-12-19 (D1.12), before the Stage 1 prompt was written. Not yet run.
 
 **What was done:** nothing yet. The entries below fix the baseline specification in advance, as `docs/outline.md` Section 8.2 requires ("baseline specification choices fixed before Stage 1 runs"). The Stage 1 prompt is written in a new chat and must implement these choices as written.
 
@@ -352,6 +352,26 @@ Log each run in `variant_log.csv` with `origin = pre-registered`.
 
 - **Periods:** discovery, validation, and discovery plus validation, reported separately. Grids (D1.3, EWMA) run on discovery only.
 - **Metrics:** those of outline Section 5.4 (annualized return, volatility, Sharpe ratio, maximum drawdown, 95% monthly expected shortfall, skewness, turnover), plus performance in the D1.10 episodes. Gross returns only: transaction costs start in Stage 2.
+
+#### D1.12 Dating convention for signals, weights and returns (LOCKED)
+
+Every stored series carries the date at which its content becomes known:
+- **Signals, ranks and weights** are dated by their **formation month-end $t$**. The weights chosen at the close of 2015-01-30 are dated 2015-01-30.
+- **Realized returns** (currency returns, portfolio returns, scaled returns) are dated by their **realization month-end $t+1$**. The return $\log S_{\text{2015-02-27}} - \log F_{\text{2015-01-30}}$ is the February 2015 return and is dated 2015-02-27.
+  - The return row dated 2015-01-30 is therefore the **January** return: formed at 2014-12-31, realized at 2015-01-30.
+- **Daily returns** are dated by the day on which they are realized.
+- **Pairing a signal with its outcome.** This happens in portfolio returns and in predictive regressions, and is the only place where the two dates meet. The weights dated $t$ are paired with the returns dated $t+1$:
+  - the shift is written explicitly in `src/` with a docstring;
+  - every notebook that pairs signals and returns includes a sanity check that each month's portfolio return uses the weights of the previous month-end.
+- Every table and figure states which convention its date column follows.
+
+**Reasons.**
+- Each row's date is the moment its content is known, which matches outline Section 5.6 ("2015-01" means the end of January 2015).
+- `load_processed()` drops dates after 2021-06-30. With realization dating, the July 2021 return (formed at 2021-06-30) is dated 2021-07-30 and is filtered out automatically, as D0.2 requires. With formation dating it would be dated 2021-06-30 and leak into validation.
+- Cumulative-return and drawdown charts place each month's return at the end of that month, so crises are not shifted one month early.
+- Getting the pairing shift backwards is the most common source of look-ahead. Making it explicit in one place makes it checkable.
+
+**Alternative rejected:** dating returns by the formation date, so that the signal and its next return sit in the same row. It is convenient for regressions, but it breaks the evaluation-period filter and shifts the charts.
 
 ### Open issues / revisit later
 

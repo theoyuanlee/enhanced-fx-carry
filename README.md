@@ -13,6 +13,8 @@ docs/
   data_dictionary.md    Every raw file and series, every processed panel
   methods_notes.md      Plain-English notes on each method used
   artifact_registry.md  Every output: producer, consumers, status, versions
+  handoff_notes.md      Current state for the next chat (written from the chat side)
+  discussion_log.md     Append-only history of the reasoning behind decisions (written from the chat side)
 data/                   Local only, gitignored (Bloomberg data)
   raw/                  Raw long-format parquet files as delivered
   interim/              Four category files built by notebook 00 (read only by notebook 01)

@@ -84,11 +84,77 @@ Theo decided to build an FX carry research project from scratch in a new public 
 
 ## Stage 0: Repository setup, data inventory, design lock (2026-12-18 to 2026-12-19)
 
-**Note:** this entry was created on 2026-12-19 by moving the Q&A section out of `handoff_notes.md`. Other parts of the Stage 0 chat were not recorded in this format.
+**Note:** this entry was started on 2026-12-19 by moving the Q&A section out of `handoff_notes.md`. It was completed by Claude at the end of the Stage 0 chat (2026-12-19).
 
-**Context:** see `decision_log.md`, Stage 0, and `outputs/stage_0_summary.md` (initial run, Revision 1, Revision 2). Stage 1 design choices (D1.1 to D1.11) were also agreed in the Stage 0 chat.
+**Context:**
+- Claude wrote the Stage 0 prompt and Claude Code ran it.
+- Claude's first review found the THB carry anomaly in 2007-2008.
+- Revision 1 restructured notebook 00 (Theo's proposal), investigated THB, and added a time-series CIP gap screen.
+- Revision 2 applied the revised THB start date.
+- Stage 1 design choices (D1.1 to D1.12) were also agreed in this chat.
+- Results: `decision_log.md` (Stage 0, Stage 1) and `outputs/stage_0_summary.md` (initial run, Revision 1, Revision 2).
 
-**Questions raised and answers** (the reference for consistency in later chats):
+**Questions raised and answers:**
+
+*Review of the initial Stage 0 run*
+
+- *What is wrong with THB?* Claude reported THB's forward-implied differential:
+  - about 5 to 10 pp in 2007, against a Thai-minus-US policy differential of about −0.5 to −2 pp;
+  - at 2008-06-30, a ticker-implied THB rate of about 5.7% against THBFIX of about 3.1%.
+- *Does the forward reflect onshore rates?* CIP links the forward to the rate of the market where the arbitrage actually happens.
+  - For freely convertible currencies, onshore and offshore are one market.
+  - Under capital controls, the offshore forward reflects offshore funding conditions. Example from the data: CNH ran 10.9 pp above SHIBOR in 2016-12.
+- *What were the 2007 rates?*
+  - The Bank of Thailand cut its policy rate from 5.00% to 3.25% between January and July 2007; the Fed stayed at 5.25% until September 2007.
+  - So THB carry should have been negative, but the ticker implied a THB rate of about 10 to 15% (read from the chart).
+- *How is this related to the 30% URR?*
+  - Two measures together blocked arbitrage in both directions: the unremunerated reserve requirement on inflows (2006-12 to 2008-03), and limits on baht lending to non-residents, which stayed in place afterwards.
+  - Offshore baht became scarce, and offshore implied yields rose.
+  - **Claude corrected two of its own earlier statements:**
+    - comparing with THBFIX is circular only as a CIP test, not as a test of onshore/offshore separation, because THBFIX is computed from onshore swaps;
+    - the URR alone was not the whole cause.
+- *If the data are right, is the high carry earnable?* Partly, in the offshore market: holding a forward there is like holding an offshore baht deposit.
+  - But the spread compensated for convergence risk (the offshore premium collapses when controls ease), and it carried liquidity and policy risk.
+  - Separately, the backtest may mismeasure it if spot and forward come from different markets.
+- *Are forwards also split into onshore and offshore?* Only for controlled currencies. There are three kinds:
+  - onshore forwards, which require documentation;
+  - NDFs, which are cash-settled against an onshore fixing;
+  - offshore deliverable forwards (CNH, THB in 2006-2008).
+
+  Because NDFs settle against the onshore fixing, pairing them with onshore spot is consistent.
+- *If spot and forward come from different markets, what then? What about other currencies?*
+  - Claude proposed to exclude THB until convergence, without building a synthetic onshore forward.
+  - It also proposed a time-series CIP gap screen for all currencies, with three treatments: inconsistent (exclude), segmented but consistent (keep), and stress (keep).
+  - These were later labelled A, B and C in the decision log.
+
+*Theo's proposals for notebook 00*
+
+- Organize the inventory by data category rather than by file after the file-level steps; combine the macro files into one; add a master table with a description for every series.
+- Claude agreed, and proposed four categories (rates separate from macro), an interim layer in `data/interim/`, and a regression check proving that the processed panels did not change.
+
+*Review of Revision 1*
+
+- The original THB rule gave 2008-05-30, at a brief convergence after the URR was removed. The gap reopened from 2008-06 to 2009-04.
+- Claude Code recommended keeping 2008-05-30, with 2009-07-31 as a robustness check. Claude recommended the reverse, for three reasons:
+  - the same evidence standard as the 2007 episode;
+  - the episode covers the 2008-2009 carry crash;
+  - ex post CIP-based exclusions are standard in the literature (Lustig, Roussanov and Verdelhan 2011).
+- Claude acknowledged that the original rule was its own design, and that the rule had a weakness.
+
+*Later questions*
+
+- *What are the A/B/C classes?* Theo had not seen the letters in chat; they appeared only in the decision log. Claude explained them and recorded the lesson in `handoff_notes.md`: explain new labels in chat first.
+- *Does "exclude from the month-end before a class-A episode starts" create look-ahead?*
+  - Technically yes.
+  - But it is a data-validity decision, not a trading rule: an inconsistent observation is invalid whether or not anyone knew it at the time.
+  - The real risk is selection bias, because class-A episodes coincide with crises. It is handled by always reporting a diagnostic version without the exclusion.
+  - It has no practical effect for THB.
+- *Theo: "everything from the standpoint of actual trading". A real trader would have clean onshore or offshore data, so should we drop the inconsistent periods, or drop THB entirely?*
+  - Claude: even with clean data, the 2007 THB carry was mostly a bet on the removal of capital controls, not ordinary carry.
+  - THB data are clean from 2009-05, and dropping THB would shrink the options universe.
+  - Only class-A periods are removed. Class-B deviations, such as INR NDFs, are real tradable carry and must not be removed.
+- *What is the gate?* It is the checklist under each stage in outline Section 6. For Stage 0 it has three items: facts from memory, quote-convention spot checks, and the split recorded. Claude corrected its earlier statement, which had merged the gate with workflow step 3 (Theo explains the notebooks).
+- *Theo's timing questions and the other review questions* (the reference for consistency in later chats):
 
 1. **Timing.**
    - All FX data are one Bloomberg closing snapshot, assumed to be New York 5 pm. This is an assumption, recorded in the data dictionary; Theo may verify the pricing source on Bloomberg.
@@ -111,8 +177,69 @@ Theo decided to build an FX carry research project from scratch in a new public 
 6. **MYR1M coverage.** It is the share of weekdays with MYR 1M forward data. It fell to 23 to 45% in 2016-11 to 2017-02, after the central bank's measures against offshore NDF trading.
 7. **Missing data.** The rule was agreed in chat and is now LOCKED as D1.7.
 
-**Decisions (who proposed):** recorded in `decision_log.md` (D0.1 to D0.12, D1.1 to D1.11).
+- *Theo: "2015-01 data represents the end of January" — the outline should say this explicitly.* Claude added outline Section 5.6 (timing conventions, with the 2015-01 worked example) and checked the docs for consistency.
+- *What does "signals dated by formation date t, returns by realization date t+1" mean?* Using 2015-01 as the example:
+  - the carry and weights computed at the close of 2015-01-30 are stored with date 2015-01-30;
+  - the return of that position, $\log S_{\text{2015-02-27}} - \log F_{\text{2015-01-30}}$, is the February return and is stored with date 2015-02-27;
+  - the return row dated 2015-01-30 is the January return, formed at 2014-12-31.
 
-**Alternatives considered and rejected:** not recorded.
+  **Reasons:**
+  - each row's date is when its content is known;
+  - with formation dating, the July 2021 return would be dated 2021-06-30 and pass the `load_processed()` filter into validation;
+  - charts would otherwise show crises one month early;
+  - the pairing shift, the most common source of look-ahead, is made explicit and checked.
 
-**Open items carried forward:** see `handoff_notes.md`.
+  Theo agreed. The convention is LOCKED as D1.12 and added to `CLAUDE.md`.
+
+**Decisions (who proposed):**
+
+*Stage 0 protocol*
+- The evaluation-period protocol for Stage 0: availability metadata may use the full sample, value-based checks only pre-evaluation data, and mechanical transformations are applied to the full sample but never displayed (Claude).
+- The boundary rule D0.2: a return belongs to the period in which it is realized (Claude).
+
+*Stage 0 data decisions*
+- The D0.4 to D0.10 values: proposed by Claude Code in the Stage 0 run, confirmed by Theo.
+- Month-end mid prices with a PX_LAST fallback: proposed by Claude Code; Claude supported it because Stage 2 decomposes net returns into mid-based gross returns minus the half-spread; Theo confirmed.
+
+*THB and the CIP gap screen*
+- The THB investigation and the original D0.11 rule (Claude; Theo agreed).
+- The D0.12 CIP gap screen and its classes (Claude; Theo agreed).
+- The D0.11 revision to 2009-07-31: proposed by Claude, decided by Theo, against Claude Code's recommendation to keep 2008-05-30.
+- The general class-A treatment and the Stage 7 pre-commitment (Claude).
+- The guiding principle "everything from the standpoint of actual trading" (Theo).
+- Reporting every class-A exclusion together with a diagnostic version without it; the THB 2008-05-30 version labelled "diagnostic, not tradable" (Claude, following Theo's principle).
+
+*Data organization*
+- D0.13, the interim layer and master series table: proposed by Theo, specified by Claude.
+
+*Stage 1 design*
+- D1.1 to D1.11 (Claude proposed; Theo agreed).
+- D1.12, the dating convention: Claude found the gap while writing the 2015-01 example and proposed realization dating for returns; Theo agreed.
+
+*Workflow*
+- Gate item 1 and the self-review are deferred until before the Stage 1 review (Theo).
+- The Stage 1 prompt is written in a new chat. Claude keeps its current thinking in the repo: Claude wrote `handoff_notes.md`; Theo added `discussion_log.md`, workflow step 6, and the `CLAUDE.md` rule that Claude Code does not edit these two files.
+- Outline Section 5.6, timing conventions with a worked example (Theo requested; Claude wrote it).
+
+**Alternatives considered and rejected:**
+
+*THB*
+- **A synthetic onshore THB forward built from THBFIX:** rejected. Onshore forwards were not accessible to foreign investors, so it would still not be a tradable price.
+- **Dropping THB entirely:** rejected (Claude recommended against; Theo agreed). The data are clean from 2009-05, and THB adds breadth to the options universe.
+- **THB from 2008-05-30 in the main analysis** (Claude Code's recommendation): rejected. It is kept as a diagnostic only.
+- **Excluding THB only for 2008-06 to 2009-06, so that THB is in, then out, then in:** rejected in favour of a single start date.
+- **Real-time monthly gating of THB membership on the gap:** considered by Claude and rejected. Membership would flicker around the threshold, and data-validity exclusions may be ex post.
+
+*Other currencies*
+- **Excluding every CIP deviation:** rejected. Class-B deviations are real tradable carry.
+
+*Stage 1 design*
+- **k as a fixed fraction of the universe each month:** rejected in favour of a fixed k per universe, which is more transparent and stable when currencies enter.
+- **Vol forecasts from the strategy's own past returns** as the primary method: rejected, because past holdings differ from the current portfolio. Ex-ante volatility of the current weights was chosen.
+- **Dating returns by the formation date** (the signal and its next return in one row): rejected. It breaks the evaluation-period filter and shifts charts by one month.
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- the gate quiz and Theo's self-review before the Stage 1 review;
+- the Stage 1 housekeeping items;
+- an optional Bloomberg DES check of the THB, KWO, IHO and PHP tickers;
+- the Stage 7 pre-commitments.

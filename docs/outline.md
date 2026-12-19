@@ -6,7 +6,7 @@
 
 **Core principles (apply to every stage):**
 
-1. **No look-ahead.** Any signal used at month-end t (or day t) uses only information available at the close of t. Trades based on daily signals execute at t+1.
+1. **No look-ahead.** Any signal used at month-end t (or day t) uses only information available at the close of t. Trades based on daily signals execute at t+1. What a dated observation means, with a worked example, is in Section 5.6.
 2. **Locked evaluation period.** The final chronological block of the sample (target: last ~5 years, exact dates set in Stage 0) is not used for any computation until Stage 7.
 3. **Pre-specified hypotheses; explore freely, confirm sparingly.** Every strategy variant tested is logged and counted in multiple-testing corrections (Section 5.5).
 4. **Net of costs.** From Stage 2 onward, all strategy comparisons are reported net of transaction costs.
@@ -107,15 +107,20 @@ Interpretation text must match the current outputs. If a notebook is rerun and n
 - **Validation:** next ~15%. Used to select among pre-specified variants.
 - **Evaluation:** final ~25% (target ~5 years). Locked until Stage 7.
 - Splits are chronological. Exact dates are set after the data inventory and recorded in the decision log.
-- Proposed dates (data runs 2007-01 to 2026-06): discovery 2007-01 to 2018-06, validation 2018-07 to 2021-06, evaluation 2021-07 to 2026-06. Note that rolling signals (e.g., 60-month z-scores with a 24-month minimum) need a warm-up period, so the effective discovery sample for those signals starts later than 2007.
+- **Locked dates (D0.1;** data runs 2007-01 to 2026-06): discovery 2007-01 to 2018-06, validation 2018-07 to 2021-06, evaluation 2021-07 to 2026-06.
+- **Boundary rule (D0.2):** a return belongs to the period in which it is realized (Section 5.6). The last validation return is June 2021.
+- **Warm-up (D0.3):** rolling signals (e.g., 60-month z-scores with a 24-month minimum) need a warm-up period, so the effective discovery sample for those signals starts later than 2007.
 - Within discovery + validation, out-of-sample forecasts use expanding-window re-estimation.
 - Theo has worked with this dataset before, so the evaluation period is not perfectly unseen. Locking it still prevents further tuning on it.
 
 ### 5.2 Universes (finalized in Stage 0)
 
-- **G10:** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK (vs. USD). HKD and DKK are excluded from G10 because they are pegged; whether to drop them entirely is decided in Stage 0.
-- **EM:** floating or managed EM currencies with usable forwards. Default exclusions to confirm: CNY (no forwards; CNH used instead from its start date), HKD/DKK-style pegs. Any currency with regime breaks or capital controls gets a documented rule.
-- **Options universe:** the subset with option data (9 G10 plus about 13 EM). CLP, COP, IDR, MYR, PEN, PHP have no options.
+- **G10:** AUD, CAD, CHF, EUR, GBP, JPY, NOK, NZD, SEK (vs. USD). HKD and DKK are pegged and are excluded from all strategy universes (D0.5).
+- **EM:** floating or managed EM currencies with usable forwards: 18 currencies (D0.5).
+  - CNY is excluded (no forwards); CNH is used instead, from 2010-08-31.
+  - THB enters at 2009-07-31 because of its onshore/offshore separation (D0.11).
+  - Every currency with regime breaks or capital controls has a documented rule (D0.5, D0.11, D0.12). Membership dates are in `outputs/tables/currency_metadata.csv`.
+- **Options universe:** the subset with option data: 9 G10 plus 12 EM, 21 in total, with CNH options from 2011-02-28 and THB from 2009-07-31 (D0.5). CLP, COP, IDR, MYR, PEN, PHP have no options.
 - **Comparison rule:** a strategy that uses option signals is always compared with a baseline run on the same universe. Otherwise performance differences may come from the universe change, not the signal. The baseline is therefore computed on both the full universe and the options universe.
 
 ### 5.3 Hypotheses
@@ -152,6 +157,44 @@ The constraint is statistical, not computational: the more variants tested, the 
   - **Primary set** (small, target ~5, frozen in the decision log before Stage 7): the headline candidates. Fewer tests means more power after multiple-testing correction, which matters because 5 years of evaluation data gives low power.
   - **Secondary set** (any number): every other variant that passed validation. Run on the evaluation period, reported in full, with multiple-testing correction across the secondary set, and labeled exploratory.
   - Conclusions in the final summary rest on the primary set; interesting secondary results are reported as findings that need further confirmation.
+
+### 5.6 Timing: what a dated observation means
+
+**Daily data.**
+- A value dated day $d$ is the Bloomberg closing snapshot of that day.
+- For FX (spot, forward points, bid/ask) and options, the snapshot is assumed to be the **New York close, 5 pm ET** (`docs/data_dictionary.md`, "Close times"). All currencies are therefore observed at the same moment, not at their own local closes. For Asian currencies, whose onshore markets are closed by then, the price reflects offshore trading or the last quote.
+- Other inputs are stamped at or before that moment: US equities close at 4:00 pm, VIX at 4:15 pm, and foreign yields and local rate fixings earlier in the day.
+- Fed funds and SOFR are published the next morning, so they are stored lagged by one weekday (D0.9).
+
+**Monthly data.**
+- A monthly observation labelled with month $m$ means the values at the **end** of month $m$: the close of its last weekday (D0.6). "2015-01" means the close of 2015-01-30. It is not a monthly average and not the first day of the month.
+- A signal at month-end $m$ may use only what was known at that close.
+
+**Signals, trades and returns.**
+- A signal formed at month-end $t$ uses data up to the close of $t$.
+- Monthly trades are assumed to execute at that same snapshot. This is an idealization; transaction costs are added from Stage 2.
+- The return earned is $r_{t+1} = \log S_{t+1} - \log F_t$. It is realized over the following month and named by that month (D0.2): a position formed at the end of January 2015 earns the **February 2015** return.
+
+**Dating of stored series (D1.12).** Every row carries the date at which its content becomes known:
+- signals and weights are dated by their formation month-end $t$;
+- realized returns are dated by their realization month-end $t+1$.
+
+So the February 2015 return is stored on 2015-02-27, and the return row dated 2015-01-30 is the January return. Portfolio returns pair the weights dated $t$ with the returns dated $t+1$, in one explicit, checked step.
+
+**Worked example: the monthly observation for 2015-01.**
+
+| Input | Value used for "2015-01" | Rule |
+|---|---|---|
+| Month-end date | 2015-01-30, a Friday (2015-01-31 is a Saturday) | last weekday of the month (D0.6) |
+| FX spot and 1M forward | New York close on 2015-01-30. A currency without spot or 1M forward that day uses its latest earlier weekday within 3 weekdays, recorded in `source_date` and `is_fallback` | D0.6 |
+| Options | the same day as that currency's FX `source_date` | Stage 3 alignment rule (decision log, open issues) |
+| Daily macro (VIX, equities, yields, ...) | each series' close on 2015-01-30, with the same 3-weekday backward fallback applied per series. If a US holiday falls on a month-end, a macro value can come from an earlier day than the FX values; it is still known at the close | `macro_monthly` (data dictionary) |
+| Fed funds | the value for 2015-01-29 | 1-weekday lag (D0.9) |
+| CPI, M2 | December 2014 values, published during January 2015 | 1-month lag (D0.9) |
+| Nominal GDP | the 2014-Q3 value. The 2014-Q4 advance estimate, published on 2015-01-30, enters only at the end of February 2015 | 2-month lag after quarter-end (D0.9), conservative |
+| Carry signal and weights | $c = \log S - \log F$ from the 2015-01-30 FX values, and the resulting weights, stored with date 2015-01-30 | `CLAUDE.md`, D1.12 |
+| Return earned | $\log S_{\text{2015-02-27}} - \log F_{\text{2015-01-30}}$: the February 2015 return, stored with date 2015-02-27 | D0.2, D1.12 |
+| Daily returns in the holding period | 2015-02-02 to 2015-02-27 (20 weekdays): spot log return plus $c/20$ carry accrual per day, adding up exactly to the monthly return | D1.5 |
 
 ## 6. Stages
 
@@ -190,8 +233,8 @@ The constraint is statistical, not computational: the more variants tested, the 
 **Notebooks:** `02_baseline_carry.ipynb`, `03_vol_targeting_baseline.ipynb`
 
 **Tasks:**
-- Classic monthly carry: rank currencies by carry at month-end, long top k, short bottom k, equal weight, hold one month. Run for G10, EM, and the combined universe. Choose k in advance and document it, with sensitivity to other k values reported as exploration.
-- Volatility-targeting baseline: scale the carry portfolio by target vol / forecast vol. Forecast vol from trailing daily portfolio returns (e.g., 63-day window or EWMA). If daily data is unavailable, use trailing monthly returns and note the limitation. Set the target vol equal to the unscaled baseline's realized vol over the discovery period. Cap leverage (e.g., 2x).
+- Classic monthly carry: rank currencies by carry at month-end, long top k, short bottom k, equal weight, hold one month. Run for G10, EM, and the combined universe. Choose k in advance and document it, with sensitivity to other k values reported as exploration. **Fixed before Stage 1:** k per universe in D1.2, and the k grid in D1.3.
+- Volatility-targeting baseline: scale the carry portfolio by target vol / forecast vol. Forecast vol from trailing daily portfolio returns (e.g., 63-day window or EWMA). If daily data is unavailable, use trailing monthly returns and note the limitation. Set the target vol equal to the unscaled baseline's realized vol over the discovery period. Cap leverage (e.g., 2x). **Fixed before Stage 1 (D1.6):** the primary forecast is the ex-ante volatility of the current weights, from the 63-day covariance of daily currency returns; EWMA (λ = 0.94) is exploration; the cap is 2x.
 - Return construction: monthly excess return r_{t+1} = log(S_{t+1}) - log(F_t) using the 1M forward at month-end t (standard approximation; document the value-date mismatch). Daily portfolio returns for vol estimation: spot log return plus daily carry accrual, documented in the notebook.
 - Run baselines on both the full universe and the options universe (Section 5.2).
 - Sanity check: correlate the G10 and EM baselines with the published carry benchmark indices in `fx_carry_benchmarks_long`. Explain material differences.
@@ -347,4 +390,4 @@ Status after Stage 0 and Revision 1 (decision numbers refer to `docs/decision_lo
 - Inclusion rules for HKD, DKK, CNY, CNH, SGD and any currency with regime breaks or capital controls. **Resolved (D0.5, D0.11):** including the THB start date and machine-readable membership in `outputs/tables/currency_metadata.csv`.
 - Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). For Stage 1 volatility estimation, daily returns are spot log returns plus daily carry accrual (D1.5). Daily mark-to-market of the held forward is **still open** for Stages 2 and 6.
 - Is any event data (FOMC dates, policy surprise measures) available? **Resolved: no.** FOMC dates must be collected externally for Stage 6 (decision log, open issues).
-- Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Resolved (D1.1 to D1.11):** fixed before Stage 1, including k per universe, the k grid, month-end mid prices, the vol-targeting method and the missing-data rule.
+- Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Resolved (D1.1 to D1.12):** fixed before Stage 1, including k per universe, the k grid, month-end mid prices, the vol-targeting method, the missing-data rule and the dating convention.

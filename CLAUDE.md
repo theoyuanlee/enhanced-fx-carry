@@ -52,6 +52,11 @@ The first time a method is used (e.g., Newey-West, Fama-MacBeth, HAR, Clark-West
 - Raw forward tickers are **forward points**, with currency-specific scale. Convert to outright forwards and verify each currency (see `docs/data_dictionary.md`).
 - Carry signal at t: c_t = log(S_t) - log(F_t), approximately the interest rate differential i_foreign - i_usd for the forward tenor.
 - Monthly excess return of a long foreign-currency forward: r_{t+1} = log(S_{t+1}) - log(F_t), using the 1M forward at month-end t.
+- **Dating (decision D1.12):**
+  - signals and weights are dated by their formation month-end t;
+  - realized returns are dated by their realization month-end t+1 (the February 2015 return is dated 2015-02-27);
+  - pair weights dated t with returns dated t+1 in one explicit step, and check it.
+  - See `docs/outline.md` Section 5.6.
 - Risk reversals are sign-aligned so that a higher value always means more expensive protection against **foreign-currency depreciation**.
 - Universes (G10, EM, options universe) are defined in `docs/decision_log.md`. Strategies using option signals are compared with a baseline on the same universe.
 
