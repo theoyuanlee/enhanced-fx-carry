@@ -1,1 +1,19 @@
+# Bloomberg data stays local only (raw and processed)
 data/
+
+# Raw workbook must never be committed from anywhere in the repo
+*.xlsx
+
+# Jupyter and Python caches
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env/

@@ -1,1 +1,57 @@
 # enhanced-fx-carry
+
+This project tests whether options-implied, macro, and price-based signals improve the classic FX carry strategy. A signal can help in two ways: by predicting **returns** (which currencies to hold) or by predicting **risk** (how much exposure to take). The project also checks whether any improvement survives transaction costs and out-of-sample tests. All hypotheses get the same controls and the same standards, and none has an expected outcome. The full plan is in [`docs/outline.md`](docs/outline.md). Decisions and locked parameters are in [`docs/decision_log.md`](docs/decision_log.md).
+
+## Folder layout
+
+```
+CLAUDE.md               Rules for Claude Code
+requirements.txt        Pinned Python packages
+docs/
+  outline.md            Project plan (stages, hypotheses, research design)
+  decision_log.md       Decisions and results, stage by stage
+  data_dictionary.md    Every raw file and series, every processed panel
+  methods_notes.md      Plain-English notes on each method used
+  artifact_registry.md  Every output: producer, consumers, status, versions
+data/                   Local only, gitignored (Bloomberg data)
+  raw/                  Raw long-format parquet files as delivered
+  processed/            Cleaned panels written by notebook 01
+src/
+  data.py               Loading, conversion, and cleaning helpers; load_processed()
+  signals.py            Signal construction (from Stage 1)
+  backtest.py           Portfolios, returns, costs (from Stage 1)
+  metrics.py            Performance metrics (from Stage 1)
+  stats.py              Regressions and tests (from Stage 3)
+notebooks/              Numbered notebooks, run in order
+outputs/
+  tables/               CSV tables
+  figures/              PNG figures
+  stage_X_summary.md    One summary per stage
+```
+
+## Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Put the raw Bloomberg files in `data/raw/` (see `docs/data_dictionary.md` for the expected file list).
+
+## Running the notebooks
+
+Run the notebooks in numerical order from the `notebooks/` folder. Each one reads its inputs from `data/raw/`, `data/processed/`, or earlier outputs, and writes its own outputs.
+
+```bash
+cd notebooks
+jupyter nbconvert --to notebook --execute --inplace 00_data_inventory.ipynb
+jupyter nbconvert --to notebook --execute --inplace 01_data_cleaning.ipynb
+```
+
+| Notebook | Stage | What it does |
+|---|---|---|
+| `00_data_inventory.ipynb` | 0 | Describes every raw file as delivered |
+| `01_data_cleaning.ipynb` | 0 | Conversions, verification, universes, processed panels |
+
+Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default.
