@@ -1,0 +1,9 @@
+family,mapped_currency,scale,median_F_over_S_1M,min_F_over_S_1M,max_F_over_S_1M,scale_score,test_a_pick,test_b_pick,test_c_pick,test_c_corr_with_mapped,votes_for_mapped,status,mapping_verified
+BCN,BRL,10000,1.0062,0.9999,1.0201,0.133,BRL,KRW,BRL,0.2,2,verified,True
+CHN,CLP,1,1.0015,0.9953,1.0079,0.035,CLP,CLP,KRW,0.16,2,verified,True
+CLN,COP,1,1.0027,0.9774,1.0078,0.086,COP,COP,COP,0.24,3,verified,True
+IHO,IDR,1,1.0042,1.0003,1.0204,0.058,IDR,IDR,IDR,0.37,3,verified,True
+IRN,INR,100,1.0044,0.9926,1.0222,0.086,CLP,INR,ZAR,0.31,1,supported by elimination,True
+KWO,KRW,1,1.0006,0.9781,1.0025,0.257,INR,KRW,KRW,-0.22,2,verified,True
+PPN,PHP,1,1.0014,0.9922,1.042,0.323,COP,PHP,TRY,0.37,1,supported by elimination,True
+PSN,PEN,10000,1.0015,0.9913,1.0212,0.367,BRL,CLP,PEN,0.3,1,supported by elimination,True

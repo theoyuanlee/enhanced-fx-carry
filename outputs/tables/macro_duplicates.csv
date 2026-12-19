@@ -1,0 +1,8 @@
+ticker,overlap_days_pre_eval,share_identical,max_abs_diff,only_in_global_risk,only_in_macro_proxies,kept_copy
+BCOM Index,3652,1.0,0.0,0,0,global_risk_long
+CL1 Comdty,3654,1.0,0.0,0,0,global_risk_long
+CO1 Comdty,3741,1.0,0.0,0,0,global_risk_long
+HG1 Comdty,3654,1.0,0.0,0,0,global_risk_long
+USGG10YR Index,3783,1.0,0.0,0,0,global_risk_long
+USGG2YR Index,3783,1.0,0.0,0,0,global_risk_long
+XAU Curncy,3776,1.0,0.0,0,0,global_risk_long
