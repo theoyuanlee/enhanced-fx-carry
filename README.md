@@ -46,7 +46,7 @@ Run the notebooks in numerical order from the `notebooks/` folder. Each one read
 ```bash
 cd notebooks
 jupyter nbconvert --to notebook --execute --inplace 00_data_inventory.ipynb
-jupyter nbconvert --to notebook --execute --inplace 01_data_cleaning.ipynb
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 01_data_cleaning.ipynb
 ```
 
 | Notebook | Stage | What it does |

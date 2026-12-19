@@ -44,7 +44,7 @@ When a rerun overwrites an output that may be needed for comparison, the old fil
 | Path | Producer | Status | Notes |
 |---|---|---|---|
 | `00_benchmarks_embi_pre_eval.png` | 00_data_inventory | reference | carry benchmarks and EMBI spread, pre-evaluation |
-| `01_implied_differentials_pre_eval.png` | 01_data_cleaning | reference | implied 1M differentials at the chosen scales, pre-evaluation |
+| `01_implied_differentials_pre_eval.png` | 01_data_cleaning | reference | implied 1M and 3M differentials at the chosen scales, pre-evaluation |
 | `01_pen_investigation.png` | 01_data_cleaning | reference | PEN implied differential vs policy differential |
 | `01_php_investigation.png` | 01_data_cleaning | reference | PHP and PPN families vs PHIREF |
 | `01_rr_alignment_2008.png` | 01_data_cleaning | reference | aligned 25D RR around 2008 |
