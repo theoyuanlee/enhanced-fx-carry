@@ -5,9 +5,19 @@ volatility (notebook 03, Step 6b): the Lo-MacKinlay (1988) variance ratio with
 its heteroskedasticity-robust statistic, sample autocorrelations, lead-lag
 cross-correlations and the monthly-to-daily variance ratio.
 
-Regressions and their standard errors are added from Stage 3 onward.
+Stage 3 adds the regression tools (decision D3.10: hand-written so that every
+line can be followed; statsmodels is used only to verify them in sanity checks):
+- OLS, Newey-West standard errors and the lag rule (D3.7);
+- Fama-MacBeth regressions with Newey-West standard errors on the coefficient
+  series;
+- one-way and two-way clustered standard errors (Cameron, Gelbach and Miller
+  2011) and the restricted wild cluster bootstrap with Webb weights;
+- expanding-window out-of-sample forecasts, R2_OOS, the Clark-West test and
+  the QLIKE loss (D3.8);
+- Benjamini-Hochberg q-values and Holm-adjusted p-values (D3.9);
+- the one function where predictors dated t meet targets dated t+1 (D1.12).
 
-Every function takes a return series that is already restricted to one
+The Stage 2 diagnostics take a return series that is already restricted to one
 contiguous subperiod: the caller splits the sample, so that no overlapping sum
 or lag ever crosses a subperiod boundary.
 """
@@ -120,3 +130,335 @@ def monthly_to_daily_variance_ratio(monthly_returns, daily_returns):
     monthly = pd.Series(monthly_returns).dropna()
     daily = pd.Series(daily_returns).dropna()
     return 12.0 * monthly.var(ddof=1) / (252.0 * daily.var(ddof=1))
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: OLS and standard errors (decision D3.7)
+# ---------------------------------------------------------------------------
+def add_constant(X):
+    """Return X as a DataFrame with a first column `const` of ones."""
+    X = pd.DataFrame(X).copy()
+    X.insert(0, "const", 1.0)
+    return X
+
+
+def ols(y, X):
+    """Ordinary least squares of y on X: beta = (X'X)^-1 X'y.
+
+    Inputs: y (Series or array, length N); X (DataFrame, N x K). X must already
+    contain the constant if one is wanted (`add_constant`).
+    Output: dict with params (Series), fitted, residuals (numpy arrays), r2
+    (1 - SSR / total sum of squares around the mean of y), n, k, xtx_inv.
+    """
+    X = pd.DataFrame(X)
+    y_values = np.asarray(y, dtype=float)
+    X_values = X.to_numpy(dtype=float)
+    xtx_inv = np.linalg.inv(X_values.T @ X_values)
+    beta = xtx_inv @ (X_values.T @ y_values)
+    fitted = X_values @ beta
+    residuals = y_values - fitted
+    total = np.sum((y_values - y_values.mean()) ** 2)
+    r2 = 1.0 - np.sum(residuals**2) / total if total > 0 else np.nan
+    return {"params": pd.Series(beta, index=X.columns), "fitted": fitted, "residuals": residuals,
+            "r2": r2, "n": len(y_values), "k": X_values.shape[1], "xtx_inv": xtx_inv}
+
+
+def newey_west_lag(n_obs):
+    """Newey-West lag rule L = floor(4 (T / 100)^(2/9)) (D3.7). E.g. T = 137 -> 4, T = 90 -> 3."""
+    return int(math.floor(4.0 * (n_obs / 100.0) ** (2.0 / 9.0)))
+
+
+def newey_west_cov(X, residuals, lag):
+    """Newey-West (Bartlett kernel) covariance matrix of OLS coefficients.
+
+    V = (X'X)^-1 S (X'X)^-1, with s_t = x_t u_t and
+    S = sum_t s_t s_t' + sum_{l=1..L} (1 - l / (L + 1)) sum_t (s_t s_{t-l}' + s_{t-l} s_t').
+    Rows of X must be in time order; consecutive rows are treated as adjacent
+    (a gap in the months is not filled). No small-sample correction.
+    """
+    X_values = np.asarray(X, dtype=float)
+    scores = X_values * np.asarray(residuals, dtype=float)[:, None]
+    S = scores.T @ scores
+    for l in range(1, lag + 1):
+        weight = 1.0 - l / (lag + 1.0)
+        gamma = scores[l:].T @ scores[:-l]
+        S += weight * (gamma + gamma.T)
+    xtx_inv = np.linalg.inv(X_values.T @ X_values)
+    return xtx_inv @ S @ xtx_inv
+
+
+def newey_west_se(X, residuals, lag):
+    """Newey-West standard errors (square roots of the diagonal of `newey_west_cov`).
+
+    Output: Series indexed like the columns of X (numpy array if X is an array).
+    """
+    se = np.sqrt(np.diag(newey_west_cov(X, residuals, lag)))
+    return pd.Series(se, index=X.columns) if isinstance(X, pd.DataFrame) else se
+
+
+def regression_table(fit, se, lag_note=""):
+    """Coefficient table: estimate, se, t, p (two-sided, standard normal, P3.10)."""
+    table = pd.DataFrame({"estimate": fit["params"], "se": np.asarray(se, dtype=float)})
+    table["t"] = table["estimate"] / table["se"]
+    table["p"] = [normal_two_sided_p(t) for t in table["t"]]
+    table["se_method"] = lag_note
+    return table
+
+
+def mean_with_newey_west(series, lag=None):
+    """Mean of a series and its Newey-West standard error (regression on a constant).
+
+    Output: dict mean, se, t, p (two-sided normal), n, lag. The lag defaults to
+    the D3.7 rule for the series length.
+    """
+    values = pd.Series(series).dropna().to_numpy(dtype=float)
+    n = len(values)
+    lag = newey_west_lag(n) if lag is None else lag
+    ones = np.ones((n, 1))
+    mean = values.mean()
+    se = float(np.sqrt(newey_west_cov(ones, values - mean, lag)[0, 0]))
+    t = mean / se if se > 0 else np.nan
+    return {"mean": mean, "se": se, "t": t, "p": normal_two_sided_p(t), "n": n, "lag": lag}
+
+
+def fama_macbeth(panel, target, regressors, min_obs=8, date_col="date"):
+    """Fama-MacBeth regressions: one cross-sectional OLS per month, then the time-series mean.
+
+    Inputs: panel (long; one row per currency and month, with `date_col`,
+    `target` and the `regressors`); min_obs = minimum number of currencies
+    with the target and all regressors (otherwise the month is skipped).
+    Each month: target on a constant and the regressors (complete cases).
+    Output: dict
+    - coefficients: DataFrame (month x [const, regressors, n]);
+    - summary: DataFrame per coefficient: mean, se (Newey-West on the
+      coefficient series, lag by the D3.7 rule for the number of months), t,
+      p (two-sided normal), n_months, avg_cross_section, lag.
+    Timing: `date_col` is whatever date the caller pairs on; the caller
+    documents whether it is the formation or the realization month.
+    """
+    rows = []
+    for date, month in panel.groupby(date_col):
+        month = month.dropna(subset=[target, *regressors])
+        if len(month) < max(min_obs, len(regressors) + 2):
+            continue
+        fit = ols(month[target], add_constant(month[regressors]))
+        rows.append({date_col: date, **fit["params"].to_dict(), "n": len(month)})
+    coefficients = pd.DataFrame(rows).set_index(date_col).sort_index()
+    summary = []
+    for name in ["const", *regressors]:
+        stats = mean_with_newey_west(coefficients[name])
+        summary.append({"coefficient": name, "mean": stats["mean"], "se": stats["se"], "t": stats["t"], "p": stats["p"],
+                        "n_months": stats["n"], "avg_cross_section": coefficients["n"].mean(), "lag": stats["lag"]})
+    return {"coefficients": coefficients, "summary": pd.DataFrame(summary).set_index("coefficient")}
+
+
+def cluster_cov(X, residuals, groups):
+    """One-way cluster-robust covariance of OLS coefficients.
+
+    V = c (X'X)^-1 [sum_g (X_g' u_g)(X_g' u_g)'] (X'X)^-1, with the usual
+    small-sample factor c = G / (G - 1) x (N - 1) / (N - K) (G clusters,
+    N observations, K coefficients).
+    """
+    X_values = np.asarray(X, dtype=float)
+    scores = X_values * np.asarray(residuals, dtype=float)[:, None]
+    codes, uniques = pd.factorize(pd.Series(groups).astype(str).to_numpy())
+    cluster_sums = np.zeros((len(uniques), X_values.shape[1]))
+    np.add.at(cluster_sums, codes, scores)
+    meat = cluster_sums.T @ cluster_sums
+    n, k, g = X_values.shape[0], X_values.shape[1], len(uniques)
+    factor = g / (g - 1.0) * (n - 1.0) / (n - k)
+    xtx_inv = np.linalg.inv(X_values.T @ X_values)
+    return factor * xtx_inv @ meat @ xtx_inv
+
+
+def two_way_cluster_se(X, residuals, g1, g2):
+    """Two-way clustered standard errors (Cameron, Gelbach and Miller 2011).
+
+    V = V_g1 + V_g2 - V_(g1 x g2), each a one-way cluster covariance
+    (`cluster_cov`); the last term clusters on the intersection (here
+    currency x month, i.e. single observations). V can have a negative
+    diagonal element in small samples; that standard error is then NaN.
+    Output: Series of standard errors (indexed like X's columns).
+    """
+    intersection = pd.Series(g1).astype(str).to_numpy() + "|" + pd.Series(g2).astype(str).to_numpy()
+    V = cluster_cov(X, residuals, g1) + cluster_cov(X, residuals, g2) - cluster_cov(X, residuals, intersection)
+    diagonal = np.diag(V)
+    se = np.where(diagonal > 0, np.sqrt(np.abs(diagonal)), np.nan)
+    return pd.Series(se, index=X.columns) if isinstance(X, pd.DataFrame) else se
+
+
+WEBB_WEIGHTS = np.array([-math.sqrt(1.5), -1.0, -math.sqrt(0.5), math.sqrt(0.5), 1.0, math.sqrt(1.5)])
+
+
+def wild_cluster_bootstrap_p(y, X, test_column, clusters, n_boot=999, seed=20261220):
+    """Restricted wild cluster bootstrap p-value for H0: coefficient on `test_column` = 0.
+
+    Steps (Cameron, Gelbach and Miller 2008; Webb six-point weights):
+    1. Unrestricted OLS: t0 = beta / cluster se (clusters = currency).
+    2. Restricted OLS without `test_column` (the null imposed): fitted values
+       y_r and residuals u_r.
+    3. For b = 1..n_boot: draw one Webb weight v_g per cluster (+-sqrt(1/2),
+       +-1, +-sqrt(3/2), each with probability 1/6), build
+       y* = y_r + v_g u_r, re-estimate the unrestricted model and its
+       cluster t-statistic t*_b.
+    4. p = share of b with |t*_b| >= |t0| (two-sided).
+    Inputs: y, X (DataFrame with the constant or the fixed effects already
+    included), test_column, clusters (array), n_boot, seed (fixed, 20261220).
+    Output: dict t_stat, p_value, n_boot, n_clusters.
+    """
+    X = pd.DataFrame(X)
+    y_values = np.asarray(y, dtype=float)
+    X_values = X.to_numpy(dtype=float)
+    j = list(X.columns).index(test_column)
+    full = ols(y_values, X)
+    t0 = full["params"].iloc[j] / math.sqrt(cluster_cov(X_values, full["residuals"], clusters)[j, j])
+    restricted = ols(y_values, X.drop(columns=[test_column]))
+    codes, uniques = pd.factorize(pd.Series(clusters).astype(str).to_numpy())
+    rng = np.random.default_rng(seed)
+    projector = full["xtx_inv"] @ X_values.T
+    t_stars = np.empty(n_boot)
+    for b in range(n_boot):
+        v = rng.choice(WEBB_WEIGHTS, size=len(uniques))[codes]
+        y_star = restricted["fitted"] + v * restricted["residuals"]
+        beta_star = projector @ y_star
+        u_star = y_star - X_values @ beta_star
+        t_stars[b] = beta_star[j] / math.sqrt(cluster_cov(X_values, u_star, clusters)[j, j])
+    return {"t_stat": t0, "p_value": float(np.mean(np.abs(t_stars) >= abs(t0))), "n_boot": n_boot, "n_clusters": len(uniques)}
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: out-of-sample forecasts and tests (decision D3.8, P3.8)
+# ---------------------------------------------------------------------------
+def expanding_window_forecasts(data, target, regressors, min_train=60):
+    """Expanding-window OLS forecasts of the target (P3.8).
+
+    Input: data indexed by REALIZATION month-end (target dated t+1, predictors
+    dated t, already paired by `pair_predictors_with_targets`), sorted, with
+    the target and regressor columns. Rows with any missing value are dropped.
+    For each row with realization date R = t+1: fit target on a constant and
+    the regressors using all rows with realization date < R (i.e. targets
+    realized by t), if there are at least `min_train` of them, and forecast the
+    target of R from that row's predictors (known at t).
+    Output: DataFrame indexed by realization date with forecast, resid_var
+    (training residual variance SSR / (n - k)) and n_train.
+    """
+    complete = data.dropna(subset=[target, *regressors]).sort_index()
+    rows = []
+    for realization_date in complete.index:
+        train = complete[complete.index < realization_date]
+        if len(train) < min_train:
+            continue
+        fit = ols(train[target], add_constant(train[regressors]))
+        x_new = np.concatenate([[1.0], complete.loc[realization_date, regressors].to_numpy(dtype=float)])
+        resid_var = np.sum(fit["residuals"] ** 2) / (fit["n"] - fit["k"])
+        rows.append({"realization_date": realization_date, "forecast": float(x_new @ fit["params"].to_numpy()),
+                     "resid_var": resid_var, "n_train": len(train)})
+    return pd.DataFrame(rows).set_index("realization_date")
+
+
+def oos_r2(y, forecast_model, forecast_benchmark):
+    """Out-of-sample R2 = 1 - sum (y - f_model)^2 / sum (y - f_benchmark)^2.
+
+    Positive: the model has a lower mean squared forecast error than the benchmark.
+    """
+    y, fm, fb = (np.asarray(v, dtype=float) for v in (y, forecast_model, forecast_benchmark))
+    return 1.0 - np.sum((y - fm) ** 2) / np.sum((y - fb) ** 2)
+
+
+def clark_west(y, forecast_benchmark, forecast_model, lag):
+    """Clark-West (2007) test of equal accuracy for nested models (one-sided).
+
+    f_{t+1} = (y - f_b)^2 - [(y - f_m)^2 - (f_b - f_m)^2]; regress f on a
+    constant with a Newey-West standard error (Bartlett, `lag`). The adjustment
+    term (f_b - f_m)^2 removes the noise the larger model adds by estimating
+    parameters that are zero under the null. H1: mean f > 0 (the larger model
+    is more accurate). p = P(Z > t).
+    Output: dict mean, se, t, p_one_sided, n.
+    """
+    y, fb, fm = (np.asarray(v, dtype=float) for v in (y, forecast_benchmark, forecast_model))
+    f = (y - fb) ** 2 - ((y - fm) ** 2 - (fb - fm) ** 2)
+    stats = mean_with_newey_west(f, lag=lag)
+    p_one_sided = 0.5 * math.erfc(stats["t"] / math.sqrt(2.0)) if np.isfinite(stats["t"]) else np.nan
+    return {"mean": stats["mean"], "se": stats["se"], "t": stats["t"], "p_one_sided": p_one_sided, "n": stats["n"]}
+
+
+def qlike(realized_variance, forecast_variance):
+    """QLIKE loss per period: L = RV^2 / h - log(RV^2 / h) - 1 (>= 0, 0 when h = RV^2).
+
+    Inputs: realized variance and forecast variance (same units). Output:
+    array of losses; average it over the window. QLIKE is robust to noise in
+    the realized-variance proxy (Patton 2011) and penalizes under-prediction
+    of variance more than over-prediction.
+    """
+    ratio = np.asarray(realized_variance, dtype=float) / np.asarray(forecast_variance, dtype=float)
+    return ratio - np.log(ratio) - 1.0
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: multiple testing (decision D3.9)
+# ---------------------------------------------------------------------------
+def benjamini_hochberg_q(p_values):
+    """Benjamini-Hochberg (1995) q-values.
+
+    Sort the m p-values, q_(i) = min_{j >= i} p_(j) m / j, capped at 1. A test
+    "survives" at false discovery rate alpha if q <= alpha. NaN p-values are
+    ignored (their q is NaN, and they do not count in m).
+    """
+    p = np.asarray(p_values, dtype=float)
+    q = np.full(len(p), np.nan)
+    valid = np.flatnonzero(np.isfinite(p))
+    m = len(valid)
+    if m == 0:
+        return q
+    order = valid[np.argsort(p[valid])]
+    scaled = p[order] * m / np.arange(1, m + 1)
+    q[order] = np.minimum(np.minimum.accumulate(scaled[::-1])[::-1], 1.0)
+    return q
+
+
+def holm_adjusted_p(p_values):
+    """Holm (1979) step-down adjusted p-values (family-wise error rate).
+
+    Sort the m p-values, adj_(i) = max_{j <= i} min(1, (m - j + 1) p_(j)).
+    NaN p-values are ignored.
+    """
+    p = np.asarray(p_values, dtype=float)
+    adjusted = np.full(len(p), np.nan)
+    valid = np.flatnonzero(np.isfinite(p))
+    m = len(valid)
+    if m == 0:
+        return adjusted
+    order = valid[np.argsort(p[valid])]
+    scaled = np.minimum(1.0, (m - np.arange(m)) * p[order])
+    adjusted[order] = np.maximum.accumulate(scaled)
+    return adjusted
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: the pairing of predictors (dated t) with targets (dated t+1), D1.12
+# ---------------------------------------------------------------------------
+def pair_predictors_with_targets(predictors, targets, calendar, keys=()):
+    """Pair predictors dated t with targets dated t+1 (D1.12). The ONLY such pairing in Stage 3.
+
+    Example (outline Section 5.6): a predictor formed at the close of
+    2015-01-30 (formation_date 2015-01-30) is paired with the outcome realized
+    over February 2015, dated 2015-02-27 (realization_date).
+    Inputs
+    - predictors: long DataFrame with a `formation_date` column (and the key
+      columns, e.g. currency or portfolio);
+    - targets: long DataFrame with a `realization_date` column (and the keys);
+    - calendar: month-end calendar. t+1 is the NEXT CALENDAR DATE after t,
+      never the next available row, so a missing month is never skipped over.
+    Predictors whose t+1 lies outside the calendar (the end-June 2021 signals,
+    D0.2) or that have no target are dropped (inner join).
+    Output: merged DataFrame with formation_date and realization_date.
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    next_date = pd.Series(calendar[1:], index=calendar[:-1])
+    paired = predictors[predictors["formation_date"].isin(next_date.index)].copy()
+    paired["realization_date"] = next_date.reindex(paired["formation_date"]).to_numpy()
+    paired = paired.merge(targets, on=["realization_date", *keys], how="inner", validate="one_to_one")
+    step = calendar.get_indexer(paired["realization_date"]) - calendar.get_indexer(paired["formation_date"])
+    if not (step == 1).all():
+        raise ValueError("pairing error: a realization date is not the next calendar month-end")
+    return paired

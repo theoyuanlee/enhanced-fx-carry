@@ -2,9 +2,21 @@
 
 Every signal is dated by its formation date t: it uses only information
 available at the close of t (decision D1.12).
+
+Stage 1: the carry signal. Stage 3 adds the predictors of the regressions:
+rolling and cross-sectional standardization, option signals aligned to the FX
+source date, the variance risk premium, the average forward discount, portfolio
+option aggregates and the HAR regressors (current-weight pseudo-portfolios for
+portfolios).
+
+Daily inputs to the Stage 3 functions are wide tables on a complete weekday
+grid (date x currency): `daily` holds daily returns (NaN where a currency has
+no return at all), `observed` is True where the price of that day was observed
+(not forward-filled, D1.5 / D3.2). Rolling windows count weekday rows.
 """
 
 import numpy as np
+import pandas as pd
 
 
 def carry_signal(spot, fwd_1m):
@@ -19,3 +31,242 @@ def carry_signal(spot, fwd_1m):
     Missing if either price is missing.
     """
     return np.log(spot) - np.log(fwd_1m)
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: standardization
+# ---------------------------------------------------------------------------
+def rolling_zscore(series, window=60, min_obs=24):
+    """Rolling z-score z_t = (x_t - mean) / std over the window ending at and including t.
+
+    Mean and standard deviation (ddof = 1) use the last `window` rows up to and
+    including t, with at least `min_obs` non-missing values; otherwise NaN.
+    Input: Series or DataFrame with ONE ROW PER CALENDAR MONTH-END (missing
+    values allowed), so that the window counts months.
+    Output: same shape. Timing: z_t uses only values dated t or earlier, so it
+    is known at the close of t; no extra lag is applied (D3.4).
+    """
+    rolling = series.rolling(window, min_periods=min_obs)
+    return (series - rolling.mean()) / rolling.std(ddof=1)
+
+
+def cross_sectional_zscore(panel, classes, clip=3.0):
+    """Within-month, within-class z-score, clipped at +-clip (D3.6).
+
+    Inputs
+    - panel: DataFrame (month-end x currency); NaN = not available or not a
+      member that month (mask before calling).
+    - classes: Series currency -> class label (e.g. "G10", "EM").
+    For each month and class: z = (x - mean) / std (ddof = 1) over the
+    currencies of that class with a value, then clipped to [-clip, clip].
+    Output: DataFrame of the same shape. Timing: uses values of month t only.
+    """
+    result = pd.DataFrame(np.nan, index=panel.index, columns=panel.columns)
+    for label in classes.unique():
+        columns = [c for c in panel.columns if classes.get(c) == label]
+        block = panel[columns]
+        z = block.sub(block.mean(axis=1), axis=0).div(block.std(axis=1, ddof=1), axis=0)
+        result[columns] = z.clip(-clip, clip)
+    return result
+
+
+def cross_sectional_rank(panel, classes):
+    """Within-month, within-class rank scaled to [-1, 1] (robustness to z-scores, D3.6).
+
+    For each month and class: rank among the currencies with a value (average
+    ranks for ties), then 2 (rank - 1) / (n - 1) - 1, so the lowest value is
+    -1 and the highest +1. Output: DataFrame of the same shape as `panel`.
+    """
+    result = pd.DataFrame(np.nan, index=panel.index, columns=panel.columns)
+    for label in classes.unique():
+        columns = [c for c in panel.columns if classes.get(c) == label]
+        block = panel[columns]
+        ranks = block.rank(axis=1, method="average")
+        n = block.notna().sum(axis=1)
+        result[columns] = 2.0 * (ranks - 1.0).div(n - 1.0, axis=0) - 1.0
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: option signals (decision D3.5, P3.6, P3.7)
+# ---------------------------------------------------------------------------
+def options_at_source_date(options_daily, source_dates, tenor, max_fallback=3,
+                           signals=("atm_vol", "rr25_aligned", "bf25")):
+    """Option signals of each currency on its FX source date (P3.6).
+
+    Inputs
+    - options_daily: processed panel (date, currency, tenor, atm_vol,
+      rr25_aligned, bf25, ...).
+    - source_dates: DataFrame (month-end t x currency) of the D0.6 FX
+      `source_date` (the day the month-end FX price came from).
+    - tenor: "1M" or "3M".
+    For each signal separately: the value on the source date; if it is missing,
+    the value of the latest earlier weekday within `max_fallback` weekdays;
+    otherwise NaN. Never a day after the source date.
+    Output: long DataFrame date (= t), currency, source_date, and per signal
+    the value and `<signal>_lag` (weekdays before the source date: 0 to 3; NaN
+    if missing). Timing: known at the close of t.
+    """
+    rows = options_daily[options_daily["tenor"] == tenor]
+    out = source_dates.stack().rename("source_date").reset_index()
+    out.columns = ["date", "currency", "source_date"]
+    for signal in signals:
+        stacked = rows.set_index(["date", "currency"])[signal].dropna()
+        value = np.full(len(out), np.nan)
+        lag_used = np.full(len(out), np.nan)
+        for lag in range(max_fallback + 1):
+            lookup = pd.MultiIndex.from_arrays([out["source_date"] - pd.offsets.BDay(lag), out["currency"]])
+            candidate = stacked.reindex(lookup).to_numpy()
+            take = np.isnan(value) & ~np.isnan(candidate)
+            value[take] = candidate[take]
+            lag_used[take] = lag
+        out[signal] = value
+        out[f"{signal}_lag"] = lag_used
+    return out
+
+
+def trailing_realized_vol(daily, observed, end_dates, window, min_obs):
+    """Plain realized vol over the `window` weekdays ending at each end date.
+
+    RV = sqrt((252 / N) sum r_d^2) over the observed days of the window
+    (forward-filled days excluded), N = number of observed days >= min_obs,
+    otherwise NaN.
+    Inputs: daily, observed (wide, complete weekday grid); end_dates: DataFrame
+    (month-end t x currency) of the last day of each window (e.g. the FX source
+    date, or t itself). Output: DataFrame (month-end t x currency).
+    Timing: uses daily returns up to and including the end date only.
+    """
+    squared = (daily.where(observed) ** 2).rolling(window, min_periods=1).sum()
+    n_observed = observed.astype(float).rolling(window, min_periods=1).sum()
+    rv = np.sqrt(252.0 * squared / n_observed).where(n_observed >= min_obs)
+    keys = end_dates.stack()
+    lookup = pd.MultiIndex.from_arrays([pd.DatetimeIndex(keys.to_numpy()), keys.index.get_level_values(1)])
+    values = rv.stack().reindex(lookup).to_numpy()
+    return pd.Series(values, index=keys.index).unstack().reindex(index=end_dates.index, columns=end_dates.columns)
+
+
+def variance_risk_premium(atm_vol, trailing_rv):
+    """VRP = ATM implied vol - 100 x trailing realized vol, in vol points (D3.5).
+
+    atm_vol is in vol points (10.5 = 10.5%); trailing_rv is an annualized
+    decimal (0.105). Positive VRP: options price more volatility than was
+    recently realized. Timing: both inputs known at the source date <= t.
+    """
+    return atm_vol - 100.0 * trailing_rv
+
+
+def average_forward_discount(carry, membership):
+    """Average forward discount AFD_t = mean of c_{i,t} over the universe's members (D3.4).
+
+    Inputs: carry (month-end x currency); membership (boolean, same shape).
+    Members without a valid carry at t are skipped. Output: Series by month-end
+    t. This is the dollar-carry signal of Lustig, Roussanov and Verdelhan (2014).
+    """
+    return carry.where(membership.reindex_like(carry).fillna(False).astype(bool)).mean(axis=1)
+
+
+def portfolio_option_aggregates(weights, signal_panel, min_leg_coverage=0.5):
+    """Long-minus-short spread and level of an option signal over a held portfolio (P3.7).
+
+    Inputs
+    - weights: DataFrame (formation month-end t x currency) of one baseline;
+      0 = not held.
+    - signal_panel: DataFrame (month-end t x currency) of one signal.
+    For each t: covered = held currencies with a signal value;
+    spread = mean over covered longs - mean over covered shorts (equal weights
+    within a leg); level = mean over all covered held positions; coverage of a
+    leg = covered positions / positions in the leg. If either leg's coverage is
+    below `min_leg_coverage`, spread and level are both NaN.
+    Output: DataFrame indexed by t with spread, level, n_long, n_short,
+    covered_long, covered_short, coverage_long, coverage_short, below_coverage.
+    Timing: dated t, known at the close of t.
+    """
+    signal = signal_panel.reindex(index=weights.index, columns=weights.columns)
+    is_long, is_short = weights > 0, weights < 0
+    has_value = signal.notna()
+    out = pd.DataFrame(index=weights.index)
+    out["n_long"], out["n_short"] = is_long.sum(axis=1), is_short.sum(axis=1)
+    out["covered_long"] = (is_long & has_value).sum(axis=1)
+    out["covered_short"] = (is_short & has_value).sum(axis=1)
+    out["coverage_long"] = out["covered_long"] / out["n_long"]
+    out["coverage_short"] = out["covered_short"] / out["n_short"]
+    long_mean = signal.where(is_long).mean(axis=1)
+    short_mean = signal.where(is_short).mean(axis=1)
+    out["spread"] = long_mean - short_mean
+    out["level"] = signal.where(is_long | is_short).mean(axis=1)
+    out["below_coverage"] = (out["coverage_long"] < min_leg_coverage) | (out["coverage_short"] < min_leg_coverage)
+    out.loc[out["below_coverage"], ["spread", "level"]] = np.nan
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: portfolio daily returns on observed days, and HAR regressors (D3.1, D3.3, P3.2, P3.3)
+# ---------------------------------------------------------------------------
+def observed_portfolio_returns(held, daily, observed, days):
+    """Daily returns r_{p,d} = sum_i w_i r_{i,d} of fixed weights over the given days (P3.2).
+
+    Inputs: held (Series currency -> weight, non-zero only); daily, observed
+    (wide); days (DatetimeIndex). A currency whose price is not observed on a
+    day (filled, or no data) contributes 0 that day. Days on which no held
+    currency is observed are dropped.
+    Output: Series of portfolio returns indexed by day.
+    """
+    block = daily.loc[days, held.index]
+    seen = observed.loc[days, held.index]
+    contribution = block.where(seen, 0.0)
+    keep = seen.any(axis=1)
+    return contribution[keep] @ held
+
+
+def har_regressors(daily, observed, formation_dates, windows=(5, 21, 63), min_obs=(4, 15, 42)):
+    """Currency HAR regressors log RV^w, log RV^m, log RV^q at each month-end t (D3.3).
+
+    Plain RV over the 5, 21 and 63 weekdays ending at t (including t), from the
+    currency's own observed daily returns, with at least 4 / 15 / 42 observed
+    days; otherwise NaN. An RV of exactly 0 is treated as missing.
+    Inputs: daily, observed (wide, complete weekday grid); formation_dates.
+    Output: long DataFrame date (= t), currency, log_rv_w, log_rv_m, log_rv_q.
+    Timing: uses daily returns up to and including t only.
+    """
+    formation_dates = pd.DatetimeIndex(formation_dates)
+    end_dates = pd.DataFrame({c: formation_dates for c in daily.columns}, index=formation_dates)
+    terms = {}
+    for name, window, minimum in zip(("log_rv_w", "log_rv_m", "log_rv_q"), windows, min_obs):
+        rv = trailing_realized_vol(daily, observed, end_dates, window, minimum)
+        terms[name] = np.log(rv.where(rv > 0)).stack()
+    out = pd.DataFrame(terms).reset_index()
+    out.columns = ["date", "currency", *terms]
+    return out
+
+
+def portfolio_har_regressors(weights, daily, observed, estimator, windows=(5, 21, 63), max_missing_share=1 / 3):
+    """HAR regressors of the current-weight pseudo-portfolio at each month-end t (P3.3).
+
+    For formation date t: the weights w_t of the portfolio about to be held are
+    applied to the past daily currency returns of the 5, 21 and 63 weekdays
+    ending at t (as in D1.6), r_{p,d} = sum_i w_{i,t} r_{i,d} on observed days
+    (`observed_portfolio_returns`). The term is log(estimator(r_p)), with the
+    same estimator as the target (two-day RV primary, plain RV robustness). It
+    is NaN if a held currency has no daily return at all (not merely a filled
+    day) on more than one third of the window's days, or if RV = 0.
+    Inputs: weights (formation month-end x currency); daily, observed (wide);
+    estimator (function of a return Series). Output: DataFrame indexed by t
+    with log_rv_w, log_rv_m, log_rv_q. Timing: uses data up to t only.
+    """
+    grid = daily.index
+    rows = {}
+    for t in weights.index:
+        held = weights.loc[t]
+        held = held[held != 0]
+        end = grid.get_loc(t)
+        row = {}
+        for name, window in zip(("log_rv_w", "log_rv_m", "log_rv_q"), windows):
+            days = grid[max(0, end - window + 1): end + 1]
+            no_return_share = daily.loc[days, held.index].isna().mean()
+            if len(days) < window or (no_return_share > max_missing_share).any():
+                row[name] = np.nan
+                continue
+            rv = estimator(observed_portfolio_returns(held, daily, observed, days))
+            row[name] = np.log(rv) if rv > 0 else np.nan
+        rows[t] = row
+    return pd.DataFrame.from_dict(rows, orient="index").rename_axis("date")

@@ -9,3 +9,6 @@ nbformat==5.10.4
 nbconvert==7.17.1
 openpyxl==3.1.5
 holidays==0.111
+statsmodels==0.14.6  # Stage 3: used only to verify src/stats.py in sanity checks (D3.10)
+scipy==1.18.0  # dependency of statsmodels
+patsy==1.0.2  # dependency of statsmodels

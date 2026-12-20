@@ -4,6 +4,10 @@ All inputs are monthly excess returns (log), dated by realization month-end.
 No risk-free rate is subtracted: forward returns are already excess returns.
 Cumulative returns and drawdowns are additive (sums of log returns), not
 compounded.
+
+Stage 3 adds realized risk measures from daily returns (decision D3.1): plain
+realized volatility, the two-day subsampled realized volatility and the
+downside semi-volatility.
 """
 
 import math
@@ -156,3 +160,74 @@ def key_metrics_string(table):
             f"ES95 {100 * row['es95']:.1f}%, skew {row['skew']:.2f}, T={int(row['n_months'])}"
         )
     return " | ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: realized risk measures from daily returns (decision D3.1)
+# ---------------------------------------------------------------------------
+# All three take the daily returns of ONE month (or one window), already
+# restricted to the days that count (observed days, P3.2). They are not
+# demeaned: over one month the mean daily return is negligible against its
+# volatility, and demeaning would add estimation noise.
+
+def realized_vol(returns, annualization=252):
+    """Annualized realized volatility sqrt((252 / N) * sum r_d^2), not demeaned.
+
+    Input: daily returns of one month or window (missing values dropped).
+    Output: float; NaN if there are no returns.
+    """
+    r = pd.Series(returns).dropna().to_numpy(dtype=float)
+    if len(r) == 0:
+        return np.nan
+    return float(np.sqrt(annualization / len(r) * np.sum(r**2)))
+
+
+def two_day_block_sums(returns, offset):
+    """Sums of non-overlapping two-day blocks of the daily returns of one month.
+
+    offset 0: blocks (1, 2), (3, 4), ...; offset 1: blocks (1), (2, 3), (4, 5), ...
+    A day left over at either end forms a one-day block. Output: numpy array.
+    """
+    r = pd.Series(returns).dropna().to_numpy(dtype=float)
+    head = r[:1] if offset == 1 else r[:0]
+    rest = r[1:] if offset == 1 else r
+    pairs = [rest[i:i + 2].sum() for i in range(0, len(rest), 2)]
+    return np.concatenate([head, np.array(pairs, dtype=float)])
+
+
+def two_day_sum_of_squares(returns):
+    """The two-day subsampled sum of squares (1/2) [sum_offset0 b^2 + sum_offset1 b^2].
+
+    Identity: it equals sum_d r_d^2 + sum_{d>=2} r_d r_{d-1}, because every
+    adjacent pair of days falls inside a block of exactly one of the two
+    offsets. It is never negative (an average of sums of squares).
+    """
+    return 0.5 * (np.sum(two_day_block_sums(returns, 0) ** 2) + np.sum(two_day_block_sums(returns, 1) ** 2))
+
+
+def two_day_realized_vol(returns, annualization=252):
+    """Two-day subsampled realized volatility (D3.1, P3.2), annualized.
+
+    RV2 = sqrt((252 / N) * (1/2) [sum_offset0 b^2 + sum_offset1 b^2]), with N
+    the number of daily returns and b the two-day block sums. Compared with
+    plain RV it adds the lag-1 autocovariance terms, so a move that is split
+    across two days by asynchronous closing snapshots is counted once, as one
+    two-day move.
+    Input: daily returns of one month or window. Output: float; NaN if empty.
+    """
+    r = pd.Series(returns).dropna().to_numpy(dtype=float)
+    if len(r) == 0:
+        return np.nan
+    return float(np.sqrt(annualization / len(r) * two_day_sum_of_squares(r)))
+
+
+def downside_semivol(returns, annualization=252):
+    """Annualized downside semi-volatility sqrt((252 / N) * sum r_d^2 1{r_d < 0}).
+
+    N counts all days (not only the negative ones), so RV^2 = RS-^2 + RS+^2.
+    Input: daily returns of one month or window. Output: float; NaN if empty.
+    """
+    r = pd.Series(returns).dropna().to_numpy(dtype=float)
+    if len(r) == 0:
+        return np.nan
+    return float(np.sqrt(annualization / len(r) * np.sum(r[r < 0] ** 2)))

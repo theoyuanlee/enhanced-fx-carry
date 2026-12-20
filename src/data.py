@@ -474,3 +474,58 @@ def daily_price_table(fx_daily, instrument="SPOT"):
     price = mid.where(mid.notna(), last)
     price_is_last_fallback = mid.isna() & last.notna()
     return price, price_is_last_fallback
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: data-validity rule for daily spot (decision D3.2)
+# ---------------------------------------------------------------------------
+def neutralize_bad_prints(daily_returns, sigma_window=63, min_obs=42, threshold=8.0, reversal=0.10):
+    """Find and neutralize isolated bad prints in daily spot returns (D3.2, P3.4).
+
+    Rule, for currency i on day d (rows are consecutive weekdays):
+    - sigma_hat = standard deviation (ddof = 1) of the non-filled `spot_return`
+      values over the `sigma_window` weekdays ending at d-1, with at least
+      `min_obs` non-filled values (otherwise no test on day d);
+    - day d is a bad print if |r_d| > threshold * sigma_hat AND
+      |r_d + r_{d+1}| <= reversal * |r_d| (the move is reversed the next day).
+    sigma_hat is computed from the uncorrected returns.
+
+    Treatment: the price of day d is treated as missing and forward-filled,
+    so r_d -> 0 and r_{d+1} -> r_d + r_{d+1}; day d is marked `price_filled`.
+    The daily return is rebuilt as spot_return + carry_accrual (D1.5).
+
+    Input: long daily panel as `currency_returns_daily` (date, currency,
+    spot_return, carry_accrual, price_filled, ...), one row per weekday.
+    Output: (corrected, hits)
+    - corrected: copy of the panel with spot_return, daily_return and
+      price_filled updated and a new boolean column `bad_print_neutralized`;
+    - hits: DataFrame currency, date, next_date, r_d, r_next, sigma_hat, ratio
+      (= |r_d| / sigma_hat).
+    Timing: a DATA-VALIDITY rule. It looks at day d+1, so it is applied to the
+    data before any signal is built and is never a trading rule.
+    """
+    frames, hits = [], []
+    for currency, group in daily_returns.sort_values(["currency", "date"]).groupby("currency"):
+        g = group.reset_index(drop=True).copy()
+        observed = g["spot_return"].where(~g["price_filled"])
+        sigma_hat = observed.rolling(sigma_window, min_periods=min_obs).std().shift(1)
+        r = g["spot_return"]
+        r_next = r.shift(-1)
+        is_hit = (r.abs() > threshold * sigma_hat) & ((r + r_next).abs() <= reversal * r.abs())
+        hit_rows = np.flatnonzero(is_hit.to_numpy())
+        if len(hit_rows) > 1 and (np.diff(hit_rows) == 1).any():
+            raise ValueError(f"{currency}: two adjacent bad prints; the rule is not defined for this case")
+        g["bad_print_neutralized"] = False
+        for i in hit_rows:
+            hits.append({"currency": currency, "date": g.loc[i, "date"], "next_date": g.loc[i + 1, "date"],
+                         "r_d": r.iloc[i], "r_next": r_next.iloc[i], "sigma_hat": sigma_hat.iloc[i],
+                         "ratio": abs(r.iloc[i]) / sigma_hat.iloc[i]})
+            g.loc[i + 1, "spot_return"] = g.loc[i + 1, "spot_return"] + g.loc[i, "spot_return"]
+            g.loc[i, "spot_return"] = 0.0
+            g.loc[i, "price_filled"] = True
+            g.loc[i, "bad_print_neutralized"] = True
+        g["daily_return"] = g["spot_return"] + g["carry_accrual"]
+        frames.append(g)
+    corrected = pd.concat(frames, ignore_index=True)
+    hits = pd.DataFrame(hits, columns=["currency", "date", "next_date", "r_d", "r_next", "sigma_hat", "ratio"])
+    return corrected, hits
