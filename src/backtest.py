@@ -531,3 +531,208 @@ def holding_month_portfolio_daily_returns(weights, daily_returns, calendar):
         frames.append(pd.DataFrame({"formation_date": t, "date": block.index,
                                     "portfolio_return": block.fillna(0.0).to_numpy() @ held.to_numpy()}))
     return pd.concat(frames, ignore_index=True)
+
+
+# ---------------------------------------------------------------------------
+# Transaction costs (Stage 2; decisions D2.1 to D2.6, details P2.2 to P2.10)
+# ---------------------------------------------------------------------------
+# All half-spreads are LOG half-spreads, h = (log ask - log bid) / 2. A log
+# half-spread is unchanged by the quote inversion with the bid/ask swap, so it
+# is the same in the raw and in the converted (USD per foreign) direction.
+# Components: "spot" (h^S), "points" (h^P = h^F - h^S) and "forward" (h^F, the
+# 1M outright forward, rebuilt as h^S + h^P after the D2.4 treatment).
+
+NDF_CURRENCIES = ("BRL", "CLP", "COP", "IDR", "INR", "KRW", "PEN", "PHP")  # D2.2
+SPREAD_COMPONENTS = ("spot", "points")
+POINTS_TOLERANCE = 1e-9  # |points spread| <= 1e-9 x raw spot mid counts as zero (P2.2)
+
+
+def half_spreads_from_quotes(fx_daily, metadata, currencies):
+    """Daily quoted log half-spreads and quote flags per currency (P2.2).
+
+    Inputs
+    - fx_daily: processed panel (date, currency, instrument, bid, mid, ask, last,
+      bid_ask_crossed), USD per foreign (D0.8).
+    - metadata: currency_metadata.csv (columns currency, raw_spot_quote_direction,
+      point_scale).
+    - currencies: list of currencies to include.
+
+    Output: DataFrame, one row per weekday with a spot or 1M forward row, with
+    - raw quotes in the ticker's own direction (inversion undone with the
+      bid/ask swap): s_bid_raw, s_ask_raw, s_last_raw, f_bid_raw, f_ask_raw,
+      f_last_raw, and reconstructed raw points p_bid_raw, p_ask_raw, p_last_raw
+      = (F_raw - S_raw) x scale, rounded to 6 decimals;
+    - h_spot, h_forward (NaN if bid or ask missing), h_points = h_forward - h_spot;
+    - points_spread_raw = (F_ask - F_bid) - (S_ask - S_bid) in the raw direction
+      (= (points ask - points bid) / scale);
+    - flags: spot_zero (bid = ask exactly), points_zero (|spread| <= 1e-9 x raw
+      spot mid), points_negative (below -1e-9 x raw spot mid), spot_missing,
+      points_missing (forward or spot bid/ask missing, including Stage 0
+      crossed quotes), spot_crossed, forward_crossed.
+    Timing: each row describes the quotes at the close of its date.
+    """
+    meta = metadata.set_index("currency")
+    rows = fx_daily[fx_daily["currency"].isin(currencies) & fx_daily["instrument"].isin(["SPOT", "FWD_1M"])]
+    rows = rows[pd.DatetimeIndex(rows["date"]).dayofweek < 5]
+    wide = rows.pivot_table(index=["date", "currency"], columns="instrument",
+                            values=["bid", "mid", "ask", "last", "bid_ask_crossed"], aggfunc="first")
+    wide.columns = [f"{field}_{instr}" for field, instr in wide.columns]
+    wide = wide.reset_index()
+    inverted = wide["currency"].map(meta["raw_spot_quote_direction"]).eq("FOREIGN_PER_USD").to_numpy()
+    scale = wide["currency"].map(meta["point_scale"]).astype(float).to_numpy()
+
+    def raw(bid, ask, last):
+        return (np.where(inverted, 1.0 / wide[ask], wide[bid]), np.where(inverted, 1.0 / wide[bid], wide[ask]),
+                np.where(inverted, 1.0 / wide[last], wide[last]))
+
+    out = wide[["date", "currency"]].copy()
+    out["s_bid_raw"], out["s_ask_raw"], out["s_last_raw"] = raw("bid_SPOT", "ask_SPOT", "last_SPOT")
+    out["f_bid_raw"], out["f_ask_raw"], out["f_last_raw"] = raw("bid_FWD_1M", "ask_FWD_1M", "last_FWD_1M")
+    s_mid_raw = np.where(inverted, 1.0 / wide["mid_SPOT"], wide["mid_SPOT"])
+    for side in ("bid", "ask", "last"):
+        out[f"p_{side}_raw"] = ((out[f"f_{side}_raw"] - out[f"s_{side}_raw"]) * scale).round(6)
+    out["h_spot"] = 0.5 * (np.log(wide["ask_SPOT"]) - np.log(wide["bid_SPOT"]))
+    out["h_forward"] = 0.5 * (np.log(wide["ask_FWD_1M"]) - np.log(wide["bid_FWD_1M"]))
+    out["h_points"] = out["h_forward"] - out["h_spot"]
+    out["points_spread_raw"] = (out["f_ask_raw"] - out["f_bid_raw"]) - (out["s_ask_raw"] - out["s_bid_raw"])
+    tolerance = POINTS_TOLERANCE * s_mid_raw
+    out["spot_crossed"] = wide["bid_ask_crossed_SPOT"].astype("boolean").fillna(False).astype(bool)
+    out["forward_crossed"] = wide["bid_ask_crossed_FWD_1M"].astype("boolean").fillna(False).astype(bool)
+    out["spot_missing"] = out["h_spot"].isna()
+    out["points_missing"] = out["h_forward"].isna() | out["h_spot"].isna()
+    out["spot_zero"] = ~out["spot_missing"] & (wide["bid_SPOT"] == wide["ask_SPOT"])
+    out["points_zero"] = ~out["points_missing"] & (out["points_spread_raw"].abs() <= tolerance)
+    out["points_negative"] = ~out["points_missing"] & (out["points_spread_raw"] < -tolerance)
+    return out.sort_values(["currency", "date"]).reset_index(drop=True)
+
+
+# Home-market holiday calendars for the D2.4 diagnosis (P2.3), from the `holidays`
+# package: country codes, except EUR (TARGET calendar, "XECB") and CNH (mainland
+# China and Hong Kong). US public holidays are added for every currency.
+HOLIDAY_CALENDARS = {
+    "AUD": ["AU"], "CAD": ["CA"], "CHF": ["CH"], "EUR": ["XECB"], "GBP": ["GB"], "JPY": ["JP"],
+    "NOK": ["NO"], "NZD": ["NZ"], "SEK": ["SE"], "BRL": ["BR"], "CLP": ["CL"], "CNH": ["CN", "HK"],
+    "COP": ["CO"], "HUF": ["HU"], "IDR": ["ID"], "ILS": ["IL"], "INR": ["IN"], "KRW": ["KR"],
+    "MXN": ["MX"], "MYR": ["MY"], "PEN": ["PE"], "PHP": ["PH"], "PLN": ["PL"], "SGD": ["SG"],
+    "THB": ["TH"], "TRY": ["TR"], "ZAR": ["ZA"],
+}
+
+
+def holiday_dates_by_currency(currencies, years):
+    """Public holidays in each currency's home market or in the US (P2.3).
+
+    Inputs: list of currencies (keys of HOLIDAY_CALENDARS) and an iterable of years.
+    Output: dict currency -> set of datetime.date.
+    The `holidays` package reconstructs historical calendars from rules; it may
+    miss ad hoc holidays (for example one-off bridge days or mourning days).
+    """
+    import holidays as holidays_package
+
+    years = list(years)
+    us = set(holidays_package.country_holidays("US", years=years))
+    result = {}
+    for currency in currencies:
+        dates = set(us)
+        for code in HOLIDAY_CALENDARS[currency]:
+            if code.startswith("X"):
+                dates |= set(holidays_package.financial_holidays(code, years=years))
+            else:
+                dates |= set(holidays_package.country_holidays(code, years=years))
+        result[currency] = dates
+    return result
+
+
+def _in_stale_run(series, min_run=5):
+    """Boolean Series: True on days inside a run of >= min_run identical consecutive values.
+
+    Same definition as data.stale_runs (missing values dropped first), applied day by day.
+    """
+    valid = series.dropna()
+    flag = pd.Series(False, index=series.index)
+    if valid.empty:
+        return flag
+    run_id = (valid != valid.shift()).cumsum()
+    run_length = valid.groupby(run_id).transform("size")
+    flag.loc[valid.index] = (run_length >= min_run).to_numpy()
+    return flag
+
+
+def zero_spread_diagnosis(quotes, holiday_dates):
+    """D2.4 artifact categories for every zero-spread day (P2.3).
+
+    Inputs
+    - quotes: output of half_spreads_from_quotes.
+    - holiday_dates: dict currency -> set of dates that are a public holiday in
+      the home country or in the US (built with the `holidays` package).
+
+    For each currency and component (spot; points), every zero-spread day is
+    flagged in five categories (a day can be in several):
+    1 holiday; 2 repeated quote (bid, ask and last all identical to the previous
+    available weekday); 3 inside a stale run of >= 5 identical PX_LAST values
+    (raw spot last, or reconstructed raw points last); 4 bid = ask = last;
+    5 isolated (previous and next available weekday have a positive spread).
+    This is a data-quality diagnosis, not a trading rule, so category 5 may use
+    the next day (like the Stage 0 screens). Replacement is backward-only.
+
+    Output: DataFrame with one row per (currency, component, zero-spread date)
+    and boolean columns holiday, repeated_quote, stale_run, bid_ask_last_equal,
+    isolated, any_category.
+    """
+    frames = []
+    for currency, block in quotes.groupby("currency"):
+        block = block.set_index("date").sort_index()
+        holidays_ccy = holiday_dates.get(currency, set())
+        for component, prefix, zero_col, positive in [
+            ("spot", "s", "spot_zero", ~block["spot_missing"] & ~block["spot_zero"]),
+            ("points", "p", "points_zero", ~block["points_missing"] & ~block["points_zero"] & ~block["points_negative"]),
+        ]:
+            bid, ask, last = block[f"{prefix}_bid_raw"], block[f"{prefix}_ask_raw"], block[f"{prefix}_last_raw"]
+            # comparisons with the previous / next AVAILABLE weekday = previous / next row of this currency
+            repeated = (bid == bid.shift(1)) & (ask == ask.shift(1)) & (last == last.shift(1))
+            stale = _in_stale_run(last)
+            if component == "spot":
+                equal = (bid == ask) & (ask == last)
+            else:
+                # reconstructed raw points are rounded to 6 decimals, so floating-point
+                # noise from the inversion cannot break an exact equality
+                equal = block[zero_col] & (last == bid)
+            isolated = positive.shift(1, fill_value=False) & positive.shift(-1, fill_value=False)
+            zero_days = block.index[block[zero_col]]
+            if len(zero_days) == 0:
+                continue
+            frame = pd.DataFrame({
+                "currency": currency, "component": component, "date": zero_days,
+                "holiday": [d.date() in holidays_ccy for d in zero_days],
+                "repeated_quote": repeated.loc[zero_days].to_numpy(),
+                "stale_run": stale.loc[zero_days].to_numpy(),
+                "bid_ask_last_equal": equal.loc[zero_days].to_numpy(),
+                "isolated": isolated.loc[zero_days].to_numpy(),
+            })
+            frames.append(frame)
+    result = pd.concat(frames, ignore_index=True)
+    categories = ["holiday", "repeated_quote", "stale_run", "bid_ask_last_equal", "isolated"]
+    result["any_category"] = result[categories].any(axis=1)
+    return result
+
+
+def diagnosis_summary(diagnosis, threshold=0.80):
+    """Per currency and component: zero-spread days, share in each category,
+    share in at least one, and the D2.4 verdict (>= 80% -> treat all as missing;
+    otherwise "STOP: report to Theo"). Also the number of days caught by each
+    category alone (in that category and in no other), and, for information, the
+    share in at least one category other than bid = ask = last (the verdict does
+    not use it)."""
+    categories = ["holiday", "repeated_quote", "stale_run", "bid_ask_last_equal", "isolated"]
+    grouped = diagnosis.groupby(["currency", "component"])
+    summary = grouped[categories + ["any_category"]].mean().add_prefix("share_")
+    summary.insert(0, "zero_spread_days", grouped.size())
+    n_cats = diagnosis[categories].sum(axis=1)
+    for cat in categories:
+        only = diagnosis[cat] & (n_cats == 1)
+        summary[f"only_{cat}"] = only.groupby([diagnosis["currency"], diagnosis["component"]]).sum()
+    others = [c for c in categories if c != "bid_ask_last_equal"]
+    summary["share_any_excluding_bid_ask_last_equal"] = (
+        diagnosis[others].any(axis=1).groupby([diagnosis["currency"], diagnosis["component"]]).mean())
+    summary["verdict"] = np.where(summary["share_any_category"] >= threshold,
+                                  "artifact: all zero spreads treated as missing", "STOP: report to Theo")
+    return summary.reset_index()
