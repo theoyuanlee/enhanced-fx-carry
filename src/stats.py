@@ -17,6 +17,10 @@ line can be followed; statsmodels is used only to verify them in sanity checks):
 - Benjamini-Hochberg q-values and Holm-adjusted p-values (D3.9);
 - the one function where predictors dated t meet targets dated t+1 (D1.12).
 Stage 3b adds the test-log writer used by notebooks 06 and 07 (P3.15).
+Stage 4 adds the strategy comparison tests (D4.9, D4.11): the circular block
+bootstrap index paths, the Ledoit-Wolf (2008) Sharpe difference test, a paired
+bootstrap for any difference statistic (ES95 and drawdown at matched
+volatility) and the deflated Sharpe ratio.
 
 The Stage 2 diagnostics take a return series that is already restricted to one
 contiguous subperiod: the caller splits the sample, so that no overlapping sum
@@ -510,3 +514,156 @@ def write_test_log_rows(rows, notebook, path=TEST_LOG_PATH):
     combined = combined.reset_index(drop=True)[TEST_LOG_COLUMNS]
     combined.to_csv(path, index=False)
     return combined
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: strategy comparison tests (D4.9, D4.11)
+# ---------------------------------------------------------------------------
+def circular_block_indices(n_obs, block_length, n_boot, seed):
+    """Index paths of the circular block bootstrap (Politis and Romano 1992), P4.17.
+
+    Each path joins l = ceil(n_obs / block_length) blocks of block_length
+    consecutive indices; each block starts at a uniformly drawn index and wraps
+    around the end of the sample. Output: integer array (n_boot, l * block_length).
+    The same (n_obs, block_length, n_boot, seed) always gives the same paths,
+    so every test on series of the same length uses identical resamples.
+    """
+    rng = np.random.default_rng(seed)
+    n_blocks = math.ceil(n_obs / block_length)
+    starts = rng.integers(0, n_obs, size=(n_boot, n_blocks))
+    paths = (starts[:, :, None] + np.arange(block_length)[None, None, :]) % n_obs
+    return paths.reshape(n_boot, n_blocks * block_length)
+
+
+def long_run_covariance(u, lag):
+    """Newey-West (Bartlett) long-run covariance of the rows of u (T x m), demeaned.
+
+    Psi = Gamma_0 + sum_{j=1..L} (1 - j / (L + 1)) (Gamma_j + Gamma_j'),
+    Gamma_j = (1 / T) sum_t (u_t - u_bar)(u_{t-j} - u_bar)'. With lag 0 this is
+    the iid covariance (divisor T).
+    """
+    u = np.asarray(u, dtype=float)
+    centered = u - u.mean(axis=0)
+    n = len(centered)
+    psi = centered.T @ centered / n
+    for j in range(1, lag + 1):
+        gamma = centered[j:].T @ centered[:-j] / n
+        psi += (1.0 - j / (lag + 1.0)) * (gamma + gamma.T)
+    return psi
+
+
+def _sharpe_difference_and_gradient(u_bar):
+    """Delta = a / sqrt(c - a^2) - b / sqrt(d - b^2) and its gradient (Ledoit and Wolf 2008).
+
+    u_bar: array (..., 4) of the means of (r1, r2, r1^2, r2^2). Works on the
+    last axis, so one call handles every bootstrap path.
+    """
+    a, b, c, d = (u_bar[..., i] for i in range(4))
+    var1, var2 = c - a**2, d - b**2
+    delta = a / np.sqrt(var1) - b / np.sqrt(var2)
+    gradient = np.stack([c / var1**1.5, -d / var2**1.5, -a / (2.0 * var1**1.5), b / (2.0 * var2**1.5)], axis=-1)
+    return delta, gradient
+
+
+def ledoit_wolf_sharpe_test(r1, r2, block_length=6, n_boot=4999, seed=20261220, lag=None, paths=None):
+    """Ledoit-Wolf (2008) studentized circular block bootstrap test of equal Sharpe ratios (P4.17).
+
+    Inputs: r1 (variant) and r2 (baseline), monthly returns on IDENTICAL months
+    (arrays or Series of equal length, in time order). lag: Newey-West lag of
+    the original-sample covariance (default: D3.7 rule for T). paths: optional
+    precomputed circular_block_indices (otherwise drawn from the seed).
+    Original sample: u_t = (r1, r2, r1^2, r2^2); Delta = f(u_bar) (monthly
+    Sharpe difference); se = sqrt(grad' Psi grad / T), Psi the Bartlett
+    long-run covariance (LW use a prewhitened quadratic-spectral kernel; the
+    Bartlett kernel keeps one HAC method across the project).
+    Bootstrap path j: Delta*, and se* from Psi* = (1/l) sum_blocks zeta zeta',
+    zeta = b^(-1/2) sum_{t in block} (u*_t - u_bar*), divided by the path length.
+    p = (1 + #{|Delta* - Delta| / se* >= |Delta| / se}) / (B + 1), two-sided.
+    Output: dict delta (monthly), delta_annual (x sqrt(12)), se, se_annual,
+    p_value, n, lag, block_length, n_boot, seed, sharpe1, sharpe2 (monthly).
+    """
+    r1, r2 = np.asarray(r1, dtype=float), np.asarray(r2, dtype=float)
+    n = len(r1)
+    lag = newey_west_lag(n) if lag is None else lag
+    u = np.column_stack([r1, r2, r1**2, r2**2])
+    delta, gradient = _sharpe_difference_and_gradient(u.mean(axis=0))
+    # the quadratic form can be a tiny negative number by rounding when the two series are identical
+    se = float(np.sqrt(max(gradient @ long_run_covariance(u, lag) @ gradient / n, 0.0)))
+    if paths is None:
+        paths = circular_block_indices(n, block_length, n_boot, seed)
+    u_star = u[paths]                                     # (B, L, 4)
+    n_star = u_star.shape[1]
+    u_bar_star = u_star.mean(axis=1)                      # (B, 4)
+    delta_star, gradient_star = _sharpe_difference_and_gradient(u_bar_star)
+    blocks = (u_star - u_bar_star[:, None, :]).reshape(len(paths), n_star // block_length, block_length, 4)
+    zeta = blocks.sum(axis=2) / np.sqrt(block_length)     # (B, l, 4)
+    psi_star = np.einsum("bli,blj->bij", zeta, zeta) / zeta.shape[1]
+    se_star = np.sqrt(np.maximum(np.einsum("bi,bij,bj->b", gradient_star, psi_star, gradient_star) / n_star, 0.0))
+    if se == 0 or delta == 0:
+        p_value = 1.0   # identical series: no difference to test
+    else:
+        exceed = np.abs(delta_star - delta) / se_star >= abs(delta) / se
+        p_value = (1.0 + exceed.sum()) / (len(paths) + 1.0)
+    sharpe1 = r1.mean() / np.sqrt(np.mean(r1**2) - r1.mean() ** 2)
+    sharpe2 = r2.mean() / np.sqrt(np.mean(r2**2) - r2.mean() ** 2)
+    return {"delta": float(delta), "delta_annual": float(delta) * math.sqrt(12.0), "se": se, "se_annual": se * math.sqrt(12.0),
+            "p_value": float(p_value), "n": n, "lag": lag, "block_length": block_length, "n_boot": len(paths), "seed": seed,
+            "sharpe1": float(sharpe1), "sharpe2": float(sharpe2)}
+
+
+def bootstrap_difference(r1, r2, statistic, block_length=6, n_boot=4999, seed=20261220, paths=None):
+    """Paired circular block bootstrap of a difference statistic (P4.18).
+
+    Inputs: r1, r2 monthly data on identical months, each of shape (T,) or
+    (T, m) (several columns per month, e.g. gross and net returns, resampled
+    together); statistic(x1, x2), a function of two arrays of shape (paths, T)
+    or (paths, T, m) returning one value per path (vectorized, so that all
+    paths are evaluated at once). The same index paths resample both series
+    (paired), so any quantity inside the statistic (e.g. the matched-volatility
+    factor) is recomputed in every path.
+    Output: dict estimate (statistic on the original sample), p_value
+    = (1 + #{|stat* - estimate| >= |estimate|}) / (B + 1) (two-sided, centred),
+    ci90_low and ci90_high (5th and 95th percentiles of stat*), n,
+    block_length, n_boot, seed.
+    """
+    r1, r2 = np.asarray(r1, dtype=float), np.asarray(r2, dtype=float)
+    estimate = float(statistic(r1[None, :], r2[None, :])[0])
+    if paths is None:
+        paths = circular_block_indices(len(r1), block_length, n_boot, seed)
+    stat_star = np.asarray(statistic(r1[paths], r2[paths]), dtype=float)
+    if estimate == 0:
+        p_value = 1.0
+    else:
+        p_value = (1.0 + np.sum(np.abs(stat_star - estimate) >= abs(estimate))) / (len(paths) + 1.0)
+    return {"estimate": estimate, "p_value": float(p_value), "ci90_low": float(np.percentile(stat_star, 5)),
+            "ci90_high": float(np.percentile(stat_star, 95)), "n": len(r1), "block_length": block_length,
+            "n_boot": len(paths), "seed": seed}
+
+
+def deflated_sharpe_ratio(returns, n_trials, sharpe_variance):
+    """Deflated Sharpe ratio (Bailey and Lopez de Prado 2014), P4.21. Information only.
+
+    DSR = Phi( (SR - SR_0) sqrt(T - 1) / sqrt(1 - g3 SR + (g4 - 1) / 4 SR^2) ),
+    SR_0 = sqrt(V) [ (1 - gamma) Phi^-1(1 - 1/N) + gamma Phi^-1(1 - 1/(N e)) ].
+    Inputs: monthly returns; n_trials N (running total of variant_log.csv);
+    sharpe_variance V (cross-sectional variance of the monthly Sharpe ratios of
+    the trials). SR is the monthly (not annualized) Sharpe ratio (sample sd,
+    ddof = 1); g3 and g4 are the sample skewness and non-excess kurtosis from
+    population moments (divisor T); gamma is the Euler-Mascheroni constant.
+    Output: dict dsr, sr_monthly, sr0, skew, kurtosis, n.
+    """
+    from statistics import NormalDist
+    values = pd.Series(returns).dropna().to_numpy(dtype=float)
+    n = len(values)
+    sharpe = values.mean() / values.std(ddof=1)
+    centered = values - values.mean()
+    m2 = np.mean(centered**2)
+    skew = np.mean(centered**3) / m2**1.5
+    kurtosis = np.mean(centered**4) / m2**2
+    normal = NormalDist()
+    euler_gamma = 0.5772156649015329
+    sr0 = math.sqrt(sharpe_variance) * ((1 - euler_gamma) * normal.inv_cdf(1 - 1 / n_trials)
+                                        + euler_gamma * normal.inv_cdf(1 - 1 / (n_trials * math.e)))
+    denominator = math.sqrt(1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2)
+    dsr = normal.cdf((sharpe - sr0) * math.sqrt(n - 1) / denominator)
+    return {"dsr": dsr, "sr_monthly": sharpe, "sr0": sr0, "skew": skew, "kurtosis": kurtosis, "n": n}

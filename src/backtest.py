@@ -9,6 +9,11 @@ Dating convention (decision D1.12), used by every function here:
   `pair_weights_with_returns`.
 
 "t+1" always means the next date in the month-end calendar (P1.2).
+
+Stage 4 adds the strategy building blocks (D4.2 to D4.12): ranking on any
+score, inverse-volatility leg weights, scaled weights, the shared cost helper
+(strategy_net_returns), the real-time fitted HAR forecast and the ATM-based
+portfolio volatility.
 """
 
 import numpy as np
@@ -971,3 +976,221 @@ def breakeven_multiplier(gross, cost):
     if not mean_gross > 0:
         return np.nan
     return mean_gross / mean_cost
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: signal to strategy (decisions D4.1 to D4.12)
+# ---------------------------------------------------------------------------
+# Every function below takes or returns formation-dated weights or scales
+# (dated t) or realization-dated returns and costs (dated t+1). Weights meet
+# returns only through pair_weights_with_returns.
+STAGE4_SCENARIOS = {"d21_0.5x": ("d21", 0.5), "d22_1x": ("d22", 1.0), "d21_1x": ("d21", 1.0)}  # D2.10
+
+
+def score_rank_weights(score, membership, k):
+    """Long the k highest-score and short the k lowest-score members (D1.2 rule, any score; D4.2).
+
+    Inputs: score (formation month-end x currency), membership (boolean, same
+    index), k. The rule is exactly that of carry_rank_weights: only members
+    with a valid score at t are ranked (others sit out, D1.7); ties are broken
+    alphabetically; the P1.4 small cross-section rule applies; weights are
+    +-1/k_t. carry_rank_weights never uses a property specific to carry (only
+    the ordering of the values), so this function calls it with the score in
+    place of carry, which guarantees that both stay identical.
+    Output: (weights, ranks, info) as carry_rank_weights. Timing: dated t.
+    """
+    return carry_rank_weights(score, membership, k)
+
+
+def inverse_vol_leg_weights(weights, sigma):
+    """Inverse-volatility weights within each leg of a long/short portfolio (D4.4, P4.6).
+
+    w_{i,t} = sign(w^base_{i,t}) (1 / sigma_{i,t}) / sum_{j in leg} (1 / sigma_{j,t}),
+    so each leg's absolute weights sum to 1 and the selected currencies and
+    signs are those of the baseline.
+    Inputs: weights (formation month-end x currency, the baseline weights, 0 =
+    not held); sigma (forecast vols sigma_hat_{i,t}, same layout, known at t).
+    Fallback: if any held currency of a leg has no positive finite sigma at t,
+    that leg uses equal weights (1 / n_leg) that month.
+    Output: (new_weights, info); info has one row per formation date and leg
+    with n_held, fallback (bool) and max_share (largest |w| in the leg).
+    Timing: dated t.
+    """
+    sigma = sigma.reindex(index=weights.index, columns=weights.columns)
+    new_weights = pd.DataFrame(0.0, index=weights.index, columns=weights.columns)
+    info_rows = []
+    for t in weights.index:
+        for leg, sign in [("long", 1.0), ("short", -1.0)]:
+            held = weights.columns[(np.sign(weights.loc[t]) == sign).to_numpy()]
+            if len(held) == 0:
+                continue
+            leg_sigma = sigma.loc[t, held]
+            fallback = bool(leg_sigma.isna().any() or (leg_sigma <= 0).any())
+            raw = pd.Series(1.0, index=held) if fallback else 1.0 / leg_sigma
+            leg_weights = raw / raw.sum()
+            new_weights.loc[t, held] = sign * leg_weights.to_numpy()
+            info_rows.append({"formation_date": t, "leg": leg, "n_held": len(held), "fallback": fallback,
+                              "max_share": float(leg_weights.max())})
+    return new_weights, pd.DataFrame(info_rows)
+
+
+def scale_weights(weights, scale):
+    """Scaled weights s_t w_t for a formation-dated scale Series (D4.3, D4.5).
+
+    Months where the scale is missing are dropped: the variant does not exist
+    there (for example S1 before its first forecast). Output: DataFrame
+    (formation month-end x currency), dated t.
+    """
+    scale = scale.dropna()
+    common = weights.index.intersection(scale.index)
+    return weights.loc[common].mul(scale.loc[common], axis=0)
+
+
+def spread_inputs_from_panel(half_spreads_daily, fx_month_end, calendar, currencies):
+    """Trade-day half-spreads for the cost functions, built exactly as notebook 04 (P4.12).
+
+    Inputs: half_spreads_daily (long: date, currency, component, h_effective;
+    notebook 04 output), fx_month_end (for the D0.6 source dates), calendar,
+    currencies (column order).
+    Output: dict with
+    - h_spot, h_points, h_fwd: month-end x currency effective half-spreads on
+      the source date of the month-end (spot source date for spot, 1M forward
+      source date for points and forward), dated by the month-end;
+    - h_spot_daily: weekday x currency effective spot half-spreads (for D1.7
+      early exits, which close at the exit-day spot bid or ask).
+    """
+    wide = {c: half_spreads_daily[half_spreads_daily["component"] == c].pivot(index="date", columns="currency", values="h_effective")
+            for c in ("spot", "points", "forward")}
+    from src import data as D
+    source_spot = D.month_end_source_dates(fx_month_end, "SPOT").reindex(index=calendar, columns=currencies)
+    source_fwd = D.month_end_source_dates(fx_month_end, "FWD_1M").reindex(index=calendar, columns=currencies)
+    return {"h_spot": trade_day_half_spreads(wide["spot"], source_spot),
+            "h_points": trade_day_half_spreads(wide["points"], source_fwd),
+            "h_fwd": trade_day_half_spreads(wide["forward"], source_fwd),
+            "h_spot_daily": wide["spot"]}
+
+
+def early_exits_table(currency_returns_monthly):
+    """D1.7 early exits (formation_date, currency, exit_date) from currency_returns_monthly (P4.12)."""
+    exits = currency_returns_monthly[currency_returns_monthly["early_exit"]]
+    return exits[["formation_date", "currency", "exit_date"]].copy()
+
+
+def strategy_net_returns(weights, currency_returns, calendar, spread_inputs, exits=None):
+    """Gross return, cost and net return of any formation-dated weight table (the shared cost helper, H2).
+
+    Steps: pair_weights_with_returns -> portfolio_returns (gross); D2.1 cost
+    with full_round_trip_costs; D2.2 cost with trading_realistic_costs. Scaled
+    or reweighted weights enter both cost functions directly (D4.12).
+    Inputs: weights (formation month-end x currency), currency_returns
+    (realization month-end x currency), calendar, spread_inputs (from
+    spread_inputs_from_panel), exits (from early_exits_table).
+    Output: DataFrame indexed by realization date t+1 with gross_return and,
+    for each scenario s in d21_0.5x, d22_1x, d21_1x (D2.10), cost_{s} and
+    net_{s} = gross_return - cost_{s}. The whole round trip of the position
+    formed at t is charged to the return dated t+1 (D1.12). A month in which
+    every weight is zero (trigger scale 0) has gross return 0 and D2.1 cost 0;
+    under D2.2 it pays for closing the previous month's positions.
+    """
+    paired = pair_weights_with_returns(weights, currency_returns, calendar)
+    # every formation date with a realization date in the returns index gets a return, including
+    # months in which all weights are zero (a trigger scale of 0): their gross return is 0
+    calendar_index = pd.DatetimeIndex(calendar)
+    next_date = pd.Series(calendar_index[1:], index=calendar_index[:-1])
+    formation = weights.index[weights.index.isin(next_date.index)]
+    realization = pd.DatetimeIndex(next_date.loc[formation].to_numpy())
+    realization = realization[realization.isin(currency_returns.index)]
+    gross = portfolio_returns(paired).reindex(realization, fill_value=0.0)
+    without_positions = realization.difference(pd.DatetimeIndex(paired["realization_date"].unique()))
+    _, cost_d21 = full_round_trip_costs(paired, spread_inputs["h_fwd"], spread_inputs["h_spot"],
+                                        spread_inputs["h_spot_daily"], exits)
+    _, cost_d22 = trading_realistic_costs(weights, spread_inputs["h_spot"], spread_inputs["h_points"], spread_inputs["h_fwd"],
+                                          calendar, h_spot_daily=spread_inputs["h_spot_daily"], exits=exits)
+    cost_d21 = cost_d21.reindex(gross.index)
+    cost_d21.loc[without_positions] = 0.0          # no position, no D2.1 cost (D2.2 still charges the closing trades)
+    base_cost = {"d21": cost_d21, "d22": cost_d22.reindex(gross.index)}
+    out = pd.DataFrame({"gross_return": gross})
+    for scenario, (model, multiplier) in STAGE4_SCENARIOS.items():
+        out[f"cost_{scenario}"] = multiplier * base_cost[model]
+        out[f"net_{scenario}"] = out["gross_return"] - out[f"cost_{scenario}"]
+    out.index.name = "realization_date"
+    return out
+
+
+HAR_TERMS = ["log_rv_w", "log_rv_m", "log_rv_q"]
+
+
+def har_vol_forecasts(har_terms, targets, calendar, min_train=60):
+    """Real-time fitted HAR forecast of portfolio volatility (S1, D4.3, D4.7, P4.7).
+
+    Inputs
+    - har_terms: DataFrame indexed by formation month-end t with log_rv_w,
+      log_rv_m, log_rv_q (plain RV of the current-weight pseudo-portfolio, D3.3,
+      D3.17), known at t;
+    - targets: Series of log plain RV indexed by realization month-end t+1;
+    - calendar; min_train (minimum number of training pairs, D3.8).
+    Method, for every formation date t with all three terms:
+    1. pair terms dated s with targets dated s+1 (stats.pair_predictors_with_targets);
+    2. training set = complete pairs with realization date <= t (targets known
+       at the close of t); if fewer than min_train, no forecast (status
+       "short_training");
+    3. OLS of the target on a constant and the three terms; f_t = forecast
+       from the terms at t; v_t = SSR / (n - k);
+    4. sigma_hat_t = exp(f_t + v_t / 2), the mean of a lognormal RV.
+    The formation month's own target (dated t+1) is never required: whether a
+    position exists never depends on a future value.
+    Output: DataFrame indexed by formation date with forecast_log, resid_var,
+    sigma_hat, n_train, coef_const, coef_log_rv_w, coef_log_rv_m, coef_log_rv_q,
+    status ("ok", "short_training", "missing_terms"). Timing: dated t.
+    """
+    from src import stats as S
+    predictors = har_terms[HAR_TERMS].rename_axis("formation_date").reset_index()
+    target_frame = pd.DataFrame({"realization_date": targets.index, "target": targets.to_numpy()})
+    pairs = S.pair_predictors_with_targets(predictors, target_frame, calendar).dropna(subset=["target", *HAR_TERMS])
+    rows = []
+    for t in har_terms.index:
+        x_t = har_terms.loc[t, HAR_TERMS]
+        row = {"formation_date": t, "forecast_log": np.nan, "resid_var": np.nan, "sigma_hat": np.nan, "n_train": 0,
+               **{f"coef_{c}": np.nan for c in ["const", *HAR_TERMS]}}
+        train = pairs[pairs["realization_date"] <= t]
+        row["n_train"] = len(train)
+        if x_t.isna().any():
+            row["status"] = "missing_terms"
+        elif len(train) < min_train:
+            row["status"] = "short_training"
+        else:
+            fit = S.ols(train["target"], S.add_constant(train[HAR_TERMS]))
+            forecast_log = float(fit["params"]["const"] + x_t.to_numpy(dtype=float) @ fit["params"][HAR_TERMS].to_numpy())
+            resid_var = float(np.sum(fit["residuals"] ** 2) / (fit["n"] - fit["k"]))
+            row.update({"forecast_log": forecast_log, "resid_var": resid_var, "sigma_hat": np.exp(forecast_log + 0.5 * resid_var),
+                        "status": "ok", **{f"coef_{c}": fit["params"][c] for c in ["const", *HAR_TERMS]}})
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("formation_date")
+
+
+def atm_portfolio_vol(weights_t, atm_vol_t, daily_returns, t, window=63, min_obs=42):
+    """Portfolio volatility from implied vols and historical correlations (S3, D4.3, P4.9).
+
+    sigma_hat_t = sqrt(w_t' D_t R_t D_t w_t), D_t = diag(ATM_{i,t} / 100) over the held currencies.
+    Inputs: weights_t (Series currency -> weight at t; zeros ignored),
+    atm_vol_t (Series currency -> 1M ATM implied vol in vol points at t),
+    daily_returns (wide, date x currency, corrected D1.5 daily returns), t.
+    R_t: sample correlation matrix over the last `window` weekday rows dated
+    <= t (day t included), pairwise with at least `min_obs` observations (P1.6).
+    Output: dict with sigma_hat (annualized; NaN if not computable), status
+    ("ok", "not_started", "short_history" if R_t has a missing entry,
+    "missing_atm" if a held currency has no ATM vol), and corr (R_t).
+    Timing: dated t; uses data up to and including t only.
+    """
+    held = weights_t[weights_t != 0]
+    atm = atm_vol_t.reindex(held.index)
+    history = daily_returns.loc[daily_returns.index <= t, held.index]
+    if len(history) < window:
+        return {"sigma_hat": np.nan, "status": "not_started", "corr": None}
+    corr = history.iloc[-window:].corr(min_periods=min_obs)
+    if corr.isna().to_numpy().any():
+        return {"sigma_hat": np.nan, "status": "short_history", "corr": corr}
+    if atm.isna().any() or (atm <= 0).any():
+        return {"sigma_hat": np.nan, "status": "missing_atm", "corr": corr}
+    dw = held.to_numpy() * atm.to_numpy() / 100.0
+    return {"sigma_hat": float(np.sqrt(dw @ corr.to_numpy() @ dw)), "status": "ok", "corr": corr}

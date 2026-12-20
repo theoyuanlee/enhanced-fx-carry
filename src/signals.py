@@ -8,6 +8,8 @@ rolling and cross-sectional standardization, option signals aligned to the FX
 source date, the variance risk premium, the average forward discount, portfolio
 option aggregates and the HAR regressors (current-weight pseudo-portfolios for
 portfolios). Stage 3b adds the lower-tail indicator and its thresholds (D3.19).
+Stage 4 adds the fixed HAR-style volatility forecast and the macro-trigger
+scale (D4.3, D4.5).
 
 Daily inputs to the Stage 3 functions are wide tables on a complete weekday
 grid (date x currency): `daily` holds daily returns (NaN where a currency has
@@ -315,3 +317,36 @@ def tail_indicator(returns, threshold):
         below = returns <= threshold
         missing = returns.isna() | pd.isna(threshold)
     return below.astype(float).mask(missing)
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: forecasts and trigger rules for strategies (D4.3, D4.5)
+# ---------------------------------------------------------------------------
+def fixed_har_vol(har_terms):
+    """Fixed HAR-style volatility forecast (S2, D4.3, P4.8): no estimation.
+
+    sigma_hat_t = exp((log RV^w_t + log RV^m_t + log RV^q_t) / 3), the geometric
+    mean of the weekly, monthly and quarterly realized vols.
+    Input: DataFrame with columns log_rv_w, log_rv_m, log_rv_q (indexed by
+    formation month-end t). Output: Series of annualized vols, NaN where any
+    term is missing. Timing: dated t.
+    """
+    terms = har_terms[["log_rv_w", "log_rv_m", "log_rv_q"]]
+    return np.exp(terms.mean(axis=1, skipna=False))
+
+
+def trigger_scale(z, direction, threshold, reduced_scale):
+    """Macro-trigger exposure scale (D4.5, P4.11).
+
+    s_t = reduced_scale if z_t > threshold (direction "high") or
+    z_t < -threshold (direction "low"); otherwise 1; NaN where z_t is missing.
+    Input: Series of rolling z-scores dated t (z24, D3.4). Output: Series of
+    scales dated t, held for the month that follows.
+    """
+    if direction == "high":
+        triggered = z > threshold
+    elif direction == "low":
+        triggered = z < -threshold
+    else:
+        raise ValueError("direction must be 'high' or 'low'")
+    return pd.Series(np.where(triggered, reduced_scale, 1.0), index=z.index).where(z.notna())

@@ -8,6 +8,8 @@ compounded.
 Stage 3 adds realized risk measures from daily returns (decision D3.1): plain
 realized volatility, the two-day subsampled realized volatility and the
 downside semi-volatility.
+
+Stage 4 adds the matched-volatility factor and the worst month (D4.9).
 """
 
 import math
@@ -231,3 +233,27 @@ def downside_semivol(returns, annualization=252):
     if len(r) == 0:
         return np.nan
     return float(np.sqrt(annualization / len(r) * np.sum(r[r < 0] ** 2)))
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: comparison helpers (D4.9)
+# ---------------------------------------------------------------------------
+def matched_vol_factor(strategy, baseline):
+    """Matched-volatility factor lambda = sd(baseline) / sd(strategy) on their common months (P4.16).
+
+    Inputs: two realization-dated monthly return Series. Standard deviations
+    use ddof = 1 over the dates where both are present. Multiplying the
+    strategy's returns (and costs) by lambda gives it the baseline's realized
+    volatility over those months. A reporting device, not a trading rule: it
+    uses the realized volatility of the comparison window.
+    """
+    both = pd.concat([strategy, baseline], axis=1).dropna()
+    return float(both.iloc[:, 1].std(ddof=1) / both.iloc[:, 0].std(ddof=1))
+
+
+def worst_month(returns):
+    """The lowest monthly return and its realization date: (value, date)."""
+    clean = returns.dropna()
+    if clean.empty:
+        return np.nan, pd.NaT
+    return float(clean.min()), clean.idxmin()
