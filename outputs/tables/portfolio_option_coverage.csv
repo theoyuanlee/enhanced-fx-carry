@@ -1,0 +1,49 @@
+portfolio,signal,leg,mean_coverage,min_coverage,months_below_50pct,months
+G10,atm,long,1.0,1.0,0,174
+G10,atm,short,1.0,1.0,0,174
+G10,atm,either (set to missing),,,0,174
+G10,rr25,long,1.0,1.0,0,174
+G10,rr25,short,1.0,1.0,0,174
+G10,rr25,either (set to missing),,,0,174
+G10,bf25,long,1.0,1.0,0,174
+G10,bf25,short,1.0,1.0,0,174
+G10,bf25,either (set to missing),,,0,174
+G10,vrp,long,0.9942528735632183,0.0,1,174
+G10,vrp,short,0.9942528735632183,0.0,1,174
+G10,vrp,either (set to missing),,,1,174
+EM,atm,long,0.7850574712643676,0.6,0,174
+EM,atm,short,0.7701149425287356,0.4,14,174
+EM,atm,either (set to missing),,,14,174
+EM,rr25,long,0.7850574712643676,0.6,0,174
+EM,rr25,short,0.7701149425287356,0.4,14,174
+EM,rr25,either (set to missing),,,14,174
+EM,bf25,long,0.7850574712643676,0.6,0,174
+EM,bf25,short,0.7678160919540228,0.4,14,174
+EM,bf25,either (set to missing),,,14,174
+EM,vrp,long,0.779310344827586,0.0,1,174
+EM,vrp,short,0.7666666666666665,0.0,15,174
+EM,vrp,either (set to missing),,,15,174
+Combined,atm,long,0.6932471264367817,0.5,0,174
+Combined,atm,short,0.9030172413793104,0.625,0,174
+Combined,atm,either (set to missing),,,0,174
+Combined,rr25,long,0.6932471264367817,0.5,0,174
+Combined,rr25,short,0.9030172413793104,0.625,0,174
+Combined,rr25,either (set to missing),,,0,174
+Combined,bf25,long,0.6925287356321839,0.5,0,174
+Combined,bf25,short,0.9015804597701149,0.625,0,174
+Combined,bf25,either (set to missing),,,0,174
+Combined,vrp,long,0.6889367816091954,0.0,1,174
+Combined,vrp,short,0.8979885057471264,0.0,1,174
+Combined,vrp,either (set to missing),,,1,174
+Options,atm,long,1.0,1.0,0,174
+Options,atm,short,1.0,1.0,0,174
+Options,atm,either (set to missing),,,0,174
+Options,rr25,long,1.0,1.0,0,174
+Options,rr25,short,1.0,1.0,0,174
+Options,rr25,either (set to missing),,,0,174
+Options,bf25,long,0.9990421455938696,0.8333333333333334,0,174
+Options,bf25,short,0.9980842911877394,0.8333333333333334,0,174
+Options,bf25,either (set to missing),,,0,174
+Options,vrp,long,0.9942528735632183,0.0,1,174
+Options,vrp,short,0.9942528735632183,0.0,1,174
+Options,vrp,either (set to missing),,,1,174

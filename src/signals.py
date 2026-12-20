@@ -110,6 +110,7 @@ def options_at_source_date(options_daily, source_dates, tenor, max_fallback=3,
     rows = options_daily[options_daily["tenor"] == tenor]
     out = source_dates.stack().rename("source_date").reset_index()
     out.columns = ["date", "currency", "source_date"]
+    out = out.dropna(subset=["source_date"]).reset_index(drop=True)  # pandas 3 stack keeps NaN
     for signal in signals:
         stacked = rows.set_index(["date", "currency"])[signal].dropna()
         value = np.full(len(out), np.nan)
@@ -139,7 +140,7 @@ def trailing_realized_vol(daily, observed, end_dates, window, min_obs):
     squared = (daily.where(observed) ** 2).rolling(window, min_periods=1).sum()
     n_observed = observed.astype(float).rolling(window, min_periods=1).sum()
     rv = np.sqrt(252.0 * squared / n_observed).where(n_observed >= min_obs)
-    keys = end_dates.stack()
+    keys = end_dates.stack().dropna()  # pandas 3 stack keeps NaN
     lookup = pd.MultiIndex.from_arrays([pd.DatetimeIndex(keys.to_numpy()), keys.index.get_level_values(1)])
     values = rv.stack().reindex(lookup).to_numpy()
     return pd.Series(values, index=keys.index).unstack().reindex(index=end_dates.index, columns=end_dates.columns)
@@ -236,7 +237,7 @@ def har_regressors(daily, observed, formation_dates, windows=(5, 21, 63), min_ob
         terms[name] = np.log(rv.where(rv > 0)).stack()
     out = pd.DataFrame(terms).reset_index()
     out.columns = ["date", "currency", *terms]
-    return out
+    return out.dropna(subset=list(terms), how="all").reset_index(drop=True)
 
 
 def portfolio_har_regressors(weights, daily, observed, estimator, windows=(5, 21, 63), max_missing_share=1 / 3):

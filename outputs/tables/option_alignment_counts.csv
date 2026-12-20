@@ -1,0 +1,9 @@
+tenor,signal,member_months,on_source_date,fallback_1,fallback_2,fallback_3,missing
+1M,atm_vol,3569,3566.0,1.0,2.0,0.0,0
+1M,rr25_aligned,3569,3561.0,6.0,2.0,0.0,0
+1M,bf25,3569,3557.0,5.0,4.0,0.0,3
+1M,vrp,3569,,,,,19
+3M,atm_vol,3569,3566.0,1.0,2.0,0.0,0
+3M,rr25_aligned,3569,3557.0,8.0,4.0,0.0,0
+3M,bf25,3569,3558.0,5.0,4.0,0.0,2
+3M,vrp,3569,,,,,39

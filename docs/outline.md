@@ -264,7 +264,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 
 ### Stage 3: Regressions (return and risk predictability)
 
-**Notebooks:** `05_risk_targets.ipynb`, `06_timeseries_risk_regressions.ipynb`, `07_cross_sectional_regressions.ipynb`
+**Notebooks:** `05_targets_and_features.ipynb` (all Stage 3 targets and predictors; renamed from `05_risk_targets`, P3.1), `06_timeseries_regressions.ipynb`, `07_cross_sectional_regressions.ipynb`
 
 **Tasks:**
 - **Targets (05):** monthly realized volatility from daily returns (currency level and portfolio level), log realized vol, downside semi-volatility, and next-month return for directional tests.
