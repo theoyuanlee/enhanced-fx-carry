@@ -736,3 +736,238 @@ def diagnosis_summary(diagnosis, threshold=0.80):
     summary["verdict"] = np.where(summary["share_any_category"] >= threshold,
                                   "artifact: all zero spreads treated as missing", "STOP: report to Theo")
     return summary.reset_index()
+
+
+def effective_half_spreads(quotes, artifact_components, windows=(20, 60, 250), min_positive=5):
+    """Effective daily log half-spreads after the D2.4 treatment (P2.5).
+
+    Inputs
+    - quotes: output of half_spreads_from_quotes.
+    - artifact_components: set of (currency, component) pairs whose zero spreads
+      are treated as missing quotes (D2.4 verdicts plus Theo's decisions).
+      Zero spreads of other pairs are kept as 0 (status "observed_zero").
+    - windows, min_positive: the LOCKED replacement windows (20, 60, 250
+      weekdays) and the minimum number of positive observations (5).
+
+    Rules, per currency and component (spot; points), on every weekday from
+    the currency's first to its last quote row:
+    - "observed": a positive quoted half-spread, used as is.
+    - points only, "observed_floored": the raw points spread is positive but
+      h^P = h^F - h^S <= 0 in logs; h^P is set to 0 (conservative) and the day
+      is not used as a positive observation.
+    - "replaced": a missing quote (no row, bid or ask missing, crossed, negative
+      points spread, or an artifact zero) gets the median of the POSITIVE
+      observed half-spreads of the same currency and component over the 20
+      weekdays ending at the day (inclusive), if at least 5 exist; otherwise
+      60, otherwise 250 weekdays. Only days on or before the day are used
+      (backward-looking, no look-ahead).
+    - "unresolved": no window has 5 positive values; h_effective is NaN.
+    The forward is rebuilt as h^F_eff = h^S_eff + h^P_eff.
+
+    Output: long DataFrame with columns date, currency, component ("spot",
+    "points", "forward"), h_quoted, h_effective, status, replacement_reason,
+    window_used. Timing: the value dated d uses quotes up to d only.
+    """
+    frames = []
+    for currency, block in quotes.groupby("currency"):
+        block = block.set_index("date").sort_index()
+        days = pd.bdate_range(block.index.min(), block.index.max())
+        block = block.reindex(days)
+        no_row = block["currency"].isna()
+        effective = {}
+        for component in SPREAD_COMPONENTS:
+            if component == "spot":
+                quoted = block["h_spot"]
+                missing = block["spot_missing"].fillna(True).astype(bool)
+                zero = block["spot_zero"].fillna(False).astype(bool)
+                crossed = block["spot_crossed"].fillna(False).astype(bool)
+                negative = pd.Series(False, index=days)
+                floored = pd.Series(False, index=days)
+            else:
+                quoted = block["h_points"]
+                missing = block["points_missing"].fillna(True).astype(bool)
+                zero = block["points_zero"].fillna(False).astype(bool)
+                crossed = (block["forward_crossed"].fillna(False) | block["spot_crossed"].fillna(False)).astype(bool)
+                negative = block["points_negative"].fillna(False).astype(bool)
+                floored = ~missing & ~zero & ~negative & (quoted <= 0)
+            artifact = (currency, component) in artifact_components
+            positive = ~missing & ~zero & ~negative & ~floored
+            reason = pd.Series(None, index=days, dtype=object)
+            reason[missing] = "missing_bid_ask"
+            reason[missing & crossed] = "crossed_quote"
+            reason[no_row] = "no_quote_row"
+            reason[negative] = "negative_points_spread"
+            if artifact:
+                reason[zero] = "zero_spread_artifact"
+            needs = reason.notna()
+            positive_values = quoted.where(positive)
+            replacement = pd.Series(np.nan, index=days)
+            window_used = pd.Series(np.nan, index=days)
+            for window in windows:
+                median = positive_values.rolling(window, min_periods=min_positive).median()
+                fill = needs & replacement.isna() & median.notna()
+                replacement[fill] = median[fill]
+                window_used[fill] = window
+            h_eff = quoted.where(positive)
+            h_eff[floored] = 0.0
+            if not artifact:
+                h_eff[zero] = 0.0
+            h_eff[needs] = replacement[needs]
+            status = pd.Series("observed", index=days, dtype=object)
+            status[floored] = "observed_floored"
+            if not artifact:
+                status[zero] = "observed_zero"
+            status[needs] = np.where(replacement[needs].notna(), "replaced", "unresolved")
+            effective[component] = h_eff
+            frames.append(pd.DataFrame({"date": days, "currency": currency, "component": component,
+                                        "h_quoted": quoted.to_numpy(), "h_effective": h_eff.to_numpy(),
+                                        "status": status.to_numpy(), "replacement_reason": reason.to_numpy(),
+                                        "window_used": window_used.to_numpy()}))
+        spot_status = frames[-2]["status"].to_numpy()
+        points_status = frames[-1]["status"].to_numpy()
+        forward_status = np.where((spot_status == "unresolved") | (points_status == "unresolved"), "unresolved",
+                                  np.where((spot_status == "replaced") | (points_status == "replaced"), "built_from_replaced",
+                                           np.where(points_status == "observed_floored", "observed_floored", "observed")))
+        frames.append(pd.DataFrame({"date": days, "currency": currency, "component": "forward",
+                                    "h_quoted": block["h_forward"].to_numpy(),
+                                    "h_effective": (effective["spot"] + effective["points"]).to_numpy(),
+                                    "status": forward_status, "replacement_reason": None, "window_used": np.nan}))
+    return pd.concat(frames, ignore_index=True)
+
+
+def trade_day_half_spreads(effective_wide, source_dates):
+    """Effective half-spreads on the D0.6 source date of each month-end (P2.6).
+
+    Inputs
+    - effective_wide: DataFrame (weekday x currency) of one component's
+      effective half-spreads.
+    - source_dates: DataFrame (month-end x currency) of source dates (the day
+      the month-end mid came from), from data.month_end_source_dates.
+    Output: DataFrame (month-end x currency); NaN where there is no source date.
+    Timing: dated by the month-end; the value is the spread on its source date,
+    which is on or before the month-end.
+    """
+    out = pd.DataFrame(np.nan, index=source_dates.index, columns=source_dates.columns)
+    for currency in source_dates.columns:
+        if currency not in effective_wide.columns:
+            continue
+        days = pd.to_datetime(source_dates[currency])
+        valid = days.notna()
+        out.loc[valid, currency] = effective_wide[currency].reindex(days[valid]).to_numpy()
+    return out
+
+
+def full_round_trip_costs(paired, h_fwd_month_end, h_spot_month_end, h_spot_daily, exits=None):
+    """D2.1 cost: every position opens at the forward ask/bid at t and closes at the spot bid/ask at t+1.
+
+    cost_{i,t+1} = |w_{i,t}| (h^F_{i,t} + h^S_{i,t+1})
+
+    Inputs
+    - paired: output of pair_weights_with_returns (formation_date,
+      realization_date, currency, weight, currency_return); for vol-targeted
+      portfolios the weights are s_t w_t.
+    - h_fwd_month_end, h_spot_month_end: trade_day_half_spreads tables of the
+      1M forward and spot (month-end x currency).
+    - h_spot_daily: effective spot half-spreads (weekday x currency), used for
+      D1.7 early exits, which close at the spot bid/ask of the exit day.
+    - exits: optional DataFrame (formation_date, currency, exit_date) of D1.7
+      early exits.
+    Output: (positions, portfolio_cost)
+    - positions: paired plus h_fwd_t, h_spot_t1, exit_date, cost (at 1x);
+    - portfolio_cost: Series of the summed cost, indexed by realization date
+      t+1 (D1.12): the whole round trip formed at t is charged to the return
+      dated t+1.
+    """
+    positions = paired.copy()
+    positions["h_fwd_t"] = h_fwd_month_end.stack().reindex(
+        pd.MultiIndex.from_frame(positions[["formation_date", "currency"]])).to_numpy()
+    positions["h_spot_t1"] = h_spot_month_end.stack().reindex(
+        pd.MultiIndex.from_frame(positions[["realization_date", "currency"]])).to_numpy()
+    positions["exit_date"] = pd.NaT
+    if exits is not None and len(exits):
+        key = exits.set_index(["formation_date", "currency"])["exit_date"]
+        exit_dates = key.reindex(pd.MultiIndex.from_frame(positions[["formation_date", "currency"]])).to_numpy()
+        positions["exit_date"] = pd.to_datetime(exit_dates)
+        has_exit = positions["exit_date"].notna()
+        positions.loc[has_exit, "h_spot_t1"] = [h_spot_daily.loc[d, c] for d, c in
+                                                zip(positions.loc[has_exit, "exit_date"], positions.loc[has_exit, "currency"])]
+    positions["cost"] = positions["weight"].abs() * (positions["h_fwd_t"] + positions["h_spot_t1"])
+    portfolio_cost = positions.groupby("realization_date")["cost"].sum(min_count=1)
+    portfolio_cost.name = "cost"
+    return positions, portfolio_cost
+
+
+def trading_realistic_costs(weights, h_spot_month_end, h_points_month_end, h_fwd_month_end, calendar,
+                            ndf_currencies=NDF_CURRENCIES, h_spot_daily=None, exits=None):
+    """D2.2 cost: FX-swap rolls for deliverable forwards, NDFs settle at the fixing (P2.9).
+
+    For each formation month-end t and currency i (weights w scaled for
+    vol-targeted portfolios; w_{t-1} = 0 at the first formation month):
+    - deliverable: continuing part c = min(|w_{t-1}|, |w_t|) if same sign, else 0;
+      cost = c h^P_t + (|w_{t-1}| - c) h^S_t + (|w_t| - c) h^F_t
+      (rolled part pays the points half-spread through an FX swap; the reduced
+      or closed part pays the spot half-spread; the new or increased part pays
+      the outright forward half-spread);
+    - NDF: cost = |w_t| h^F_t (the maturing NDF settles at the fixing without a spread).
+    D1.7 early exits (formed at t, closed on exit_date) pay |w_t| h^S on the exit
+    day, charged to the return dated t+1, and the position counts as new at t+1.
+    The cost of trades at t is charged to the return dated t+1 (D1.12). Only
+    formation dates whose t+1 is in the calendar are used, so no terminal
+    liquidation after the last paired formation date is charged.
+
+    Output: (by_currency, portfolio_cost): DataFrame (realization date x
+    currency) and its row sum, both indexed by realization date t+1.
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    next_date = pd.Series(calendar[1:], index=calendar[:-1])
+    w = weights.fillna(0.0)
+    w = w[w.index.isin(next_date.index)]
+    previous = w.shift(1).fillna(0.0)
+    exit_cost = pd.DataFrame(0.0, index=w.index, columns=w.columns)
+    if exits is not None and len(exits):
+        for _, row in exits.iterrows():
+            t, currency = row["formation_date"], row["currency"]
+            if t not in w.index or currency not in w.columns or w.loc[t, currency] == 0:
+                continue
+            exit_cost.loc[t, currency] = abs(w.loc[t, currency]) * h_spot_daily.loc[row["exit_date"], currency]
+            later = w.index[w.index > t]
+            if len(later):
+                previous.loc[later[0], currency] = 0.0
+    cols = w.columns
+    h_s = h_spot_month_end.reindex(index=w.index, columns=cols)
+    h_p = h_points_month_end.reindex(index=w.index, columns=cols)
+    h_f = h_fwd_month_end.reindex(index=w.index, columns=cols)
+    a_now, a_prev = w.abs(), previous.abs()
+    same_sign = (np.sign(w) == np.sign(previous)) & (w != 0)
+    continuing = np.minimum(a_now, a_prev).where(same_sign, 0.0)
+
+    def term(amount, h):
+        return (amount * h).where(amount > 0, 0.0)
+
+    deliverable = term(continuing, h_p) + term(a_prev - continuing, h_s) + term(a_now - continuing, h_f)
+    ndf = term(a_now, h_f)
+    ndf_columns = [c for c in cols if c in ndf_currencies]
+    by_currency = deliverable.copy()
+    by_currency[ndf_columns] = ndf[ndf_columns]
+    by_currency = by_currency + exit_cost
+    by_currency.index = next_date.loc[w.index].to_numpy()
+    by_currency.index.name = "realization_date"
+    portfolio_cost = by_currency.sum(axis=1, min_count=1)
+    portfolio_cost.name = "cost"
+    return by_currency, portfolio_cost
+
+
+def net_returns(gross, cost, multiplier=1.0):
+    """Net return = gross - multiplier x cost (both realization-dated, aligned on the gross index)."""
+    return gross - multiplier * cost.reindex(gross.index)
+
+
+def breakeven_multiplier(gross, cost):
+    """Break-even cost multiplier m* = mean(gross) / mean(cost at 1x) (P2.8).
+
+    Returns NaN if the mean gross return is zero or negative ("n/a").
+    """
+    mean_gross, mean_cost = gross.mean(), cost.reindex(gross.index).mean()
+    if not mean_gross > 0:
+        return np.nan
+    return mean_gross / mean_cost
