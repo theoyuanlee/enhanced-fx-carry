@@ -959,3 +959,95 @@ In those months, the Options BF25 aggregate uses 5 of 6 positions, which is abov
 **Point to state in Stage 4 reports:** for EM-heavy portfolios, vol targeting mainly normalizes the risk level and has little timing value.
 
 **Test count:** no new strategy variants; the running total stays at 50.
+### Stage 3b results and review (2026-12-20)
+
+#### What was done
+
+Stage 3b (commits `917a8cd` to `5250da9`) applied D3.17 to D3.22:
+- plain RV as the primary portfolio risk target, with two-day RV as robustness;
+- no feature tiers;
+- absolute-return and lower-10% tail targets;
+- contemporaneous exposure regressions;
+- the rank and z-score carry-slope diagnostic;
+- documentation fixes: hypotheses blocks in notebooks 06 and 07, the full model description and results table in 06, and a test log written per notebook.
+
+Every regression check passed and every Stage 3 number reproduced exactly. No Stage 1 or Stage 2 output changed, and `variant_log.csv` still has 50 rows.
+
+Full report: `outputs/stage_3b_summary.md`. `outputs/stage_3_summary.md` is kept as history.
+
+#### D3.23 Stage 3b results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-20)
+
+**Portfolio-level risk (H3-TS) on plain RV (D3.17).**
+- In-sample: 0 of 148 survive. The smallest $q$ is 0.105.
+- Out-of-sample: none survive.
+- The 23 survivors from the two-day target keep their signs, and 20 still have $p<0.05$, but none reaches $q \le 0.10$.
+- The two-day set is kept as a robustness row.
+- **Conclusion:** no portfolio-level feature adds significantly to HAR.
+
+**The HAR control itself (useful for Stage 4).**
+- Out-of-sample, HAR beats the historical mean in all four portfolios. $R^2_{OOS}$: 0.453 (G10), 0.124 (EM), 0.066 (Combined), 0.062 (Options); Clark-West $p \le 0.0023$.
+- HAR has lower MSE and lower QLIKE than the D1.6 63-day forecast in all four portfolios.
+
+**Currency-level absolute return (H3CS-ABS).**
+- 5 of 27 survive, all in Pooled: ATM, RR25, BF25, VRP, and carry in spec (c).
+- ATM, BF25 and VRP survive currency fixed effects; RR25 does not.
+- The currency-level risk finding of H3-CS therefore extends, more weakly, to the absolute return between two month-end prices.
+
+**Currency-level tail indicator (H3CS-TAIL).**
+- 0 of 27 survive. Only 1 has $p<0.05$, about what chance would give.
+- **Caveat (Claude).** Single-currency returns are against USD, so lower-10% months are mostly USD-rally months. Examples: 19 of 21 currencies were in their tail in 2012-05, and 65 of 135 Pooled months have no event at all.
+- The target therefore mostly measures the dollar factor, which largely cancels in a long-short carry portfolio. The cross-sectional null is confounded by this. A dollar-neutral robustness check is deferred to Stage 4 (D3.26).
+- At the portfolio level, where the dollar factor largely cancels, the tail descriptives show no feature that separates tail months.
+
+**Portfolio-level absolute return (H3TS-ABS).** 0 of 148 survive.
+
+**Contemporaneous exposures (D3.20, descriptive).**
+- Every carry portfolio loses in months when VIX, JPM FX vol or the EMBI spread rise, and gains in months when equities rise. G10 is the most exposed, with a $t$ of −8.1 on ΔVIX.
+- $R^2$ with all six variables is 0.43 to 0.60.
+- The signs hold in validation, except DXY.
+- **Reading.** Carry is strongly and stably exposed to risk shocks that no tested feature predicts.
+
+**Carry-slope diagnostic (D3.21).**
+- Rank and z-score carry slopes are small and insignificant in G10, EM and Combined. The EM rank slope has $t$ = 0.73.
+- Dropping each month's top-carry EM currency does not raise the EM slope.
+- **Amendment to D3.21's wording.** D3.21 said these rows explain why the raw EM slope is about 0. They rule out the magnitude explanation instead of confirming it: carry did not measurably separate EM currencies by return over 2007–2018.
+
+**The carry premium itself is not statistically established in discovery (Claude).**
+- Gross Sharpe ratios, each with a standard error of about 0.30: 0.15 (G10), 0.45 (EM), 0.47 (Combined), 0.42 (Options).
+- This is consistent with the carry slopes above.
+- **For Stage 4:** Sharpe differences of 0.1 to 0.2 cannot be detected. Risk metrics (volatility, maximum drawdown, ES) are measured far more precisely, and this has to shape how improvements are claimed.
+
+**The single H2-OOS survivor.**
+- EM option ATM spread, $q$ = 0.017.
+- It is not supported in sample and rests mostly on 2015–2018: $R^2_{OOS}$ is 0.173 there, against 0.013 in validation.
+- It is not pre-registered as a Stage 4 strategy on this evidence alone.
+
+#### D3.24 Tail-threshold membership (LOCKED; Claude Code's interpretation, confirmed by Theo 2026-12-20)
+
+Each currency's tail threshold is computed over its discovery months in which it is a member of the Combined universe (G10 ∪ EM, D1.1) at the formation date.
+
+#### D3.25 Carry-slope classes (LOCKED; Claude Code's interpretation, confirmed by Theo 2026-12-20)
+
+Rank and z-score carry slopes use one class per universe. In Combined, G10 and EM currencies are ranked together, as in the Combined carry sort.
+
+#### D3.26 Dollar-neutral tail robustness deferred to Stage 4 housekeeping (LOCKED; Claude proposed, Theo decided 2026-12-20)
+
+**Scope.** A robustness check of `H3CS-TAIL` (family `none`), run as part of the Stage 4 housekeeping rather than as a separate revision. It is a robustness check of a secondary target and does not affect the Stage 4 design.
+
+**Proposed definition** (to be confirmed with the Stage 4 design choices):
+- Use $r_{i,t+1}$ minus the within-month mean of the same class (G10 or EM), computed over the class members that have a return.
+- The tail is the currency's own lower 10% of this series over discovery, with the D3.24 membership rule.
+- The nine H3-CS specifications are re-estimated on this tail.
+
+#### Open issues and things to revisit later
+
+**Stage 4: what Stage 3 supports, kept separate.**
+- **Cross-sectional risk allocation** is supported by H3-CS and H3CS-ABS: ATM and VRP rank currencies by next-month risk, including within currency.
+- **Time-series exposure scaling** has weak support from features. The one supported time-series change is the HAR forecast, which beats D1.6 out-of-sample.
+- An ATM-based portfolio-vol forecast has an ex-ante mechanism (implied vol forecasts future vol). So it is pre-registered if tested, not labelled `ex-post`; the weak Stage 3 evidence only lowers expectations.
+
+**Evaluation power.** See D3.23: the carry premium is not statistically established, and Sharpe differences of 0.1 to 0.2 cannot be detected.
+
+**Hedging overlay (Claude, not in the outline).** Stable same-month exposures (D3.20) combined with unpredictable shocks suggest hedging as a separate route to risk control, alongside timing. To be discussed with the Stage 4 design choices.
+
+**Test count.** No new strategy variants; the running total stays at 50.

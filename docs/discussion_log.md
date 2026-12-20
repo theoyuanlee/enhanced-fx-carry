@@ -398,3 +398,115 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - Stage 3 design choices to settle before the prompt (risk targets with asynchronous adjustment, bad-print rule, HAR, macro list, option signals, cross-sectional processing, standard errors, out-of-sample design);
 - the Stage 3 housekeeping (D2.10 text in notebook 04, methods notes, D1.14 text, registry);
 - the Stage 4, 6 and 7 reminders, including the Stage 6 cost rule for intra-month trades.
+
+## Stage 3: Regressions, with revision 3b (2026-12-20)
+
+**Context:**
+- **Reading and design.** In a new chat, Claude read `CLAUDE.md`, the docs, `src/`, notebooks 00 to 04 and the stage summaries. Following the handoff, Claude listed the Stage 3 design choices in Chinese before writing anything. Theo answered, and Claude then wrote:
+  - the Stage 3 decision-log entry (D3.1 to D3.12);
+  - the Stage 3 prompt, with prompt-level specifications [P3.1] to [P3.13].
+- **Stage 3 run.** Claude Code ran Stage 3 (`outputs/stage_3_summary.md`), and Claude reviewed it in the same chat.
+- **Revision.** Theo read notebooks 05 to 07 and raised 14 questions. From that discussion came the Stage 3b decisions (D3.13 to D3.22), a revision prompt ([P3.14] to [P3.22]), the Stage 3b run (`outputs/stage_3b_summary.md`), and a second review that produced D3.23 to D3.26.
+
+**Questions raised and answers:**
+
+*Design round (before the Stage 3 prompt)*
+- **Claude's proposals.** Claude proposed defaults for eleven items:
+  - risk targets: two-day subsampled RV for portfolios, which Claude presented as absorbing the asynchronous EM snapshots;
+  - the bad-print rule, set at 8σ with ≥90% reversal;
+  - HAR with 5, 21 and 63 days on a current-weight pseudo-portfolio;
+  - a 13-feature macro list;
+  - option signals;
+  - cross-sectional processing;
+  - Newey-West lag rule, two-way clustering and the wild bootstrap;
+  - an expanding-window OOS design with Clark-West;
+  - a separate `test_log.csv`;
+  - hand-written statistics;
+  - the summary table.
+- **Claude's clarification on "lagged" z-scores.** The outline says the rolling z-scores are "lagged". Claude explained that no extra lag is needed, because every input is known at the close of $t$ and low-frequency series are already lagged under D0.9.
+- **Theo objected to pruning the macro list.**
+  - SPX, NDX and RTY are not substitutes for MSCI World, and oil, copper and gold are not substitutes for BCOM. Series outside the outline should be tested too, since the data exist.
+  - Claude agreed. The real cost is multiple testing, and it is modest: the BH rank-1 threshold moves from about $t$ = 3.4 to 3.6. Claude proposed full-family BH as the primary rule, plus a feature correlation matrix.
+  - **GDP:** Claude flagged it as a single revised vintage, not known in real time. Theo excluded it.
+- **Theo asked why the option aggregates were limited to G10 and Options, and whether this was about regressions.**
+  - Claude confirmed these are regressors in the time-series regressions, not strategies.
+  - Claude measured coverage from `baseline_weights.csv`: EM covers 78% and 77% of the long and short legs, Combined 69% and 90%. Claude withdrew the restriction: aggregates are computed over the covered positions, with a 50% leg-coverage rule.
+
+*Claude's review of the Stage 3 run*
+- The run was clean. Returns are not predictable; currency-level risk is robustly predictable.
+- **Three points Claude raised that Claude Code had not:**
+  1. **H3-CS is cross-sectional.** Month standardization and month fixed effects remove the common time component, so it does not by itself support time-series exposure scaling. The portfolio ATM aggregate failed out-of-sample.
+  2. **Weak persistence of EM-heavy portfolio risk.** The correlation with last quarter's RV falls from about 0.55 to 0.16–0.25 in validation.
+  3. **The 23 H3-TS survivors depended on the two-day target.** With plain RV none survives BH, because plain RV is more persistent, so its HAR control is stronger. The variance-ratio pattern that motivated the two-day estimator did not appear (0.978 to 0.990). Claude stated that its own D3.1 proposal had overstated the estimator's support.
+- **A correction to Claude's own analysis.** Claude's first persistence calculation misaligned month-ends: pandas `MonthEnd` on business-day dates sometimes stays in the same month. Claude found the error, redid the calculation with period arithmetic, and retracted the first numbers before reporting.
+
+*Theo's 14 questions after reading notebooks 05 to 07* (answered in chat)
+- **More risk targets?** Claude agreed and noted the variance ratio of 0.69: monthly risk differs from daily-based RV.
+  - $|r|$ is noisy but closer to what a monthly position bears.
+  - Tail indicators have few events at the portfolio level.
+- **Two-day RV: definition, logic, literature.**
+  - Definition: the average of the two block offsets of two-day returns, which equals $\sum r_d^2 + \sum r_d r_{d-1}$.
+  - Logic: it adds back a lag-1 autocovariance created by asynchronous snapshots.
+  - Literature context: French, Schwert and Stambaugh (1987) and the subsampling literature. Plain daily RV is the FX carry standard; this specific choice was Claude's.
+- **The three targets.** Each regression uses one target: currency return (H1), portfolio return (H2), portfolio RV (H3-TS) or currency RV (H3-CS).
+  - Theo suggested that currency-level results are the purest. Claude agreed for information content, but said they cannot answer the trading question: the common factor and correlations matter for a portfolio.
+- **Bad prints:** composite quotes in thin, managed markets (stale or erroneous contributor quotes, onshore and offshore mix-ups, holidays).
+- **Delta conventions:**
+  - spot versus forward delta;
+  - premium-adjusted delta;
+  - DNS versus ATMF;
+  - broker versus smile butterfly.
+  - Consequence: RR25 sits at different moneyness across pairs. z-scores and currency fixed effects reduce this; a full fix converts quotes to fixed moneyness.
+- **How VRP enters.** Given HAR, VRP carries ATM's information.
+- **Bartlett weights:** $1 - l/(L+1)$. They guarantee a non-negative variance and down-weight noisy high lags.
+- **OOS versus ordinary OLS.** Standard elements: expanding OLS, $R^2_{OOS}$, Clark-West, QLIKE, HAR. Elements chosen here: the 60-month minimum, the fixed window, the control-model benchmark for returns.
+  - Claude added that the historical-mean benchmark inflates G10's HAR $R^2_{OOS}$: it is biased by 2008.
+- **Current versus next-period targets.** Every regression already uses next-period ($t \to t+1$) targets. Contemporaneous regressions measure exposure, not predictability.
+- **Theo's points on the notebooks** (all accepted):
+  - no core and extended tiers;
+  - Step 2 of notebook 06 lacked a full results table;
+  - notebook 06's model description was thinner than notebook 07's;
+  - the hypotheses were missing from the notebooks.
+- **Missing BF25.** Theo read it as one currency missing 3 months. Claude corrected this: 3 currency-months across HUF and CNH, already treated as missing.
+
+*Claude's review of the Stage 3b run*
+- **Accepted:** Claude Code's reading of the results.
+- **Added by Claude:**
+  1. **The tail target is confounded.** Single-currency returns are against USD, so tail months are mostly dollar-rally months: 19 of 21 currencies in 2012-05, and 65 of 135 months with no event. This led to D3.26.
+  2. **The carry premium itself is not statistically established in discovery.** Sharpe standard errors are about 0.30, so Stage 4 must rely on risk metrics with uncertainty. This also supports framing the project around risk control.
+  3. **Correction to Claude Code's Stage 4 recommendation.** An ATM-based portfolio forecast has an ex-ante mechanism and should be pre-registered, not labelled exploratory. The best-supported time-series change is HAR replacing D1.6 (lower MSE and QLIKE in all four portfolios).
+  4. **Hedging overlay.** Stable same-month exposures combined with unpredictable shocks suggest hedging as a separate route, outside the outline.
+
+**Decisions (who proposed):**
+- **D3.1 to D3.12:** Claude proposed. Theo confirmed, with his own changes:
+  - the macro list extended to 29 features (Theo);
+  - the option aggregates computed for all four portfolios (Theo);
+  - GDP excluded (Claude flagged it, Theo decided).
+- **D3.13** (bad prints: the two extra hits treated as bad prints): Theo.
+- **D3.14 to D3.16:** Claude Code's interpretations, confirmed.
+- **D3.17** (plain RV as the primary target): Theo decided after Claude's explanation.
+  - Claude's assessment: the switch is legitimate because the estimator's premise failed, the standard alternative is plain RV, and the switch weakens the result.
+- **D3.18** (no tiers): Theo.
+- **D3.19** (tail target): Theo proposed the lower 10% of the historical distribution; Claude added the threshold and direction details. $|r|$ was kept as Claude proposed.
+- **D3.20** (contemporaneous regressions): Theo.
+- **D3.21** (carry-slope diagnostic): Theo.
+- **D3.22** (missing BF25): a record.
+- **D3.23:** Claude Code drafted, Claude edited, Theo confirmed.
+- **D3.24 and D3.25:** Claude Code's interpretations, accepted by Claude, confirmed by Theo.
+- **D3.26** (dollar-neutral tail): Claude proposed it; Theo chose to defer it to the Stage 4 housekeeping.
+
+**Alternatives considered and rejected:**
+- **Pruning redundant macro series:** rejected by Theo.
+- **A core-only BH as the conclusion:** rejected; full-family BH is primary, and the tiers were later removed.
+- **Universe-wide average ATM vol instead of holding-based aggregates:** rejected, because it overlaps the JPM indices.
+- **Keeping the two-day estimator as primary and only reporting plain RV:** Claude's first recommendation. Rejected by Theo once he learned the estimator is non-standard.
+- **A vol-scaled 2σ loss as the tail target** (Claude): replaced by Theo's lower-10% definition. That definition does not absorb part of the volatility predictability.
+- **A separate revision for the dollar-neutral tail:** not worth a run; deferred to the Stage 4 housekeeping.
+- **Out-of-sample tests for the secondary targets:** not run, to keep the out-of-sample evaluation on the primary target.
+
+*Workflow note.* Theo sent the Stage 3b prompt before committing the decision-log entry. Claude Code stopped and asked, then continued once the entry was pushed. This is recorded as a working preference in `handoff_notes.md`.
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- the Stage 4 design choices (candidates by channel, real-time estimation, ATM coverage, claim rule and risk metrics, logging, scaling mechanics, the D3.26 definition, the hedging overlay);
+- the Stage 4 housekeeping (dollar-neutral tail, shared cost helper);
+- the Stage 6 and 7 reminders.

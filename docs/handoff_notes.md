@@ -4,22 +4,34 @@ These notes carry working context from one chat to the next. Decisions themselve
 
 ---
 
-## State at the end of the Stage 2 chat (2026-12-20)
+## State at the end of the Stage 3 chat (2026-12-20)
 
-- **Stages 0 and 1** are complete.
-- **Stage 2** ran on 2026-12-19 (`outputs/stage_2_summary.md`). The first run stopped at D2.4 on ILS forward points; Theo decided to treat them as missing (D2.7), and Claude Code completed the stage. It was reviewed in this chat and advances to Stage 3 **without a separate revision**. Its leftovers go into the Stage 3 prompt as housekeeping (below).
-- **Decision log, Stage 2:** results, D2.7 to D2.12 and the D1.14 correction recorded on 2026-12-19 and 2026-12-20. All Stage 2 decisions are LOCKED.
-  - D2.7: ILS zero points spreads treated as missing.
-  - D2.8: log points component floored at zero.
-  - D2.9: the 2016-09-21 spot quote break is recorded, not corrected.
-  - **D2.10: from Stage 4 on, D2.1 at 0.5x quoted spreads is the primary cost level, D2.2 at 1x is reported alongside every strategy, and D2.1 at 1x stays as the upper bound. An improvement is claimed only if D2.1 at 0.5x and D2.2 at 1x agree.** Changed after seeing the Stage 2 results; recorded openly with the literature support.
-  - D2.11: the P2.1 to P2.12 prompt-level specifications.
-  - D2.12: Claude Code's interpretations (holiday calendars, D2.2 early exits and monthly timing, arithmetic versus geometric mid, report-only additions), confirmed by Theo on 2026-12-20.
-- `docs/outline.md` (principle 4, Stage 2 outcome, Stage 4 comparison, Stage 6 pre-run note) and `CLAUDE.md` (Testing and reporting) were updated for D2.10.
+- **Stages 0, 1 and 2** are complete.
+- **Stage 3** ran on 2026-12-20 under D3.1 to D3.12 (`outputs/stage_3_summary.md`). It was reviewed in this chat, and Theo asked for a revision.
+- **Stage 3b**, the revision, applied D3.17 to D3.22 (`outputs/stage_3b_summary.md`):
+  - plain RV became the primary portfolio risk target;
+  - feature tiers were removed;
+  - absolute-return and tail targets were added;
+  - contemporaneous exposures and the carry-slope diagnostic were added.
+
+  Every Stage 3 number reproduced, and no Stage 1 or Stage 2 output changed.
+- **Decision log, Stage 3:** D3.1 to D3.26, all LOCKED.
+  - D3.13 to D3.16: Stage 3 interpretations.
+  - D3.17 to D3.22: the Stage 3b decisions.
+  - D3.23: Stage 3b results, with Claude's additions on the dollar factor in the tail target and on the statistical weakness of the carry premium.
+  - D3.24 and D3.25: Claude Code's interpretations.
+  - D3.26: dollar-neutral tail robustness, deferred to the Stage 4 housekeeping.
+- **What Stage 3 found (short version; details in D3.23):**
+  - **Returns are not predictable** (H1, H2). The single H2-OOS survivor is not used.
+  - **Currency-level risk is predictable.** ATM and VRP predict next-month RV and the absolute return beyond HAR, including within currency. This is a cross-sectional result.
+  - **Portfolio-level risk.** No feature adds to HAR after BH. HAR itself beats the historical mean and the D1.6 forecast out-of-sample in all four portfolios.
+  - **Tails.** Nothing predicts tail months. The currency-level null is confounded by the dollar factor (D3.26).
+  - **Exposures.** Carry has large, stable same-month exposures to risk shocks (D3.20).
+  - **Weak premium.** The carry premium is not statistically established in discovery (gross Sharpe about 0.15 to 0.47, each with standard error about 0.30).
 - **Gate:**
-  - Stage 2 "net performance of both baselines reported": satisfied.
-  - Stage 2 "Theo can explain how costs differ between G10 and EM": deferred to the end-of-project review (D1.16), as are the Stage 0 and Stage 1 recall items.
-- **Stage 3 has no pre-agreed design decisions yet** (unlike Stages 1 and 2). The next chat first lists the open choices (below) in Chinese for Theo to confirm, records them, then writes the Stage 3 prompt.
+  - Stage 3 "one summary table with H1, H2 and H3 side by side": satisfied (`stage3_hypothesis_summary.csv`).
+  - Stage 3 "Theo can explain …": deferred to the end-of-project review (D1.16).
+- **Stage 4 has no pre-agreed design decisions yet.** The next chat first lists the open choices below in Chinese, with a proposed default and a reason for each. Theo confirms them, they are recorded, and only then is the Stage 4 prompt written.
 
 ## Working preferences (Theo)
 
@@ -37,51 +49,56 @@ These notes carry working context from one chat to the next. Decisions themselve
 - **Use the gate terms precisely.** The gate checklist is the list under each stage in outline Section 6. The self-review (workflow step 3) is a separate step.
 - **Challenge with evidence.** Theo questions claims that sound too strong. State uncertainty honestly and propose a test rather than assert.
 - **Detailed explanations on request.** Theo asks for step-by-step explanations with the notebook's own numbers (for example how the cost is computed, what a variance ratio is). Use worked examples from the repo.
+- **Say whether a method is standard (new, Stage 3).** When proposing a method or convention, state whether it is the literature standard or Claude's own choice, and cite the standard alternative. Theo approved the two-day RV estimator (D3.1) without knowing it was non-standard, and it was later replaced (D3.17).
+- **Test the data we have (Stage 3).** Theo prefers that available series be tested rather than pruned by Claude on redundancy grounds (D3.4 extension, D3.18 no tiers). Handle the multiple-testing cost explicitly instead (full-family BH, correlation matrix of features).
+- **Decision log before the prompt (Stage 3b).** Theo commits the new decision-log entry before sending a prompt that refers to it. When Claude hands over a prompt together with a decision-log entry, it says so explicitly. If the entries are missing from the repo, Claude Code stops and asks, as it did in Stage 3b.
 
-## Stage 3 design choices to settle before the prompt
+## Stage 4 design choices to settle before the prompt
 
-The outline (Stage 3) and the decision-log reminders leave these open. Propose a default for each, with a short reason, and let Theo confirm:
-1. **Risk targets (notebook 05).** Monthly realized volatility from D1.5 daily returns, log realized vol, downside semi-volatility; at currency and portfolio level. For portfolios that mix time zones, how to handle the eight early-snapshot EM currencies (lag-1 cross-covariances added to the daily covariance, or two-day returns). The Stage 2 variance-ratio result supports daily realized volatility as a target; single-currency targets need no adjustment.
-2. **Bad prints** in daily spot (PEN 2011-01-14, 2011-01-24, 2012-02-01; PHP 2010-10-04): a pre-specified, data-quality rule for daily inputs (for example a one-day move above a threshold that reverses almost fully the next day is set to missing). It uses the next day, so it is a data-validity rule, like D0.12. Stage 1 and 2 results stay unchanged.
-3. **HAR baseline** for risk (H3): monthly and quarterly lagged realized vol, plus weekly if used; in logs or levels.
-4. **Macro feature list** (fixed in the prompt before running): VIX, MOVE, JPM FX vol indices, DXY, equity and EM equity returns and drawdowns, commodities, 2s10s, BFCI, EMBI spread, dollar carry factor from the average forward discount. Rolling 60-month z-score lagged, minimum window (24 months leaves 2008 as warm-up only, D0.3).
-5. **Option signals:** ATM vol, 25D RR (aligned), 25D BF, VRP (implied minus trailing realized vol: which window); 1M primary, 3M robustness; same `source_date` as the FX month-end; delta conventions differ across pairs.
-6. **Cross-section (07):** winsorization rule, z-score versus rank, minimum cross-section size, G10 and EM separately and pooled, within-class standardization.
-7. **Standard errors and tests:** Newey-West lag rule; Fama-MacBeth with Newey-West on the coefficient series; pooled panel with two-way clustering and wild cluster bootstrap as robustness; BH (primary) and Holm families.
-8. **Out-of-sample design:** first estimation window and expanding re-estimation within discovery plus validation; out-of-sample R² against the historical mean (returns) and HAR (risk); MSE of log RV, QLIKE; Clark-West.
-9. **Variant logging** of regression specifications (how tests are counted for BH and the deflated Sharpe ratio later).
+The outline (Stage 4), D2.10 and D3.23 to D3.26 leave these open. Propose a default for each, with a short reason, and say whether each method is standard in the literature.
 
-## Housekeeping for the start of the Stage 3 prompt
+1. **Confirmation candidates by channel** (outline Stage 4; pre-listed in the prompt; anything else follows Section 5.5).
+   - **H4, ranking:**
+     - **Risk-adjusted carry** (carry divided by forecast vol). Which forecast: ATM where available, HAR or D1.6 otherwise?
+     - **Skew-penalized ranking** on RR25. Stage 3 found no return information in RR: keep it as a pre-registered test of the null, or drop it?
+     - **Composite with the Stage 3 return forecast.** Stage 3 found no return predictability. The outline makes return-based scaling conditional on predictability; apply the same rule here and drop it?
+   - **H5, scaling and weighting:**
+     - (a) the HAR forecast replacing D1.6 in vol targeting (supported by D3.23);
+     - (b) an ATM-based portfolio-vol forecast: ATM vols with historical correlations, and HAR or D1.6 vols for currencies without options. Ex-ante mechanism, weak Stage 3 support;
+     - (c) currency-level inverse forecast-vol weights within each leg, using ATM or HAR. This is the cross-sectional risk allocation supported by H3-CS and H3CS-ABS;
+     - (d) macro-trigger overlays. Stage 3 support is weak: a few ex-ante triggers, or a logged grid?
+   - **Hedging overlay** (not in the outline; D3.23 and D3.26 open issues). Include in Stage 4, move it to Stage 6, or drop it?
+2. **Real-time estimation of fitted forecasts.** HAR coefficients estimated on an expanding window need a training period. With 60 months, strategies start in 2014 and the comparison sample with the baselines shrinks. Options:
+   - a shorter minimum window;
+   - a fixed, unfitted HAR-style combination;
+   - comparison on the common sample only.
+3. **Coverage of ATM-based variants.** They are native to the Options universe. For Combined, use a hybrid (ATM where available, HAR otherwise), or restrict ATM-based variants to Options?
+4. **Evaluation and claim rule.**
+   - The outline's Sharpe difference tests are underpowered (D3.23). Proposal: add risk metrics (volatility, maximum drawdown, ES95, worst months) with block-bootstrap confidence intervals.
+   - Define what counts as an H5 improvement (for example, lower risk without a lower Sharpe), combined with the D2.10 rule (D2.1 at 0.5x and D2.2 at 1x must agree) and with comparisons against both baselines.
+5. **Variant logging and multiple testing.** Stage 4 variants go to `variant_log.csv` (`S4-nnn`, `origin` and `mechanism` tags). Choose the BH families (by channel or all variants) and how the count feeds the deflated Sharpe ratio later.
+6. **Scaling mechanics.** Target vol, leverage cap (D1.6 uses a cap of 2), monthly rebalancing, and how weights within a leg are normalized for (c).
+7. **D3.26 definition.** Confirm the proposed dollar-neutral tail (class-mean-adjusted return, own lower 10% over discovery, D3.24 membership).
 
-1. **D2.10 in notebook 04** (text only; numbers already exist in `net_performance.csv` under `d21_0.5x` and `d22_1x`):
-   - header, Step 7, Step 8, Step 10 and the closing summary name D2.1 at 0.5x as primary, D2.2 at 1x alongside and D2.1 at 1x as the upper bound;
-   - wording such as "every baseline is unprofitable net" is qualified as "under D2.1 at 1x (upper bound)";
-   - a small table with gross, D2.1 0.5x, D2.2 1x and D2.1 1x for the 8 baselines.
-   - If the notebook is rerun, the regression check must show no change in any Stage 2 table.
-2. **Methods notes** (Claude Code): a new entry "Quoted versus effective spreads and the 0.5x convention" (Lyons 2001; Menkhoff, Sarno, Schmeling and Schrimpf 2012 JFE use the full quoted spread and call it too large; their later order-flow work and Goyal and Saretto 2009 use 50%; Gilmore and Hayashi 2011 find lower still), and a note in "Cost multipliers" and "Full round trip" that D2.10 makes 0.5x primary and why D2.2 is reported alongside (D2.1 is turnover-blind).
-3. **D1.14 correction:** correct any Stage 1 notebook or doc text that says only one D1.7 early exit hits a held position (6 of 9 do). Markdown only; stage summaries are historical and stay as they are.
-4. **Artifact registry:** update the `decision_log.md` row (Stage 2 results, D2.7 to D2.12, D1.14 correction) and note the D2.10 changes to `outline.md` and `CLAUDE.md` if they are listed.
-5. Nothing else is pending from Stage 2.
+## Housekeeping for the start of the Stage 4 prompt
 
-## Points to check when reviewing Stage 3
+1. **Dollar-neutral tail robustness (D3.26).** It goes into notebook 07 as a robustness check of `H3CS-TAIL` (family `none`), with a regression check that every other Stage 3 and 3b row is unchanged.
+2. **A shared cost helper** that returns gross, D2.1 0.5x, D2.2 1x and D2.1 1x net returns for any weight table (D2.10), if it does not exist yet.
+3. Nothing else is pending from Stage 3.
 
-- **Timing.** Every regressor at $t$ uses data up to the close of $t$; option signals use the FX `source_date`; macro z-scores lagged; low-frequency macro with D0.9 lags. Pairing of signals dated $t$ with targets dated $t+1$ through one explicit step (D1.12).
-- **Risk targets.** The asynchronous adjustment for portfolios is applied as agreed; bad prints handled by the pre-specified rule; daily RV and monthly targets dated by realization month.
-- **Controls.** Return regressions control for carry; risk regressions for lagged realized vol (HAR). Return and risk get the same features and standards (principle 5).
-- **Standard errors.** Method and lag rule stated for every regression.
-- **Out-of-sample.** Expanding windows only; no full-sample statistic in any forecast; Clark-West for nested models.
-- **Multiple testing.** BH and Holm families defined in advance; all tests logged.
-- **One summary table** with H1, H2 and H3 side by side (gate item).
-- **Evaluation period:** nothing after 2021-06-30 loaded.
+## Points to check when reviewing Stage 4
+
+- **No look-ahead in forecasts.** Every forecast used at $t$ is estimated only on data realized by $t$, including HAR coefficients and the rolling z-scores. The pairing of weights at $t$ with returns realized in month $t+1$ goes through `pair_weights_with_returns`.
+- **Costs per D2.10** for every variant and both baselines. Turnover is reported next to every variant.
+- **Both baselines** (unscaled and vol-targeted), with discovery and validation reported separately. Vol targeting is a weak hurdle in this sample, so every H5 strategy is reported against both baselines.
+- **G10 validation:** net levels are inflated by the 2016-09-21 quote break (D2.9). Keep Sharpe standard errors next to every G10 comparison.
+- **Uncertainty.** Sharpe standard errors are reported, and the risk-metric intervals follow the agreed claim rule. No claim is made on point estimates alone.
+- **Logging.** Every variant is logged, with origin and mechanism, and the whole grid is reported if a grid is used.
+- **Option-signal strategies** also show the Options baseline with $k$ = 5 and 7.
+- **Evaluation period:** nothing after 2021-06-30 is loaded.
 
 ## Later-stage reminders (already in the decision log, repeated for convenience)
 
-- **Stage 4:**
-  - net results under **D2.10** for every variant and both baselines: D2.1 at 0.5x (primary), D2.2 at 1x, D2.1 at 1x (upper bound); claim an improvement only if D2.1 0.5x and D2.2 1x agree. A shared helper that returns all three for any weight table avoids repeated code;
-  - D2.1 ignores turnover, so report turnover next to every variant;
-  - report every H5 scaling strategy against **both** baselines; vol targeting is a weak hurdle in this sample;
-  - keep Sharpe standard errors next to every G10 comparison; G10 validation net levels are inflated by the 2016 quote break (D2.9);
-  - for option-signal strategies, also show the Options baseline with $k$ = 5 and 7.
 - **Stage 6:** before running, fix the costing of intra-month trades under D2.1 at 0.5x and D2.2 at 1x, and a rule for extreme off-month-end quoted spreads. FOMC dates must be collected externally. Daily mark-to-market of the held forward is still open. Eight EM currencies are snapped before the New York close (data dictionary), which matters for daily triggers.
 - **Stage 7:**
   - rerun every data-quality screen, including the CIP gap screen with SOFR or OIS and the pre-committed thresholds (D0.12), and the D2.4 zero-spread diagnosis with the same categories and 80% rule, before any evaluation-period computation;

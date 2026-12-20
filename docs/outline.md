@@ -281,6 +281,9 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
   - Robustness: pooled panel with two-way clustering and wild cluster bootstrap for comparison with Fama-MacBeth.
 - **Signals, pre-specified:** primary tenor 1M (3M as robustness). Option signals: ATM implied vol, 25D risk reversal (depreciation-skew sign), 25D butterfly, and the volatility risk premium (implied vol minus trailing realized vol), a standard signal in the FX literature. Macro features: list fixed in the prompt before running (VIX, MOVE, JPM FX vol indices, DXY, equity and EM equity returns and drawdowns, commodities, 2s10s, BFCI, EMBI spread, dollar carry factor computed from average forward discount).
 - Document every processing choice and the reason in the notebook header.
+- **Outcome (decision log, Stage 3 and 3b):**
+  - **Design:** fixed by D3.1 to D3.12. The primary portfolio risk target became plain RV in Stage 3b, with two-day RV kept as robustness (D3.17); there are no feature tiers (D3.18); absolute-return and lower-10% tail targets were added as secondary targets (D3.19), together with contemporaneous exposures (D3.20) and the carry-slope diagnostic (D3.21).
+  - **Results (D3.23):** returns are not predictable (H1, H2). Currency-level risk is predictable from ATM and VRP beyond HAR; this is a cross-sectional result. No portfolio-level feature adds to HAR after BH, but HAR beats D1.6 out-of-sample. Nothing predicts tail months; the currency-level tail result is confounded by the dollar factor, and the dollar-neutral check is deferred to Stage 4 (D3.26).
 
 **Gate checklist:**
 - One summary table covering H1, H2, H3 side by side, with the same metrics for return and risk predictability.
