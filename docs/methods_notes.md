@@ -455,13 +455,22 @@ the relative half-spread. Because returns are log returns, the cost of a trade i
 
 
 
-## Realized volatility from daily returns, and the two-day estimator (Stage 3, notebook 05)
+## Realized volatility from daily returns, and the two-day estimator (Stage 3, notebook 05; revised in Stage 3b, decision D3.17)
 
 **What it is.** The realized volatility of a month is the annualized root of the sum of squared daily returns over the $N$ days of the month, $RV=\sqrt{(252/N)\sum_d r_d^2}$, not demeaned (Andersen, Bollerslev, Diebold and Labys 2003 popularized the idea with intraday data; here the inputs are daily). The **downside semi-vol** uses only the days with $r_d<0$. The **two-day subsampled RV** sums the daily returns in two-day blocks, squares the block sums, and averages the two possible block offsets. Algebraically its variance part equals $\sum_d r_d^2+\sum_{d\ge2} r_d r_{d-1}$, i.e. the plain sum of squares plus the lag-1 cross terms, and it can never be negative because it is an average of sums of squares.
 
-**Why it is used here.** RV turns next month's risk into an observable target that can be regressed on signals known at $t$ (D3.1). For the long-short portfolios the two-day version is primary: several EM currencies are snapped before the New York close (Stage 2, notebook 03 Step 6b), so part of one day's move shows up in the next day's return. Over a two-day block such a lagged move falls inside the same block, so the asynchronous snapshots do not bias the estimate the way they bias the plain sum of squares (the Epps effect: correlations measured from non-synchronous prices are biased toward zero; Epps 1979).
+**Why it is used here.** RV turns next month's risk into an observable target that can be regressed on signals known at $t$ (D3.1). Under D3.17 (Stage 3b) **plain RV is the primary target** for single currencies and for the portfolios, and the portfolio HAR terms are plain RV too, which matches the D1.6 volatility forecast and the currency-level targets. Plain daily RV is the usual risk measure in the FX carry literature.
 
-**Key assumptions.** Daily returns are the D1.5 returns after the bad-print rule (D3.2). Filled (holiday) days are excluded for single currencies; for portfolios, a filled currency contributes 0 that day. Single currencies are not affected by asynchronous snapshots, so they use plain RV.
+**The two-day estimator is now a robustness check.** Stage 3 made it primary for the long-short portfolios. The reason: several EM currencies are snapped before the New York close (Stage 2, notebook 03 Step 6b), so part of one day's move can show up in the next day's return. Within a two-day block such a lagged move falls in the same block, so asynchronous snapshots bias the estimate less than they bias the plain sum of squares (the Epps effect: correlations measured from non-synchronous prices are biased toward zero; Epps 1979). D3.17 reversed this choice after the Stage 3 results were seen, for three reasons:
+- the ratio of two-day to plain variance is close to 1 in every portfolio (discovery: G10 0.978, EM 0.959, Combined 0.990, Options 0.975), so the asynchrony the estimator was meant to absorb is not visible in these monthly totals;
+- its month-to-month persistence is lower than that of plain RV in all four portfolios over discovery (for example Combined 0.504 against 0.591), so it is the noisier measure;
+- plain daily RV is the standard target, so results are easier to compare with other work.
+
+The reversal weakens the Stage 3 risk evidence rather than strengthening it (23 in-sample survivors on the two-day target, none on plain RV; notebook 06, Step 4).
+
+**Literature context.** French, Schwert and Stambaugh (1987) estimate monthly variance from daily returns as the sum of squared daily returns plus twice the sum of products of adjacent daily returns, a correction for first-order autocorrelation. The two-day estimator adds the adjacent cross products once, i.e. half of that correction, and unlike the French-Schwert-Stambaugh estimate it cannot be negative. Averaging an RV over several offsets of a coarser sampling grid is the subsampling idea of Zhang, Mykland and Aït-Sahalia (2005), developed there for intraday data with microstructure noise.
+
+**Key assumptions.** Daily returns are the D1.5 returns after the bad-print rule (D3.2). Filled (holiday) days are excluded for single currencies; for portfolios, a filled currency contributes 0 that day. Single currencies are not affected by asynchronous snapshots between currencies, so they have always used plain RV.
 
 **Limitations.** With about 21 days a month, RV is itself a noisy estimate of the true volatility; the two-day version uses half as many independent blocks and is noisier still in a single month (monthly ratios to plain RV range from 0.56 to 1.25 in notebook 05). Semi-vol uses roughly half the days and is noisier again.
 
@@ -589,3 +598,48 @@ $\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1
 **BH under correlated tests.** BH is proven to control the false discovery rate for independent tests and for positively dependent ones (Benjamini and Yekutieli 2001). Many Stage 3 tests are positively correlated (the same feature across four overlapping portfolios; near-duplicate features such as the three JPM FX vol indices), which is the favourable case. But correlation also means that several survivors can be one signal counted several times, so the number of survivors overstates the number of independent findings; the notebooks check which survivors are highly correlated features.
 
 **Limitations.** The corrections treat each family separately; nothing corrects across families or across stages. The family definitions were fixed before running (D3.9).
+
+## The absolute return as a risk target (Stage 3b, notebooks 05 to 07, decision D3.19)
+
+**What it is.** The absolute next-month return $|r_{t+1}|$ of a currency or a carry portfolio, in monthly log-return units. If the return has mean close to zero and is roughly normal with standard deviation $\sigma$, then $E|r| = \sigma\sqrt{2/\pi} \approx 0.80\,\sigma$, so the absolute return is a one-observation proxy for the month's volatility.
+
+**Why it is used here.** RV is built from daily returns and can be distorted by stale quotes, holidays and asynchronous snapshots. The absolute return uses only the two month-end prices that also define the monthly return. It is a check that the H3 results are about the risk the investor actually experiences over the month, not about the daily data.
+
+**Key assumptions.** The same regressors, controls, standard errors and families as the log RV target (`H3TS-ABS`, `H3CS-ABS`). It is not logged, because $|r|$ can be very close to zero.
+
+**Limitations.** It is far noisier than RV: one draw instead of about 21 daily squares. The correlation of $|r_{t+1}|$ with $RV_{t+1}$ is 0.60 for single currencies and 0.43 to 0.65 for the portfolios (notebook 05), and the HAR control explains only 5% to 15% of it at the portfolio level. Tests on it therefore have low power, and a null result says little. Its distribution is skewed, so a few crash months have a large influence.
+
+## The tail indicator and the linear probability model in Fama-MacBeth (Stage 3b, notebooks 05 to 07, decision D3.19)
+
+**What it is.** $\text{Tail}_{t+1} = \mathbb 1\{r_{t+1} \le q^{10}\}$: 1 if next month's return is in the lower 10% of the series' own monthly returns, else 0. The primary threshold $q^{10}$ is fixed per series over its discovery months (for currencies, only months in which the currency is in the universe at $t$). The robustness threshold is computed in real time from the series' own returns realized up to $t$, with at least 24 months. For a currency the lower tail is a large depreciation against USD, the crash of a long position; for a portfolio it is the portfolio's own loss tail.
+
+**Linear probability model (LPM).** At the currency level the indicator is regressed by OLS on the standardized signals, month by month, inside Fama-MacBeth. A slope is then a change in the probability of a tail month per cross-sectional sd of the signal. A month in which no currency has an event has all targets 0, so every slope is exactly 0; such months stay in the coefficient series, because dropping them would select months by their outcome.
+
+**Why it is used here.** RV and the absolute return measure the size of moves in both directions. Carry investors care most about the downside of a long position. The tail indicator asks directly whether a signal at $t$ marks the currencies (or months) that crash next.
+
+**Key assumptions.** The LPM is used instead of a logit or probit because it fits the Fama-MacBeth machinery unchanged (one OLS per month, the same standardization and Newey-West standard errors) and its slopes are directly in probability units. The fixed discovery threshold uses a full-discovery statistic, which is acceptable for an outcome definition (it is never used to form a signal at $t$); the expanding threshold is the real-time check.
+
+**Limitations.** Events are rare by construction (about 10% of months). At the portfolio level there are only about 14 discovery events per portfolio, too few to test, so the portfolio tail is descriptive only (D3.19). LPM fitted values can fall outside $[0, 1]$ and its errors are heteroskedastic; this affects individual fitted probabilities, not the Fama-MacBeth mean slope and its time-series standard error. For a funding currency that is held short, the relevant tail would be the upper one, which this target does not measure.
+
+## Contemporaneous exposure regressions versus predictive regressions (Stage 3b, notebook 06, decision D3.20)
+
+**What it is.** A contemporaneous regression puts the portfolio return and the change of a market variable over the **same** month on the two sides: $r_{p,t} = a + \beta\,\Delta x_t + e_t$. A predictive regression (all Stage 3 tests) puts a variable known at $t$ on the right and an outcome over $(t, t+1]$ on the left.
+
+**Why it is used here.** The predictive tests ask whether risk or return can be forecast. The contemporaneous regressions ask a different question: what is the carry portfolio exposed to within the month? A carry portfolio can lose heavily in months when VIX jumps (a large negative $\beta$) even if the level of VIX at the start of the month does not predict next month's return. Both facts are needed to read H2 and H3 correctly.
+
+**Key assumptions.** Each $\Delta x_t$ is divided by its discovery standard deviation, so $\beta$ is the return per one-sd move. Newey-West standard errors with the D3.7 lag. The six variables (VIX, JPM global FX vol, EMBI spread, MSCI World and EM returns, DXY return) are measured from the same month-end values as the returns.
+
+**Limitations.** These regressions are descriptive and cannot be traded on, because $\Delta x_t$ is not known when the position is opened at $t-1$. A large $\beta$ does not say which way causality runs. The six variables are strongly correlated, so the coefficients of the regression with all six together should not be read one by one.
+
+## Rank and z-score carry slopes (Stage 3b, notebook 07, decision D3.21)
+
+**What it is.** The classic carry slope is the Fama-MacBeth coefficient of next-month currency returns on raw carry. Two transformations of carry are used as diagnostics:
+- the within-month rank, scaled to run from −1 (lowest carry) to +1 (highest): $2(\text{rank}-1)/(n-1)-1$;
+- the within-month z-score, $(c_{i,t}-\bar c_t)/s_t$, clipped at ±3.
+
+**Why it is used here.** In a raw-carry regression the currencies with extreme carry (for example TRY or BRL in EM) have the most influence on the slope. If they had poor returns, the raw slope can be near zero even when the ordering of carry predicts returns well, which is what a carry portfolio sort uses. The rank slope depends only on the ordering; the z-score slope reduces, through clipping, the influence of outliers. Removing each month's top-carry currency is a direct check of how much one extreme currency drives the raw slope.
+
+**Key assumptions.** One class per universe (G10, EM or Combined); in Combined, G10 and EM currencies are ranked together, as in the Combined carry sort. Newey-West standard errors with the D3.7 lag, discovery months only; validation means are descriptive.
+
+**Limitations.** The rank and z-score slopes have no "1 = carry earned one for one" reading; they are tested only against 0. The rank slope is the return per unit of rank score, so the expected gap between the highest- and lowest-carry currency is twice the slope. These rows are reference rows outside the families.
+

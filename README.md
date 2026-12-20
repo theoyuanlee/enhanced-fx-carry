@@ -2,7 +2,7 @@
 
 This project tests whether options-implied, macro, and price-based signals improve the classic FX carry strategy. A signal can help in two ways: by predicting **returns** (which currencies to hold) or by predicting **risk** (how much exposure to take). The project also checks whether any improvement survives transaction costs and out-of-sample tests. All hypotheses get the same controls and the same standards, and none has an expected outcome. The full plan is in [`docs/outline.md`](docs/outline.md). Decisions and locked parameters are in [`docs/decision_log.md`](docs/decision_log.md).
 
-**Status (2026-12-20):** Stages 0 to 3 are done (data, baselines, transaction costs, regressions). Stage 3 is awaiting Theo's review; Stage 4 (strategies) has not started. Each stage's results are in `outputs/stage_X_summary.md`.
+**Status (2026-12-20):** Stages 0 to 3 are done (data, baselines, transaction costs, regressions), and Stage 3 has been revised in Stage 3b (plain-RV risk target, no tiers, absolute-return and tail targets, exposure regressions, carry-slope diagnostic; `outputs/stage_3b_summary.md`). Stage 3b is awaiting Theo's review; Stage 4 (strategies) has not started. Each stage's results are in `outputs/stage_X_summary.md`.
 
 ## Folder layout
 
@@ -60,7 +60,7 @@ jupyter nbconvert --to notebook --execute --inplace 06_timeseries_regressions.ip
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 07_cross_sectional_regressions.ipynb
 ```
 
-Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_returns_monthly`), so run 02 first. Notebook 04 reads the panels and weight tables of notebooks 02 and 03, so run it last. It needs the `holidays` package (pinned in `requirements.txt`). Both append their own rows to `outputs/tables/variant_log.csv` (02 writes S1-001 to S1-028, 03 writes S1-029 to S1-050). Notebooks 05 to 07 (Stage 3) run in order: 05 builds every target and predictor, 06 rewrites `outputs/tables/test_log.csv` with its own rows, and 07 appends its rows after them, so 07 must run after 06 (07 takes about 10 minutes, mostly the wild cluster bootstraps). Stage 3 adds no row to `variant_log.csv`.
+Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_returns_monthly`), so run 02 first. Notebook 04 reads the panels and weight tables of notebooks 02 and 03, so run it last. It needs the `holidays` package (pinned in `requirements.txt`). Both append their own rows to `outputs/tables/variant_log.csv` (02 writes S1-001 to S1-028, 03 writes S1-029 to S1-050). Notebooks 05 to 07 (Stage 3) run in order: 05 builds every target and predictor, and 06 and 07 run the regressions (07 reads 06's result tables for the summary table, and takes about 15 minutes, mostly the wild cluster bootstraps). Each of 06 and 07 replaces only its own rows in `outputs/tables/test_log.csv` (`stats.write_test_log_rows`), so either can be rerun alone. Stage 3 adds no row to `variant_log.csv`.
 
 | Notebook | Stage | What it does |
 |---|---|---|
@@ -69,8 +69,8 @@ Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_re
 | `02_baseline_carry.ipynb` | 1 | Carry signals and monthly currency returns; unscaled carry baselines on G10, EM, Combined and Options; k grid, robustness checks, stress episodes, benchmark comparison |
 | `03_vol_targeting_baseline.ipynb` | 1 | Daily returns and the daily-to-monthly identity; ex-ante volatility; vol-targeted baselines with the 2x cap; uncapped and EWMA diagnostics; forecast vs realized volatility; Step 6b (added in Stage 2): variance-ratio diagnostic of daily vs monthly volatility |
 | `04_transaction_costs.ipynb` | 2 | Quoted bid-ask half-spreads; D2.4 zero-spread diagnosis and backward-looking replacement; G10 vs EM spreads over time; costs under D2.1 (primary), D2.2 and D2.5 with multipliers and break-even; net results of the 8 baselines |
-| `05_targets_and_features.ipynb` | 3 | Bad-print rule (D3.2); realized-volatility targets (two-day estimator for portfolios); HAR regressors; currency option signals and portfolio option aggregates; macro features and rolling z-scores |
-| `06_timeseries_regressions.ipynb` | 3 | Portfolio-level tests of 37 features for returns (H2) and risk (H3): in-sample with Newey-West, out-of-sample with Clark-West, BH and Holm |
-| `07_cross_sectional_regressions.ipynb` | 3 | Currency-level Fama-MacBeth tests of option signals for returns (H1) and risk (H3); rank, 3M and panel fixed-effect robustness; the Stage 3 hypothesis summary table |
+| `05_targets_and_features.ipynb` | 3, 3b | Bad-print rule (D3.2); realized-volatility targets (plain RV primary, two-day estimator as robustness, D3.17); absolute-return and tail targets (D3.19); HAR regressors; currency option signals and portfolio option aggregates; macro features and rolling z-scores |
+| `06_timeseries_regressions.ipynb` | 3, 3b | Portfolio-level tests of 37 features for returns (H2) and risk (H3, plain RV): in-sample with Newey-West, out-of-sample with Clark-West, BH and Holm; absolute-return family and tail descriptives; contemporaneous exposure regressions |
+| `07_cross_sectional_regressions.ipynb` | 3, 3b | Currency-level Fama-MacBeth tests of option signals for returns (H1) and risk (H3), including the absolute-return and tail (LPM) targets; rank, 3M and panel fixed-effect robustness; rank and z-score carry slopes; the Stage 3 hypothesis summary table |
 
 Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default. They must not read `data/raw/` or `data/interim/`.
