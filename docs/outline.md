@@ -20,7 +20,7 @@ For each stage:
 
 1. **Prompt.** Theo opens a new chat in this project. Claude downloads the public repo (`theoyuanlee/enhanced-fx-carry`), reads `CLAUDE.md`, everything in `docs/`, `src/`, all earlier notebooks (markdown, code, and text outputs; images skipped), and all stage summaries, then writes the Claude Code prompt for the stage.
 2. **Execute.** Claude Code implements the stage, commits, and pushes.
-3. **Self-review.** Theo reads the notebooks and explains each one in his own words. Anything he cannot explain is flagged.
+3. **Self-review.** Theo reads the notebooks and explains each one in his own words. Anything he cannot explain is flagged. *Since 2026-12-19 (D1.16), this step and the gate items that test Theo's own recall or explanation are deferred to an end-of-project review, held stage by stage in each stage's chat.*
 4. **Review.** Theo gives his evaluation in chat. Claude re-reads the updated repo (all changed notebooks, not just summaries), checks for bugs, look-ahead, inconsistencies, and methodological issues, then decides: revise (with a revision prompt) or advance.
 5. **Log.** Theo updates `docs/decision_log.md` with what was done, key results, decisions made, and why, then commits.
 6. **Chat records.** At the end of each stage's chat, Claude writes two updates in English and Theo commits them:
@@ -44,7 +44,7 @@ For each stage:
 - Each stage ends with a short `outputs/stage_X_summary.md` written by Claude Code: what was done, key numbers, issues encountered.
 - `data/` stays gitignored. Anything Claude needs from the data must be visible through notebook outputs or `data_dictionary.md`.
 
-A stage advances only when its gate checklist (Section 6) is satisfied.
+A stage advances only when its gate checklist (Section 6) is satisfied. Gate items that test Theo's own recall or explanation are checked in the end-of-project review instead (D1.16); gate items that check the work itself are still checked before a stage advances.
 
 ## 3. Repository Structure
 
@@ -248,11 +248,13 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 
 **Notebook:** `04_transaction_costs.ipynb`
 
-**Tasks:**
-- Bid/ask quotes exist for spot and forward points. Compute net returns the standard way: a long position buys the forward at the ask and closes at the spot bid; a short position sells at the forward bid and closes at the spot ask (Lustig, Roussanov, Verdelhan approach). Positions held across months only pay costs on the changed part of the position.
-- Quoted Bloomberg spreads may differ from effective spreads paid by large institutions, so report results under scaled spreads.
-- Compute turnover from weight changes; cost = Σ |Δw| × half-spread, plus forward roll costs.
-- Sensitivity analysis: 0.5x, 1x, 2x costs. Compute break-even cost for each baseline.
+**Tasks** (cost-model decisions D2.1 to D2.6 in the decision log, agreed before Stage 2):
+- **Primary cost model (D2.1): conservative full round trip every month.** Bid/ask quotes exist for spot and forward points. Every position is treated as opened and closed every month, whether or not the currency stays in the portfolio: a long position buys the 1M forward at the ask at $t$ and closes at the spot bid at $t+1$; a short position sells the forward at the bid and closes at the spot ask. This is a common, conservative convention in the academic carry literature and an upper bound on the cost of a monthly forward strategy. The cost depends on gross exposure, not on turnover.
+- **Trading-realistic model as a robustness check (D2.2):** continuing positions in deliverable forwards are rolled with an FX swap and pay only the forward-point spread; changed positions pay spot and forward spreads; NDFs settle at the fixing and pay only the new NDF's spread.
+- **Zero and missing spreads (D2.4):** first diagnose whether zero-spread days are data artifacts (local holidays, stale runs, bid = ask = PX_LAST); treat artifacts and missing quotes with a backward-looking typical spread.
+- **Scaled spreads (D2.3):** quoted Bloomberg spreads may differ from effective spreads paid by large institutions, and large trades add market impact, so report results under 0.5x, 1x and 2x quoted spreads. Compute the break-even cost multiplier for each baseline.
+- **Fixed-cost robustness check (D2.5):** a constant cost level per currency, to show the effect of time-varying spreads (spreads widen in crises).
+- Report gross and net side by side for the 8 Stage 1 baselines, with a cost decomposition by currency and component, and spreads over time for G10 and EM (D2.6).
 - Add the cost model to `src/backtest.py` so all later stages use it.
 
 **Gate checklist:**
@@ -338,7 +340,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - Summary notebook: key tables and figures across all stages, hypothesis-by-hypothesis conclusions.
 - Update README with findings.
 
-**After Stage 7 (in chat with Claude):** final project summary, resume update based on this project's results, and a memorization sheet of key numbers, methods, and likely follow-up questions.
+**After Stage 7 (in chat with Claude):** final project summary, resume update based on this project's results, and a memorization sheet of key numbers, methods, and likely follow-up questions. **End-of-project review (D1.16):** Theo returns to each stage's chat for the deferred gate quiz and his own explanation of that stage's notebooks.
 
 ## 7. Decision Log Template
 
@@ -388,6 +390,6 @@ Status after Stage 0 and Revision 1 (decision numbers refer to `docs/decision_lo
 - Release lags for low-frequency macro (CPI, M2, GDP): series are stamped at period end but published weeks later and GDP is revised. Lag them by their publication delay before use. **Resolved (D0.9).**
 - Forward point scaling per currency, verified against policy-rate differentials. **Resolved (D0.7).**
 - Inclusion rules for HKD, DKK, CNY, CNH, SGD and any currency with regime breaks or capital controls. **Resolved (D0.5, D0.11):** including the THB start date and machine-readable membership in `outputs/tables/currency_metadata.csv`.
-- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). For Stage 1 volatility estimation, daily returns are spot log returns plus daily carry accrual (D1.5). Daily mark-to-market of the held forward is **still open** for Stages 2 and 6.
+- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). For Stage 1 volatility estimation, daily returns are spot log returns plus daily carry accrual (D1.5). Daily mark-to-market of the held forward is **still open** for Stage 6. Stage 2 does not need it, because its cost model is monthly (D2.1).
 - Is any event data (FOMC dates, policy surprise measures) available? **Resolved: no.** FOMC dates must be collected externally for Stage 6 (decision log, open issues).
 - Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Resolved (D1.1 to D1.12):** fixed before Stage 1, including k per universe, the k grid, month-end mid prices, the vol-targeting method, the missing-data rule and the dating convention.

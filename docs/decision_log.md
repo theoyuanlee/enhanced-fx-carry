@@ -238,7 +238,8 @@ The onshore swap-implied differential (THBFIX minus USD LIBOR) stayed close to t
 **Gate status (outline Section 6, Stage 0):**
 - *Quote conventions verified with spot checks on several currency pairs:* **satisfied** (11 known-event checks, worked inversion examples, RR sign checks).
 - *Sample split dates recorded in the decision log:* **satisfied** (D0.1).
-- *Theo can state from memory the number of currencies, G10 and EM lists, option coverage, macro series, frequencies, sample start and end:* **deferred by Theo** (2026-12-18). To be completed as a short quiz in chat before the Stage 1 review. The facts are in `outputs/stage_0_summary.md`, Section 2. Workflow step 3 (Theo explains the notebooks in his own words) is also deferred to the same point.
+- *Theo can state from memory the number of currencies, G10 and EM lists, option coverage, macro series, frequencies, sample start and end:* **deferred by Theo** (2026-12-18). The facts are in `outputs/stage_0_summary.md`, Section 2. Workflow step 3 (Theo explains the notebooks in his own words) is also deferred.
+  - *Change on 2026-12-19 (Theo):* this item was first planned as a short quiz before the Stage 1 review. It is now moved, together with the self-review, to the **end-of-project review** (D1.16), so that the project moves faster. Nothing else about the gate changed.
 
 **Variants added to log:** 0 (running total 0).
 
@@ -246,9 +247,32 @@ The onshore swap-implied differential (THBFIX minus USD LIBOR) stayed close to t
 
 ## Stage 1: Baselines
 
-**Date:** design choices agreed by Theo on 2026-12-18 (D1.1 to D1.11) and 2026-12-19 (D1.12), before the Stage 1 prompt was written. Not yet run.
+**Date:** design choices agreed by Theo on 2026-12-18 (D1.1 to D1.11) and 2026-12-19 (D1.12), before the Stage 1 prompt was written. Run by Claude Code on 2026-12-19. Reviewed in chat on 2026-12-19; D1.13 to D1.16 added by Theo on 2026-12-19.
 
-**What was done:** nothing yet. The entries below fix the baseline specification in advance, as `docs/outline.md` Section 8.2 requires ("baseline specification choices fixed before Stage 1 runs"). The Stage 1 prompt is written in a new chat and must implement these choices as written.
+**What was done:**
+- Housekeeping from Stage 0: H1 (THB 2008-09 episode text in `cip_gap_episodes.csv`) and H2 (NDF ratio-test wording in notebook 01). Notebook 01 was rerun; the regression check still shows 0 differing cells.
+- Notebook 02 (`02_baseline_carry.ipynb`):
+  - carry signals and monthly currency returns, with the D1.7 exit rule;
+  - unscaled carry baselines on G10, EM, Combined and Options;
+  - the k grid and the D1.8 checks;
+  - stress episodes, the benchmark comparison and the KRW thin-month count.
+- Notebook 03 (`03_vol_targeting_baseline.ipynb`):
+  - daily returns (D1.5) and the daily-to-monthly identity;
+  - ex-ante volatility (D1.6) and the vol-targeted baselines;
+  - the uncapped and EWMA diagnostics, and forecast versus realized volatility.
+- Shared code in `src/data.py`, `src/signals.py`, `src/backtest.py` and `src/metrics.py`. Full report: `outputs/stage_1_summary.md`.
+
+**Key results** (gross; discovery = return months 2007-02 to 2018-06, T = 137; validation = 2018-07 to 2021-06, T = 36):
+- **Unscaled Sharpe ratio, discovery / validation:** G10 0.15 / 0.23, EM 0.45 / 0.33, Combined 0.47 / 0.42, Options 0.42 / 0.24. The approximate standard errors are about 0.30 / 0.58. Skewness is negative in every cell. The crashes are 2008-10, the 2013 taper tantrum and 2020-03.
+- **Vol-targeted, on the common sample from 2007-05, discovery / validation:** G10 0.06 / −0.04, EM 0.27 / 0.18, Combined 0.48 / 0.23, Options 0.38 / 0.06.
+  - It does not improve on the unscaled baseline. Every difference is within one standard error.
+  - It helps in long crises (2008) and hurts in sudden crashes from calm markets (2013, 2015-01, 2020-03), because the scale is above 1 just before them.
+  - $\sigma^*$ = 8.77% / 7.04% / 6.54% / 7.34% (G10 / EM / Combined / Options). The 2x cap binds in 0 to 5 of 171 months. Without the cap, the Sharpe ratio is exactly invariant to $\sigma^*$.
+- **Combined** is mostly long EM against short low-yield G10: 7.6 of 8 long slots are EM, and G10 fills two thirds of the short slots.
+- **Benchmark correlations:** G10 vs DBHVG10U 0.94; Combined vs DBHVBUSI 0.85; Combined vs FXCTEM8 0.68. DBHVG10U and DBHVBUSI are frozen from 2020-03-24 and used only up to the 2020-02 return.
+- **D1.8 checks** change Sharpe ratios by at most 0.08. The THB diagnostic (from 2008-05-30, not tradable) slightly lowers the EM result, so the class-A exclusion does not flatter the main result.
+- **D1.5 identity:** 4,548 of 4,617 currency-months match exactly. The 69 mismatches all come from D0.6 fallback source dates.
+- **Daily versus monthly volatility:** daily-based volatility of the held portfolios exceeds monthly volatility on discovery (G10 10.6% against 8.8%, a variance ratio of about 0.69). See Open issues.
 
 ### Decisions and reasons
 
@@ -373,8 +397,157 @@ Every stored series carries the date at which its content becomes known:
 
 **Alternative rejected:** dating returns by the formation date, so that the signal and its next return sit in the same row. It is convenient for regressions, but it breaks the evaluation-period filter and shifts the charts.
 
+#### D1.13 Prompt-level specifications P1.1 to P1.15 (LOCKED, 2026-12-19)
+
+The Stage 1 prompt filled in details that D1.1 to D1.12 left open, labelled [P1.n]. They were applied as written (`outputs/stage_1_summary.md`, Section 5), checked against `docs/outline.md` (no contradiction), and are recorded here:
+- **Calendar.** $t+1$ is always the next calendar month-end, never the next available row of a currency (P1.2).
+- **Prices.** Mid, with PX_LAST as the fallback, for month-end spot, the 1M forward and daily spot (P1.1).
+- **Metrics (P1.3):**
+  - annualized return $12\bar r$ and volatility $\sqrt{12}\,\mathrm{sd}$;
+  - approximate Sharpe standard error $\sqrt{12}\sqrt{(1+SR_m^2/2)/T}$, as information only (formal Sharpe tests start in Stage 4, outline 5.4);
+  - additive (non-compounded) cumulative returns and drawdowns;
+  - 95% ES = mean of the lowest $\lceil 0.05T\rceil$ months;
+  - bias-corrected skewness;
+  - two-way turnover $\times 12$, assigned to the period of the realization month, excluding forward rolls (rolls are costed in Stage 2).
+- **Ties** broken alphabetically. If fewer than $2k$ currencies are valid, $k_t = \lfloor n_t/2\rfloor$ (P1.4); this never occurred.
+- **Daily returns (P1.5).** Daily prices are forward-filled across holidays (backward-looking only), and the accrual $c/N$ is added on every weekday of the holding month.
+- **Ex-ante volatility (P1.6).**
+  - 63-weekday pairwise sample covariance with at least 42 observations per pair.
+  - $s_t = 1$ under short history (occurred once: CNH, 2010-09-30).
+  - The vol-targeted series starts at 2007-04-30 (first return 2007-05). Scaled and unscaled results are compared on the common sample.
+- **EWMA** with pandas `ewm(alpha = 0.06, min_periods = 63)` (P1.7).
+- **D1.8 windows** are defined on the formation date (P1.8). CHF is excluded at $t$ = 2011-09-30 to 2014-12-31, which keeps the 2011-09 return and drops the 2015-01 return. Each vol-targeted check uses its own $\sigma^*$.
+- **Uncapped diagnostic** (P1.9); **variant-log scheme** `S1-nnn` with description tags (P1.10); **benchmark returns** as log changes of month-end levels (P1.11); **stress episodes** by realization month (P1.12); **36-month rolling Sharpe** (P1.13).
+- **Storage (P1.14).** Currency-level panels go to `data/processed/`; portfolio-level CSVs carry `formation_date` or `realization_date`.
+- **Zero-spread counts** (P1.15).
+
+#### D1.14 Interpretations made by Claude Code in Stage 1 (LOCKED, 2026-12-19)
+
+- **D1.7 exit return** = $\log S_{\text{exit}} - \log F_t$, the literal reading of D1.7.
+  - It credits the full one-month forward discount even when a position closes early, so it slightly overstates carry. A trading-consistent alternative would credit only the elapsed part.
+  - Theo accepted the literal rule because the effect is negligible: 9 exit cases, of which only 1 affects a held position (KRW in EM, formed 2017-08-31).
+- **Missing carry.** A currency-month without a valid carry gets daily returns without accrual (flagged; 239 currency-days).
+- **DB benchmarks.** Their monthly returns after the 2020-03-24 freeze are treated as missing. The benchmarks are a reference only. Theo decided that no further investigation is needed.
+
+#### D1.15 KRW thin months: no 3M substitute (LOCKED, 2026-12-19)
+
+The thin `KWO1M` data costs KRW 3 formation months (sitting out) and causes 1 early exit in EM. The baselines keep the 1M carry for KRW, as for every currency. No 3M-based carry is substituted.
+
+#### D1.16 Gate recall items and self-review deferred to the end of the project (LOCKED, Theo, 2026-12-19)
+
+- **What is deferred.** Gate items that test Theo's own recall or explanation are moved to an end-of-project review, together with workflow step 3 (Theo explains each notebook in his own words). Examples: Stage 0 "state from memory", and Stage 1 "Theo can explain why vol targeting changes the return profile".
+- **How the review works.** Theo goes back to each stage's chat and does the quiz and the explanation there.
+- **Why.** To move the project forward faster.
+- **Unchanged.** Gate items that check the work itself (for example benchmark consistency) are still checked before a stage advances.
+
 ### Open issues / revisit later
 
-- The housekeeping items and review points for the Stage 1 prompt are listed in `docs/handoff_notes.md`.
+- **Daily versus monthly volatility.**
+  - The daily-based volatility of the held portfolios exceeds their monthly volatility on discovery: variance ratio about 0.69 (G10), 0.72 (EM), 0.67 (Options). The gap remains with the GFC months removed (G10 9.0% against 7.5%).
+  - Notebook 03 attributes it to lag-1 autocorrelation of −0.02 to −0.08. That alone would give a variance ratio of only about 0.85, and "bid-ask bounce" does not apply to mid prices, so the explanation is incomplete.
+  - Candidate causes: sampling noise with fat tails; genuine intramonth mean reversion; asynchronous closing snapshots across currencies (the New York 5 pm close is an assumption, not verified); stale EM quotes.
+  - It matters for the Stage 3 risk targets and the Stage 6 daily triggers. A variance-ratio diagnostic is part of the Stage 2 housekeeping (`docs/handoff_notes.md`).
+- **Vol-targeting baseline as the H5 hurdle.**
+  - It is weaker than the unscaled baseline in validation and within noise on discovery.
+  - Every H5 scaling strategy is reported against **both** baselines (outline Stage 4).
+  - The discovery/validation difference of a LOCKED baseline is reported, not acted on. The split matters for selecting among variants (Stage 4 onward), not for judging a fixed baseline.
+- **Weak G10 hurdle.** The G10 Sharpe ratio is 0.15 (s.e. 0.30). Keep standard errors next to every G10 comparison.
+- **Options k zig-zag.** The discovery Sharpe ratio across $k$ = 4 to 8 is 0.41, 0.28, 0.42, 0.32, 0.28, so the main $k$ = 6 sits at the top. When Stage 4 compares option signals with this baseline, also show $k$ = 5 and 7.
+- **Zero spreads** (PHP spot 237 days, COP 164, IDR 67, PEN 65, KRW 39) are handled in Stage 2 (D2.4).
 
-**Variants added to log:** none yet. The main baselines (4 universes × unscaled and vol-targeted) and the D1.8 checks are pre-registered here. The D1.3 k grid and the D1.6 EWMA alternative are grid exploration.
+**Gate status (outline Section 6, Stage 1):**
+- *Baseline behavior consistent with published carry benchmarks and the literature, with any material differences explained:* **satisfied.**
+  - Positive average return, negative skew and crash episodes are all present.
+  - G10 tracks DBHVG10U at 0.94.
+  - The differences are explained by methodology: USD as a possible leg and 2:1 leverage in the DB G10 futures index (if DBHVG10U is that index), rate-based versus forward-based ranking, and long-only USD-funded FXCTEM8.
+- *Theo can explain why vol targeting changes the return profile:* **deferred to the end-of-project review** (D1.16). The material is in notebook 03, Steps 5, 6 and 10, and in `outputs/stage_1_summary.md`, Section 3.2.
+
+**Variants added to log:** 50 (S1-001 to S1-050; running total 50).
+- 8 pre-registered / ex-ante (4 unscaled and 4 vol-targeted baselines);
+- 24 pre-registered / none (4 uncapped diagnostics, 20 D1.8 checks);
+- 14 grid / none (k grid);
+- 4 grid / ex-ante (EWMA).
+
+---
+
+## Stage 2: Transaction costs
+
+**Date:** design choices discussed and agreed by Theo on 2026-12-19, before the Stage 2 prompt was written; the items first marked PROPOSED were confirmed by Theo later the same day. Not yet run.
+
+**What was done:** nothing yet. The entries below fix the cost model in advance. All are **LOCKED**. Some details were filled in by Claude without explicit discussion, first marked PROPOSED, and confirmed by Theo unchanged on 2026-12-19 (D2.2, the D2.4 parameters, the D2.5 level, D2.6); each says so.
+
+**Theo's framing (2026-12-19):** the main question of the project is which methods improve the strategy. Transaction costs are a secondary layer that must be reported honestly, but they are not where effort should go. So the cost model follows a standard, conservative academic convention, rather than modelling execution in detail.
+
+### Decisions and reasons
+
+#### D2.1 Primary cost model: conservative full round trip every month (LOCKED)
+
+- **Rule.** Every position is treated as **opened and closed every month**, whether or not the currency stays in the portfolio. It opens at the forward bid or ask at month-end $t$ and closes at the spot bid or ask at $t+1$.
+- **Net log return per unit of notional** (USD per foreign, bid and ask as converted in Stage 0, D0.8):
+  - long ($w_{i,t} > 0$): $r^{\text{net}}_{i,t+1} = \log S^{\text{bid}}_{i,t+1} - \log F^{\text{ask}}_{i,t}$;
+  - short ($w_{i,t} < 0$): $r^{\text{net}}_{i,t+1} = \log F^{\text{bid}}_{i,t} - \log S^{\text{ask}}_{i,t+1}$.
+- **Portfolio level.** Net return = gross mid return minus $\sum_i |w_{i,t}|\,(h^F_{i,t} + h^S_{i,t+1})$:
+  - $h$ is the log half-spread (ask side for a buy, bid side for a sell), with $F$ the 1M outright forward and $S$ spot;
+  - for vol-targeted portfolios, $w$ is the scaled weight $s_t w_t$.
+- **D1.7 early exits** close at the spot bid or ask of the exit day.
+- **Reason.** Much of the academic carry literature uses this convention, and it is simple and transparent. It is an **upper bound** on the cost of a monthly forward strategy:
+  - in practice a continuing position in a deliverable forward is rolled with an FX swap, which pays only the forward-point spread;
+  - an NDF settles at the fixing without a spread.
+  - Because every position pays every month, the cost depends on gross exposure $\sum_i |w_{i,t}|$, not on turnover.
+- **Alternative rejected as primary:** the trading-realistic model (D2.2). Claude proposed it; Theo chose the conservative convention because it is the literature standard and costs are secondary.
+- **Monthly only.** The model needs no daily mark-to-market of the held forward. That method stays open for Stage 6 only.
+
+#### D2.2 Trading-realistic cost model as a robustness check (LOCKED; proposed by Claude, confirmed by Theo 2026-12-19)
+
+A lower-cost reference, reported next to D2.1 so that readers see the range:
+- **Deliverable currencies.** The part of a position that continues with the same sign from $t-1$ to $t$, $\min(|w_{i,t-1}|, |w_{i,t}|)$, is rolled with an FX swap and pays only the forward-point half-spread. A position that is reduced or closed pays the spot half-spread at $t$. A position that is new or increased pays the outright forward half-spread at $t$.
+- **NDF currencies** (BRL, CLP, COP, IDR, INR, KRW, PEN, PHP). The maturing NDF settles at the fixing, which has no spread. Every position $|w_{i,t}|$ pays the half-spread of a new NDF at $t$.
+- The exact formulas are written in the Stage 2 prompt.
+
+#### D2.3 Cost multipliers and break-even cost (LOCKED)
+
+- **Multipliers.** Results are reported with all quoted half-spreads multiplied by 0.5, 1 and 2:
+  - quoted Bloomberg spreads can overstate what large institutions pay (0.5x);
+  - large trades add market impact beyond the quoted spread, especially in EM (2x).
+- **Break-even.** For each baseline, the multiplier $m^*$ at which the mean net return reaches zero, and the implied average monthly round-trip cost in basis points.
+- **Reason.** The project has no trade size and no volume data, so market impact cannot be modelled. Reporting the range and the break-even level lets a reader compare with their own costs.
+
+#### D2.4 Zero and missing spreads (LOCKED; parameters proposed by Claude, confirmed by Theo 2026-12-19)
+
+**Diagnose first (LOCKED).** Before any net return is computed, test, on pre-evaluation data, whether the zero-spread days (bid = ask) are data artifacts. Check whether they coincide with:
+- local holidays or forward-filled prices;
+- the Stage 0 stale runs (`stale_runs_fx.csv`);
+- days with bid = ask = PX_LAST, or isolated single days.
+
+Report the share of zero-spread days in each category, per currency.
+
+**Reason.** In an illiquid OTC market dealers widen their quotes, so a true zero spread is not expected. The zero-spread days concentrate in the least liquid EM currencies (PHP, COP, IDR, PEN, KRW), while G10 has almost none. This points to composite-quote artifacts (one contributor, stale quotes, one price filled into both sides). Theo questioned whether zero spreads must be artifacts, so this is tested rather than assumed.
+
+**Decision rule:**
+- If at least 80% of a currency's zero-spread days fall in at least one artifact category, all its zero spreads are treated as missing quotes.
+- Otherwise, stop and report to Theo before computing net returns for that currency.
+
+**Treatment of missing quotes** (zero spreads judged to be artifacts, crossed quotes set to missing in Stage 0, and missing bid/ask such as ZAR 1M in 2007-09 to 2008-06):
+- **LOCKED:** replace with a **backward-looking** typical spread, using only days up to the trade day.
+- **Window:** the median of positive relative half-spreads over the 20 weekdays ending at the trade day, with at least 5 positive observations; otherwise 60 weekdays; otherwise 250; otherwise stop and flag.
+- **Component level:** apply this separately to the spot spread and to the forward-point spread. The outright forward spread is built from both, so a zero spot spread also understates the forward spread.
+
+#### D2.5 Fixed-cost robustness check (LOCKED; level proposed by Claude, confirmed by Theo 2026-12-19)
+
+- **LOCKED (Theo's proposal):** a version with a constant cost level, as a robustness check next to the time-varying quoted spreads.
+- **Reason it is not the primary model.** Spreads widen in crises (2008, 2020-03), exactly when carry crashes and vol-targeted portfolios trade most. A constant cost would understate crisis costs, which matters when comparing scaling strategies.
+- **Level:** for each currency and instrument (spot, 1M forward), the median quoted half-spread over the discovery period, after D2.4, held constant. This isolates the effect of time variation in spreads without choosing an arbitrary number. It uses a discovery-period statistic, which is acceptable for a cost robustness check (not a signal or trading rule) and is documented.
+- **Fees.** FX forwards and NDFs are OTC instruments with no separate exchange fee or commission. The dealer is paid through the spread, so the quoted spread is the main cost. Brokerage and collateral costs are ignored, as is usual in research.
+
+#### D2.6 Scope and reporting (LOCKED; proposed by Claude, confirmed by Theo 2026-12-19)
+
+- **Strategies.** Net results for the 8 Stage 1 baselines (4 universes × unscaled and vol-targeted), on discovery, validation and both. Gross and net are shown side by side.
+- **Decomposition** (for the gate item): cost by currency and by component (spot versus forward); average quoted half-spreads over time for G10 and EM, including 2008 and 2020-03.
+- **Not new variants.** Cost scenarios (0.5x, 1x, 2x; D2.2; D2.5) are reporting conditions, not strategy variants, and are not added to `variant_log.csv`. From Stage 2 on, every new variant is logged with net metrics under D2.1 at 1x.
+- **Shared code.** The cost model goes in `src/backtest.py`, so all later stages use it (outline Stage 2).
+
+### Open issues / revisit later
+
+- The Stage 2 housekeeping (variance-ratio diagnostic of daily versus monthly volatility; notebook 03 wording) and the review points are listed in `docs/handoff_notes.md`.
+
+**Variants added to log:** none yet.

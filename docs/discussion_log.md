@@ -243,3 +243,97 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - the Stage 1 housekeeping items;
 - an optional Bloomberg DES check of the THB, KWO, IHO and PHP tickers;
 - the Stage 7 pre-commitments.
+
+---
+
+## Stage 1: Baselines (2026-12-19)
+
+**Context:**
+- In a new chat, Claude read the repo and wrote the Stage 1 prompt from D1.1 to D1.12.
+- Details the decision log left open were written as prompt-level specifications [P1.1] to [P1.15]. Claude explained this label in chat before it appeared in any doc.
+- Claude Code ran Stage 1 in one pass, without a revision. Claude then reviewed the repo in the same chat, and the Stage 2 cost model was discussed.
+- Results: `outputs/stage_1_summary.md`; decision log Stage 1 (D1.13 to D1.16) and Stage 2 (D2.1 to D2.6).
+
+**Questions raised and answers:**
+
+*Prompt-level choices flagged by Claude before the run* (all accepted by Theo by sending the prompt unchanged):
+- **CHF floor window.** The metadata said "exclude 2011-09 to 2015-01", which can be read two ways. Claude chose the real-time reading: CHF is excluded at formation dates when the floor was in force (2011-09-30 to 2014-12-31). Claude stated the consequence openly: this keeps the 2011-09 announcement month and drops the 2015-01 SNB loss month. The alternative was the ex post reading (drop return months 2011-09 to 2015-01, both jump months).
+- **Start of vol targeting and short history.** The vol-targeted series starts at 2007-04-30, and scaled and unscaled results are compared on the common sample. If a held currency has fewer than 42 daily returns, $s_t = 1$.
+- **Extra variants.** An uncapped diagnostic was added to show that $\sigma^*$ affects the Sharpe ratio only through the cap. The robustness checks were run both unscaled and vol-targeted. That gives 50 variants, with the tags as in D1.13 / P1.10.
+- **Metric conventions.** Additive cumulative returns; ES as the mean of the worst $\lceil 0.05T\rceil$ months; an approximate Sharpe standard error, as information only.
+
+*Claude's review of the Stage 1 run*
+- **Independent checks.** Claude recomputed the discovery Sharpe, maximum drawdown, ES and skewness from the committed return CSV, and they matched. It also rebuilt the scaled returns as $s_t$ (dated $t$) times the unscaled return (dated $t+1$), with a maximum error of 1e-16, which confirms the pairing. A code review found no look-ahead.
+- **Main reading.**
+  - Vol targeting does not improve the Sharpe ratio.
+  - It cuts exposure after a shock, which helps in long crises (2008). But the scale is above 1 before sudden crashes from calm markets (2013, 2015-01, 2020-03), which amplifies them.
+  - So H5 strategies must cut exposure **before** sudden crashes, which trailing volatility cannot do.
+  - EM lost only 3.3% in the GFC because its short leg (PLN, KRW and others) is also made of risk currencies.
+- **Problems found by Claude:**
+  1. **Daily versus monthly volatility.** Daily-based volatility exceeds monthly volatility (variance ratio about 0.69 for G10), even without the GFC months.
+     - The notebook's explanation (lag-1 autocorrelation of −0.02 to −0.08, and bid-ask bounce) is incomplete: that autocorrelation gives only about 0.85, and the prices are mids.
+     - Candidate causes: sampling noise, intramonth mean reversion, asynchronous snapshots (the New York 5 pm close is unverified), stale EM quotes.
+     - It matters for Stage 3 risk targets and Stage 6 triggers. A diagnostic was agreed for the Stage 2 housekeeping.
+  2. **DB benchmarks.** According to Invesco's prospectus, the DB G10 Currency Future Harvest Index ER is 2:1 leveraged and can hold USD. The fund tracking it closed by March 2023, and data vendors list the index as discontinued. So the 2020-03 freeze is probably a discontinuation. Whether `DBHVG10U` is that index is uncertain. Return-level comparisons should not be over-read; correlations and Sharpe ratios are unaffected.
+  3. **D1.7 exit return.** It credits the full month's carry on early exits, while a real early close earns only the elapsed part. This affects 1 held position.
+  4. **CHF floor check.** Its gain partly comes from dropping the 2015-01 loss, so it is a regime choice, not data cleaning.
+
+*Theo's questions in the review*
+- *What is "the Summary"?* `outputs/stage_1_summary.md`, Claude Code's stage report. Its Section 8 drafted D1.13 to D1.15 for the decision log.
+- *Is KRW using 3M data?* No. Every currency uses the 1M forward. The open question was whether to substitute a 3M-based carry in KWO1M's thin months. The impact was small (3 sit-out months, 1 early exit), so no.
+- *How should bid-ask spreads measure transaction costs?* Theo: spreads reflect liquidity and some market impact; with large size, liquidity should be the starting point; measure the cost by spreads around the trade date and use a longer window if those are zero; perhaps add a fixed level for fees. Claude's answer:
+  - A quoted spread is the cost for standard size. Institutions may pay less, and large trades pay more (impact). Without size or volume data, impact cannot be modelled, so report cost multipliers (0.5x, 1x, 2x) and the break-even cost.
+  - A replacement spread must use **past** days only ("around the trade date" must not include future days).
+  - OTC FX forwards and NDFs have no separate fees; the dealer is paid through the spread.
+  - A fixed cost level is useful as a robustness check, but not as the primary model, because spreads widen in crises when carry crashes and scaling strategies trade.
+- *Are zero spreads really data artifacts?* Theo was surprised that Claude called zero spreads "almost certainly" artifacts, since other assets show them, and suggested OTC illiquidity plus dealer behaviour.
+  - Claude agreed the claim was too strong. But illiquidity and dealer margins both **widen** quotes rather than closing them.
+  - The zero-spread days concentrate in the least liquid EM currencies, while G10 has almost none. This fits composite-quote artifacts.
+  - Elsewhere, zero spreads usually reflect a single valuation price filled into both sides, or brief locked markets.
+  - Agreed: diagnose first, then treat (D2.4).
+- *Rolling forwards.* Theo argued that monthly forwards are closed and reopened every month, so every position pays every month.
+  - Claude agreed that every position pays something every month, but explained the difference in size:
+    - a continuing deliverable position is rolled with an FX swap, paying only the forward-point spread;
+    - a changed position pays the spot and forward spreads;
+    - an NDF settles at the fixing without a spread.
+  - Theo then argued that the strategy only trades forwards and never exchanges currency. Claude: true for NDFs, which are cash-settled. A deliverable forward does require delivery at maturity unless offset; the FX swap is the standard single-ticket way to "close and reopen", cheaper than two outright trades.
+  - Claude proposed the trading-realistic model as primary, with the conservative "full round trip every month" model as a robustness check.
+  - **Theo chose the conservative model as primary**, because it is the common academic convention and costs are secondary to the main question of which methods improve the strategy.
+- *Does the discovery/validation split matter outside the regressions?* Theo suggested the split matters mainly for OLS, so the vol-targeting differences between the periods should not be a concern. Claude agreed partly: a LOCKED baseline is only reported, not selected, and 36 validation months say little. But the split is essential from Stage 4 on, because variants are explored on discovery and selected on validation, which keeps the evaluation period meaningful. Theo agreed.
+- *Daily versus monthly volatility, in detail.* Claude explained:
+  - the variance ratio;
+  - why a small lag-1 autocorrelation cannot produce 0.69;
+  - how asynchronous snapshots inflate the daily volatility of a long-short portfolio but cancel at the monthly horizon (example: long AUD, short JPY, with JPY snapped earlier);
+  - the diagnostic plan.
+
+  Theo agreed with the diagnostic.
+
+**Decisions (who proposed):**
+- Advance to Stage 2 without a separate Stage 1 revision; the leftovers go into the Stage 2 housekeeping (Claude proposed; Theo agreed).
+- D1.13: record the P1 items, after checking they do not contradict the outline (Claude Code drafted; Theo agreed).
+- D1.14: keep the literal D1.7 exit rule, because the effect is negligible (Theo). The DB benchmarks are a reference only, with no further work (Theo).
+- D1.15: no 3M substitute for KRW (Claude Code recommended; Claude and Theo agreed).
+- D1.16: defer the gate recall items and the self-review to the end of the project (Theo).
+- D2.1: conservative full-round-trip cost model as primary (Theo, choosing between Claude's two options).
+- D2.3: 0.5x, 1x, 2x multipliers and break-even cost (outline; Theo confirmed).
+- D2.4: diagnose zero spreads before treating them, and use backward-looking replacement spreads (Theo proposed the replacement idea; Claude added the diagnosis and the backward-only rule).
+- D2.5: fixed-cost level as a robustness check (Theo proposed the fixed level; Claude proposed it as robustness rather than primary).
+- Variance-ratio diagnostic in the Stage 2 housekeeping (Claude proposed; Theo agreed).
+- Proposed by Claude without explicit discussion, first marked PROPOSED, then confirmed by Theo unchanged at the end of the chat:
+  - D2.2, the trading-realistic robustness model;
+  - the D2.4 parameters (80% artifact rule; 20/60/250-weekday windows; component level);
+  - the D2.5 level (discovery median half-spread per currency and instrument);
+  - D2.6, scope and reporting, including that cost scenarios are not new variants.
+
+**Alternatives considered and rejected:**
+- **A separate Stage 1 revision:** not needed; the leftovers are small.
+- **Trading-realistic cost model as primary:** rejected by Theo in favour of the literature convention. It is kept as a proposed robustness check.
+- **A fixed cost level as the primary model:** it would understate costs in crises.
+- **Centered ("around the trade date") replacement windows for zero spreads:** rejected because of look-ahead.
+- **Treating zero spreads as real without testing, or as artifacts without testing:** replaced by the D2.4 diagnosis.
+- **A quiz before the Stage 1 review:** moved to the end of the project (Theo).
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- the variance-ratio diagnostic and the notebook 03 wording;
+- the Stage 3 to 7 reminders;
+- the end-of-project review (D1.16).
