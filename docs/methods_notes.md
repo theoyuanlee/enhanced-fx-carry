@@ -454,3 +454,138 @@ the relative half-spread. Because returns are log returns, the cost of a trade i
 - D2.10 was decided after seeing the Stage 2 results (recorded in the decision log), so D2.1 at 1x stays in every report as the upper bound, and D2.2 at 1x is reported alongside.
 
 
+
+## Realized volatility from daily returns, and the two-day estimator (Stage 3, notebook 05)
+
+**What it is.** The realized volatility of a month is the annualized root of the sum of squared daily returns over the $N$ days of the month, $RV=\sqrt{(252/N)\sum_d r_d^2}$, not demeaned (Andersen, Bollerslev, Diebold and Labys 2003 popularized the idea with intraday data; here the inputs are daily). The **downside semi-vol** uses only the days with $r_d<0$. The **two-day subsampled RV** sums the daily returns in two-day blocks, squares the block sums, and averages the two possible block offsets. Algebraically its variance part equals $\sum_d r_d^2+\sum_{d\ge2} r_d r_{d-1}$, i.e. the plain sum of squares plus the lag-1 cross terms, and it can never be negative because it is an average of sums of squares.
+
+**Why it is used here.** RV turns next month's risk into an observable target that can be regressed on signals known at $t$ (D3.1). For the long-short portfolios the two-day version is primary: several EM currencies are snapped before the New York close (Stage 2, notebook 03 Step 6b), so part of one day's move shows up in the next day's return. Over a two-day block such a lagged move falls inside the same block, so the asynchronous snapshots do not bias the estimate the way they bias the plain sum of squares (the Epps effect: correlations measured from non-synchronous prices are biased toward zero; Epps 1979).
+
+**Key assumptions.** Daily returns are the D1.5 returns after the bad-print rule (D3.2). Filled (holiday) days are excluded for single currencies; for portfolios, a filled currency contributes 0 that day. Single currencies are not affected by asynchronous snapshots, so they use plain RV.
+
+**Limitations.** With about 21 days a month, RV is itself a noisy estimate of the true volatility; the two-day version uses half as many independent blocks and is noisier still in a single month (monthly ratios to plain RV range from 0.56 to 1.25 in notebook 05). Semi-vol uses roughly half the days and is noisier again.
+
+## The bad-print rule as a data-validity rule (Stage 3, notebook 05, decision D3.2)
+
+**What it is.** A daily spot return is a bad print if it is more than 8 times the trailing 63-weekday standard deviation and is almost fully reversed the next day ($|r_d+r_{d+1}|\le 0.10|r_d|$). The price of that day is then treated as missing and forward-filled: $r_d\to 0$ and $r_{d+1}\to r_d+r_{d+1}$.
+
+**Why it is used here.** A single wrong price creates two huge daily returns of opposite sign. They cancel in the monthly return, but they inflate a realized-volatility target (squares do not cancel) and the HAR regressors that use the same days. The four known cases in PEN and PHP are 10 to 190 standard deviations.
+
+**Key assumptions.** A genuine market move is not reversed almost exactly the next day; a crisis reversal is a few standard deviations relative to crisis volatility, far below the threshold.
+
+**Limitations.** The rule uses day $d+1$, so it could never be applied in real time. That is acceptable because it is a data-validity rule, like the D0.12 CIP screen: it decides which prices are valid data, and it is never used as a trading rule. It cannot catch a bad print that persists for several days, or one that falls on a month-end source date (none does here; that would change a monthly return and stop the run).
+
+## The HAR model and the current-weight pseudo-portfolio (Stage 3, notebooks 05 and 06, decision D3.3)
+
+**What it is.** The heterogeneous autoregressive model (Corsi 2009) forecasts next month's log realized volatility with three past log RVs measured over different horizons: the last 5 weekdays (weekly), 21 weekdays (monthly) and 63 weekdays (quarterly), all ending at $t$:
+$\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1}$.
+
+**Why it is used here.** Volatility is persistent and its persistence mixes short and long horizons. HAR captures this with three regressors and ordinary least squares, and it is the standard benchmark for volatility forecasts. Every risk signal must add information beyond it (outline principle 5). For a portfolio, the HAR terms are computed for a **pseudo-portfolio**: the weights held from $t$ applied to the past daily returns, as in D1.6. What needs predicting is the risk of the portfolio about to be held, not that of the portfolio held last month.
+
+**Key assumptions.** Log RV is roughly linear in the three lagged log RVs; the coefficients are stable over the estimation sample.
+
+**Limitations.** The pseudo-portfolio's past returns were never earned (the portfolio was not held then). Monthly targets with daily regressors give few observations (about 113 to 137 months in discovery).
+
+## Rolling z-scores, and why no extra lag is applied (Stage 3, notebook 05, decision D3.4)
+
+**What it is.** Each macro feature and portfolio option aggregate $x_t$ is standardized by its own past: $z_t=(x_t-\bar x)/s$, with the mean $\bar x$ and standard deviation $s$ (ddof = 1) taken over the 60 months ending at and including $t$, and at least 24 months (12 in a robustness check).
+
+**Why it is used here.** Levels such as VIX or the EMBI spread drift over the years; a rolling z-score says whether today's value is high relative to the recent past, and makes features comparable in units of their own variation. Using only months up to $t$ avoids the look-ahead a full-sample z-score would create.
+
+**Why no extra lag.** Every input is known at the close of $t$: market series are closes on or before the FX close, and CPI and M2 already carry their publication lag (D0.9). Including $t$ in the window therefore uses no future information.
+
+**Limitations.** The first z-score needs 24 months, so the tests start around 2009-01 and leave out the GFC (the 12-month version brings it back in). A z-score of a trending series partly measures the trend.
+
+## Cross-sectional z-scores and ranks, clipping, and the invariance of the other coefficients (Stage 3, notebook 07, decision D3.6)
+
+**What it is.** In the currency-level regressions every regressor is standardized each month, within class (G10 or EM): subtract the class mean of that month, divide by the class standard deviation (ddof = 1), and clip at $\pm3$. The robustness version replaces the value by its rank in the class, scaled to run from −1 to +1.
+
+**Why it is used here.** Signals such as ATM vol or carry differ in level across months (all vols rise in a crisis) and between G10 and EM. Standardizing within month removes the common level, so the regression compares currencies with each other in the same month; standardizing within class stops EM currencies from always being "high". Clipping limits the pull of one extreme currency. Ranks go further: only the ordering matters.
+
+**The invariance.** In an OLS with an intercept, replacing one regressor $x$ by $a+bx$ changes only that regressor's coefficient (divided by $b$) and the intercept; fitted values, residuals and every other coefficient are unchanged. Within one month and one class the z-score is such an affine map, so standardizing the controls (carry, HAR terms) cannot change the tested coefficient in the G10 and EM-options regressions. In the Pooled regression the map differs between classes (different standard deviations), so there the standardization is a modelling choice, not a harmless rescaling.
+
+**Limitations.** With 9 G10 currencies the largest possible $|z|$ is $(n-1)/\sqrt n=2.67$, so clipping never binds in G10. The interaction (product of two z-scores) is not itself standardized.
+
+## The variance risk premium (Stage 3, notebook 05, decision D3.5)
+
+**What it is.** The variance risk premium (VRP) of a currency is its 1M at-the-money implied volatility minus its realized volatility over the last 21 weekdays (in vol points). Implied volatility is the market's price of future volatility; realized volatility is what actually happened recently.
+
+**Why it is used here.** Implied volatility normally exceeds realized volatility, because option sellers demand compensation for bearing volatility risk (Bollerslev, Tauchen and Zhou 2009, for equities). Della Corte, Ramadorai and Sarno (2016) find that currency VRPs predict currency returns. VRP is one of the four pre-registered currency option signals.
+
+**Key assumptions.** The trailing 21-day RV is a reasonable proxy for expected realized volatility.
+
+**Limitations.** The textbook VRP compares implied volatility with the *future* realized volatility over the option's life, which is unknown at $t$; the trailing version used here is known at $t$ but mixes the premium with the change in volatility. Because the HAR monthly term is also a 21-day RV, VRP in the risk regressions overlaps with ATM and with the HAR control (notebook 07 reports the correlations).
+
+## The average forward discount and the dollar carry factor (Stage 3, notebook 05, decision D3.4)
+
+**What it is.** The average forward discount (AFD) at month-end $t$ is the average carry $c_{i,t}=\log S_{i,t}-\log F_{i,t}$ across the currencies of a universe, i.e. roughly the average foreign interest rate minus the US rate.
+
+**Why it is used here.** Lustig, Roussanov and Verdelhan (2014) show that the AFD predicts the average excess return of foreign currencies against the dollar (the "dollar carry trade": long all foreign currencies when the AFD is positive, short them when it is negative). It is a natural candidate for timing a carry portfolio and is one of the core macro features (D3.4).
+
+**Limitations.** It is a level that moves slowly with the US policy cycle, so its rolling z-score mostly tracks the Fed's cycle. The carry portfolios tested here are long-short and largely dollar-neutral, so the AFD's link to the dollar factor does not carry over directly.
+
+## Portfolio option aggregates and coverage (Stage 3, notebook 05, decision D3.5)
+
+**What it is.** For each held baseline portfolio and each option signal, two aggregates: the **spread** (mean signal over the long leg minus the mean over the short leg) and the **level** (mean over all held positions). Means are taken over the held currencies that have options. If either leg has options for fewer than half of its positions, the month is missing.
+
+**Why it is used here.** The time-series tests (H2, H3) are at portfolio level, so currency option signals must be summarized for the portfolio that is about to be held. The spread asks whether the long leg is priced as riskier than the short leg; the level asks whether the whole book is in a high-volatility state.
+
+**Limitations.** In EM and Combined many held currencies have no options (EM coverage is about 77% to 79% per leg), so the aggregate describes the covered part only; in Combined the uncovered part of the long leg is mostly high-carry EM currencies. The 50% rule removes 14 EM months.
+
+## Newey-West standard errors and the lag rule (Stage 3, notebooks 06 and 07, decision D3.7)
+
+**What it is.** Newey and West (1987) give a covariance estimator for regression coefficients that stays valid when the errors are serially correlated and heteroskedastic. It adds to the usual sum of squared scores the cross products of scores up to $L$ periods apart, with weights $1-l/(L+1)$ that fall linearly (the Bartlett kernel), which keeps the estimate positive. The lag is set by the rule $L=\lfloor 4(T/100)^{2/9}\rfloor$ (Newey and West 1994), e.g. 4 for $T$ = 137 and 3 for $T$ = 90.
+
+**Why it is used here.** Monthly returns and especially log RV are autocorrelated, and features such as VIX are persistent, so ordinary standard errors would be too small. In Fama-MacBeth tests the same estimator is applied to the series of monthly coefficients.
+
+**Key assumptions.** The autocorrelation dies out within a few months; $T$ is large enough for the asymptotics.
+
+**Limitations.** With about 100 to 137 monthly observations and persistent regressors, Newey-West $t$-statistics still over-reject somewhat. A fixed rule avoids choosing the lag after seeing the results, but it is not optimal for every series. P-values use the standard normal (P3.10).
+
+## Fama-MacBeth regressions (Stage 3, notebook 07)
+
+**What it is.** Fama and MacBeth (1973): run one cross-sectional regression per month (here: next-month currency returns or log RV on signals known at $t$, across the currencies of a group), then average the monthly coefficients over time. The standard error of the average comes from the time series of monthly coefficients (here with Newey-West).
+
+**Why it is used here.** It uses only cross-sectional variation within each month, which is exactly the H1 and H3-CS question: do currencies with a higher signal earn more, or become riskier, than other currencies in the same month? Correlation across currencies within a month (all currencies fall together in a crisis) is handled automatically, because each month gives one coefficient.
+
+**Key assumptions.** The monthly coefficients are draws around a common mean; their serial correlation is captured by the Newey-West lag.
+
+**Limitations.** With 9 to 21 currencies per month and up to 8 regressors, each monthly regression is noisy, and months with few currencies get the same weight as months with many. Estimated (rather than known) regressors are ignored. The method says nothing about whether a currency's signal predicts its own changes over time (see currency fixed effects below).
+
+## Two-way clustering, the wild cluster bootstrap with few clusters, and currency fixed effects (Stage 3, notebook 07)
+
+**Two-way clustering (Cameron, Gelbach and Miller 2011).** In a pooled panel regression the errors can be correlated across currencies in the same month and across months for the same currency. The two-way clustered covariance adds the one-way covariance clustered by currency and the one clustered by month, and subtracts the one clustered by their intersection (single observations), so nothing is counted twice. Each one-way part uses the factor $G/(G-1)\cdot(N-1)/(N-K)$.
+
+**The wild cluster bootstrap with few clusters.** Cluster-robust standard errors rely on many clusters; with 9 to 21 currencies they are too small and $t$-tests over-reject (Cameron, Gelbach and Miller 2008). The restricted wild cluster bootstrap re-estimates the null model (tested coefficient set to zero), then builds many artificial samples by multiplying each currency's residuals by one random weight and adding them back, and compares the actual cluster $t$-statistic with the distribution of the artificial ones. With very few clusters the two-point (Rademacher) weights give only $2^G$ distinct samples; Webb's six-point weights ($\pm\sqrt{1/2},\pm1,\pm\sqrt{3/2}$, each with probability 1/6; Webb 2023) give many more. Here: 999 draws, seed 20261220.
+
+**Currency fixed effects.** Adding one dummy per currency removes each currency's own average, so the coefficient uses only each currency's movement around its own mean. A signal can explain why some currencies are always riskier or always earn more (a persistent difference, e.g. TRY's permanently high carry and expensive crash protection) without saying anything about when a given currency will do better. If a result holds in Fama-MacBeth but not with currency fixed effects, it reflects such persistent differences, not timing.
+
+**Limitations.** Month and currency dummies use up many degrees of freedom; with currency fixed effects and persistent signals, the within-currency variation can be small, so the test loses power. Two-way clustered variances can be negative in small samples (then reported as missing).
+
+## Out-of-sample R², nested-model bias and the Clark-West test (Stage 3, notebook 06, decision D3.8)
+
+**Out-of-sample $R^2$.** $R^2_{OOS}=1-\sum(y-\hat y_A)^2/\sum(y-\hat y_C)^2$ compares the squared forecast errors of the augmented model A (control + feature) with those of the control model C, both re-estimated each month on an expanding window of past data only (Campbell and Thompson 2008 popularized this measure for return forecasts). Positive means the feature improved the forecasts.
+
+**Nested-model bias.** Model A contains model C plus one extra regressor. Even if the true coefficient is zero, A estimates it with noise, which adds noise to A's forecasts; so under the null A is expected to do slightly *worse* than C out of sample, and a plain comparison of mean squared errors is biased against the larger model.
+
+**Clark-West test (Clark and West 2007).** It corrects for that bias by adding back the squared difference between the two forecasts: $f_{t+1}=(y-\hat y_C)^2-[(y-\hat y_A)^2-(\hat y_C-\hat y_A)^2]$. The mean of $f$ is regressed on a constant with a Newey-West standard error, and the test is one-sided (A better than C).
+
+**Limitations.** The out-of-sample window is short (90 months, fewer for features that start late), so the test has low power. The expanding window treats every past month as equally relevant.
+
+## QLIKE and the lognormal correction (Stage 3, notebook 06)
+
+**What it is.** QLIKE is a loss function for variance forecasts: $L=RV^2/h-\log(RV^2/h)-1$, with $RV^2$ the realized variance and $h$ the forecast variance. It is zero for a perfect forecast and penalizes under-prediction of variance more than over-prediction. Patton (2011) shows that QLIKE and MSE (on variances) rank forecasts correctly even when the target is a noisy proxy such as RV.
+
+**Lognormal correction.** The HAR model forecasts $\log RV$. Exponentiating the forecast gives the median, not the mean, of RV. If the log forecast error is roughly normal with variance $s^2$, the mean of $RV^2=\exp(2\log RV)$ is $\exp(2\hat y+2s^2)$. The forecast variance is therefore $h=\exp(2\hat y+2\hat s^2)$, with $\hat s^2$ the residual variance of the training window.
+
+**Limitations.** Here QLIKE is descriptive only (no test). The correction assumes normal log errors; fat tails make it approximate.
+
+## Benjamini-Hochberg, Holm, and BH under correlated tests (Stage 3, notebooks 06 and 07, decision D3.9)
+
+**What it is.** When many hypotheses are tested, some small p-values appear by chance (5 in 100 at the 5% level). **Holm** (1979) controls the family-wise error rate, the probability of even one false rejection: sort the $m$ p-values, multiply the $k$-th smallest by $m-k+1$, and keep the running maximum. **Benjamini-Hochberg** (1995) controls the false discovery rate, the expected share of false rejections among the rejections: the $k$-th smallest p-value is multiplied by $m/k$ (with a running minimum from the top), giving a $q$-value. A test "survives" if $q\le0.05$.
+
+**Why it is used here.** Stage 3 runs 148 tests per time-series family and 24 or 27 per cross-sectional family. BH is the primary correction (D3.9): it is less strict than Holm and suits a search for a few true signals among many. Holm is reported as the strict robustness check.
+
+**BH under correlated tests.** BH is proven to control the false discovery rate for independent tests and for positively dependent ones (Benjamini and Yekutieli 2001). Many Stage 3 tests are positively correlated (the same feature across four overlapping portfolios; near-duplicate features such as the three JPM FX vol indices), which is the favourable case. But correlation also means that several survivors can be one signal counted several times, so the number of survivors overstates the number of independent findings; the notebooks check which survivors are highly correlated features.
+
+**Limitations.** The corrections treat each family separately; nothing corrects across families or across stages. The family definitions were fixed before running (D3.9).

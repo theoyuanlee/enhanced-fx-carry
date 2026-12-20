@@ -34,6 +34,11 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `data/processed/currency_returns_daily.parquet` | 03_vol_targeting_baseline | Stage 2+ (daily risk, Stage 3 targets, Stage 6) | required | D1.5 daily returns (spot change + carry accrual) with flags; `date` = day of realization; pre-evaluation only |
 | `data/processed/half_spreads_daily.parquet` | 04_transaction_costs (Step 4) | Stage 4+ (costs of every strategy) | required | daily quoted and effective log half-spreads per currency × component (`spot`, `points`, `forward`), with status, replacement reason and window (D2.4, P2.5); `date` = day of the quote; pre-evaluation only |
 | `data/processed/position_costs_monthly.parquet` | 04_transaction_costs (Step 6) | docs, Stage 4 (checks) | reference | D2.1 cost per held position of the 8 baselines; `date` = realization date $t+1$, `formation_date` = $t$ |
+| `data/processed/currency_risk_targets_monthly.parquet` | 05_targets_and_features | 07, Stage 4+ (currency risk targets) | required | log RV, downside semi-vol and monthly log return per currency; `date` = realization $t+1$; daily inputs after the D3.2 bad-print rule |
+| `data/processed/currency_har_regressors.parquet` | 05_targets_and_features | 07, Stage 4+ | required | currency HAR terms (log RV over 5, 21, 63 weekdays); `date` = formation $t$ |
+| `data/processed/option_signals_month_end.parquet` | 05_targets_and_features | 07, Stage 4+ (option signals) | required | ATM, aligned RR25, BF25, VRP at 1M and 3M on the FX source date (P3.6); `date` = formation $t$ |
+| `data/processed/macro_features_monthly.parquet` | 05_targets_and_features | 06, Stage 4+ (macro signals) | required | 29 D3.4 features plus AFD per universe, raw and rolling z-scores (min 24 and 12); `date` = formation $t$ |
+| `data/processed/portfolio_option_aggregates.parquet` | 05_targets_and_features | 06, Stage 4+ | required | long-minus-short spread and level of each option signal for the 4 unscaled baselines, z-scores, coverage (D3.5); `date` = formation $t$ |
 
 ## Tables (`outputs/tables/`)
 
@@ -97,6 +102,23 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `net_returns_monthly.csv` | 04_transaction_costs | Stage 4+ (net hurdles) | required | monthly gross, cost and net returns per universe × variant × scenario; `realization_date` |
 | `net_performance.csv` | 04_transaction_costs | Stage 4+ (net hurdles) | required | P1.3 metrics per universe × variant × sample × scenario × period, with mean cost and gross exposure |
 | `ewma_discovery.csv` | 03_vol_targeting_baseline | docs | reference | EWMA vs sample covariance, discovery only (P1.7) |
+| `bad_prints.csv` | 05_targets_and_features | docs | reference | the 6 D3.2 hits (4 known cases, PEN 2010-10-19, THB 2007-04-13) with $\hat\sigma$ and ratio |
+| `portfolio_risk_targets_monthly.csv` | 05_targets_and_features | 06, Stage 4+ (H5 risk targets) | required | two-day RV (primary), plain RV, downside semi-vol of the 4 unscaled baselines; `realization_date` |
+| `portfolio_har_regressors.csv` | 05_targets_and_features | 06, Stage 4+ | required | portfolio HAR terms (two-day and plain), D1.6 reference forecast, carry spread; `formation_date` |
+| `risk_target_summary.csv` | 05_targets_and_features | docs | reference | summary statistics of the RV targets by level and period |
+| `option_alignment_counts.csv` | 05_targets_and_features | docs | reference | option signals on the source date, on fallback days, missing (P3.6) |
+| `option_month_end_screen.csv` | 05_targets_and_features | docs | reference | per-currency range of the month-end option signals |
+| `portfolio_option_coverage.csv` | 05_targets_and_features | docs | reference | option coverage of each portfolio leg (D3.5) |
+| `macro_feature_summary.csv` | 05_targets_and_features | 06, Stage 4+ | required | feature list with tier, transformation, units, first dates, mechanism notes (D3.4) |
+| `macro_feature_correlations.csv` | 05_targets_and_features | 06 | reference | correlations of the 29 primary z24 features (discovery) |
+| `ts_insample_results.csv` | 06_timeseries_regressions | 07, Stage 4 (signal choice) | required | every in-sample time-series regression (888), with BH and Holm in the primary families |
+| `ts_oos_results.csv` | 06_timeseries_regressions | 07, Stage 4 | required | every out-of-sample comparison (296 + 8 reference rows): $R^2_{OOS}$, Clark-West, MSE, QLIKE |
+| `fm_results.csv` | 07_cross_sectional_regressions | Stage 4 (signal choice) | required | every Fama-MacBeth test (primary, rank, 3M, all-in, semi-vol), with BH and Holm in the primary families |
+| `fm_coefficients_monthly.csv` | 07_cross_sectional_regressions | docs, Stage 4 | reference | monthly cross-sectional coefficients of the 51 primary tests; `formation_date` = month of the cross-section |
+| `panel_results.csv` | 07_cross_sectional_regressions | docs | reference | panel OLS with month FE and with month + currency FE; two-way clustered se, wild cluster bootstrap p |
+| `fm_reference_carry_slope.csv` | 07_cross_sectional_regressions | docs | reference | classic carry slope on the full G10, EM and Combined universes |
+| `stage3_hypothesis_summary.csv` | 07_cross_sectional_regressions | Stage 4, docs | required | D3.11 gate table: H1, H2, H3-CS, H3-TS side by side |
+| `test_log.csv` | 06_timeseries_regressions, 07_cross_sectional_regressions | Stage 4+ (running test count) | required | one row per Stage 3 test (D3.9), including robustness, secondary and reference rows; run 06 before 07 |
 
 ## Figures (`outputs/figures/`)
 
@@ -126,6 +148,13 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `04_half_spreads_over_time.png` | 04_transaction_costs (Step 5) | reference | monthly G10 vs EM effective half-spreads, spot and 1M forward, D1.10 episodes shaded |
 | `04_gross_vs_net_cumulative.png` | 04_transaction_costs (Step 7) | reference | additive cumulative gross and net (D2.1, 1x) returns, 8 baselines, realization-dated |
 | `04_cost_by_currency.png` | 04_transaction_costs (Step 9) | reference | annualized D2.1 cost contribution of the top 12 currencies per universe (unscaled, discovery) |
+| `05_portfolio_risk_targets.png` | 05_targets_and_features | reference | two-day vs plain RV of the 4 unscaled baselines over time |
+| `05_macro_feature_correlations.png` | 05_targets_and_features | reference | correlation heatmap of the 29 primary features (discovery) |
+| `06_insample_t_heatmap.png` | 06_timeseries_regressions | reference | in-sample t of each feature × portfolio, H2 and H3 |
+| `06_oos_r2_heatmap.png` | 06_timeseries_regressions | reference | out-of-sample $R^2$ of each feature × portfolio, H2 and H3 |
+| `06_pvalue_histograms.png` | 06_timeseries_regressions | reference | distribution of p-values in each of the 4 time-series families |
+| `07_fm_t_heatmap.png` | 07_cross_sectional_regressions | reference | Fama-MacBeth t of each specification × group, H1 and H3-CS |
+| `07_fm_cumulative_coefficients.png` | 07_cross_sectional_regressions | reference | cumulative monthly coefficients of the 4 signals, Pooled, H1 (a) and H3 (a) |
 
 ## Summaries and documents
 
@@ -134,10 +163,11 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review, with a Revision 1 section |
 | `outputs/stage_1_summary.md` | Stage 1 | reference | stage summary for review, with a proposed Stage 1 decision-log entry |
 | `outputs/stage_2_summary.md` | Stage 2 | reference | stage summary for review, with the "Stopped at D2.4" record, Theo's ILS decision and a proposed Stage 2 decision-log entry |
+| `outputs/stage_3_summary.md` | Stage 3 | reference | stage summary for review, with the hypothesis summary table and a proposed Stage 3 decision-log entry |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED; Stage 2 results, D2.7 to D2.12 (incl. D2.10: D2.1 at 0.5x primary, D2.2 at 1x alongside, D2.1 at 1x upper bound) and the D1.14 correction (6 of 9 early exits hit a held position) recorded by Theo; Stage 3 decisions D3.1 to D3.12 LOCKED |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
-| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10) | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -178,3 +208,8 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-20 | `notebooks/02_baseline_carry.ipynb` | Stage 3 housekeeping (H3): one sentence in Step 3 on the D1.14 correction (markdown only, not rerun) |
 | 2026-12-19 | `docs/methods_notes.md`, `docs/data_dictionary.md`, `README.md` | Stage 2: methods entries on the full-round-trip convention, FX swaps and NDF settlement, backward-looking replacement, multipliers and break-even; data dictionary Section 10 completed (panels, tables, 2016 quote break); README notebook table updated |
 | 2026-12-19 | `outputs/stage_2_summary.md` | Stage 2: rewritten from the "Stopped at D2.4" report into the full stage summary |
+| 2026-12-20 | `src/data.py`, `src/metrics.py`, `src/signals.py`, `src/stats.py`, `requirements.txt` | Stage 3 (Part A): bad-print rule, risk measures, z-scores and ranks, option signals, HAR regressors, regressions (OLS, Newey-West, Fama-MacBeth, two-way clustering, wild cluster bootstrap), out-of-sample tests, BH and Holm, the predictor-target pairing; existing functions unchanged; `statsmodels`, `scipy`, `patsy` pinned (statsmodels used only in sanity checks) |
+| 2026-12-20 | Stage 3 notebook 05 outputs (5 processed panels, 9 tables, 2 figures listed above); `docs/outline.md` | new (Stage 3, notebook 05); outline Stage 3 notebook list updated for the rename to `05_targets_and_features` (P3.1) |
+| 2026-12-20 | `ts_insample_results.csv`, `ts_oos_results.csv`, `test_log.csv`, `06_*.png` | new (Stage 3, notebook 06) |
+| 2026-12-20 | `fm_results.csv`, `fm_coefficients_monthly.csv`, `panel_results.csv`, `fm_reference_carry_slope.csv`, `stage3_hypothesis_summary.csv`, `07_*.png`; `test_log.csv` | new (Stage 3, notebook 07); notebook 07 rows appended to the test log after the notebook 06 rows |
+| 2026-12-20 | `docs/methods_notes.md`, `docs/data_dictionary.md`, `README.md` | Stage 3: methods entries (RV and two-day estimator, bad-print rule, HAR, rolling and cross-sectional z-scores, VRP, AFD, option aggregates, Newey-West, Fama-MacBeth, clustering and the wild bootstrap, out-of-sample tests, QLIKE, BH and Holm); data dictionary Section 11; README notebook table and status |
