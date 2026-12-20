@@ -1051,3 +1051,147 @@ Rank and z-score carry slopes use one class per universe. In Combined, G10 and E
 **Hedging overlay (Claude, not in the outline).** Stable same-month exposures (D3.20) combined with unpredictable shocks suggest hedging as a separate route to risk control, alongside timing. To be discussed with the Stage 4 design choices.
 
 **Test count.** No new strategy variants; the running total stays at 50.
+
+## Stage 4: Signal to strategy
+
+**Date:** design choices D4.1 to D4.14 proposed by Claude and agreed by Theo on 2026-12-20, before the Stage 4 prompt was written. Theo accepted every proposal unchanged, including the trigger grid (D4.5), the deferral of the hedging overlay (D4.6) and the claim rule (D4.10).
+
+### Decisions and reasons
+
+#### D4.1 Scope: one change per variant; candidates not run (LOCKED)
+
+- **One change per variant.** Every Stage 4 variant changes exactly one thing relative to a Stage 1 baseline (the ranking, the within-leg weights, or the portfolio scale). No combinations are run in Stage 4. Reason: the gate asks how much each channel adds beyond the baselines, which requires clean attribution.
+- **Not run, and not logged as variants** (reason: Stage 3 found no return predictability, D3.23; the outline makes return-based scaling conditional on predictability, and the same condition is applied to ranking):
+  - ranking on a composite of carry and a Stage 3 return forecast;
+  - exposure scaling by a return forecast;
+  - the single H2-OOS survivor (EM option ATM spread), as already decided in D3.23.
+
+#### D4.2 H4, ranking channel: pre-registered candidates (LOCKED)
+
+All are unscaled, long top $k$ / short bottom $k$, equal weights, with the D1.2 $k$ of the universe. Only the ranking score changes.
+
+| ID tag | Score at month-end $t$ | Universes | Mechanism |
+|---|---|---|---|
+| R1 (risk-adjusted carry, RV) | $c_{i,t} / \hat\sigma^{RV}_{i,t}$, with $\hat\sigma^{RV}$ the currency's own plain RV over the 63 weekdays ending at $t$ | G10, EM, Combined, Options | ex-ante: carry per unit of own risk |
+| R2 (risk-adjusted carry, ATM) | $c_{i,t} / \hat\sigma^{ATM}_{i,t}$, with $\hat\sigma^{ATM}$ the 1M ATM implied vol on the FX source date | G10, Options | ex-ante: as R1, with the forecast Stage 3 supports (H3-CS) |
+| R3 (skew-penalized) | $z(c)_{i,t} - z(RR25)_{i,t}$, equal weights, cross-sectional z-scores within the ranking universe (one class, as in D3.25) | G10, Options | ex-ante: risk reversals price crash risk (Brunnermeier, Nagel and Pedersen 2008) |
+
+- **Standard or not.** Pure carry ranking is the academic standard. Carry-to-risk ranking (R1, R2) is common in practice; its exact form here is Claude's choice. The equal-weight composite in R3 is Claude's choice.
+- **R3 is kept as a pre-registered test of the null.** Stage 3 found no return information in RR (H1), but the outline listed this candidate in advance, and outline principle 5 requires symmetric treatment.
+
+#### D4.3 H5, portfolio scaling: pre-registered candidates (LOCKED)
+
+All scale the D1.2 unscaled baseline weights, $w^{s}_{t} = s_t w_t$, with $s_t = \min(\sigma^*/\hat\sigma_t, 2)$ as in D1.6. Only the forecast $\hat\sigma_t$ changes.
+
+| ID tag | Forecast $\hat\sigma_t$ | Universes | Mechanism |
+|---|---|---|---|
+| S1 (fitted HAR) | HAR in logs (D3.3, plain RV, D3.17) on the current-weight pseudo-portfolio, re-estimated on an expanding window with at least 60 training months (as in D3.8) | G10, EM, Combined, Options | ex-ante: volatility persistence; supported by D3.23 (HAR beats D1.6 out of sample in all four portfolios) |
+| S2 (fixed HAR-style) | $\exp\big(\tfrac13(\log RV^w_t + \log RV^m_t + \log RV^q_t)\big)$, no estimation | G10, EM, Combined, Options | ex-ante: as S1, without estimation, so that the sample includes the GFC (D4.7) |
+| S3 (ATM portfolio vol) | $\sqrt{w_t^\top D_t R_t D_t w_t}$, with $D_t$ the diagonal matrix of 1M ATM implied vols and $R_t$ the 63-weekday sample correlation matrix of daily currency returns | G10, Options | ex-ante: implied vol forecasts future vol (Jorion 1995); weak Stage 3 support at the portfolio level only lowers expectations (D3.23) |
+
+- **Standard or not.** HAR is the standard risk benchmark (Corsi 2009), and vol targeting is standard (Moreira and Muir 2017; Barroso and Santa-Clara 2015). Combining implied vols with historical correlations is a common approximation, because implied correlations are not available. The equal-weight HAR-style combination (S2) is Claude's choice.
+
+#### D4.4 H5, within-leg weighting: pre-registered candidates (LOCKED)
+
+The baseline selects the currencies (unchanged carry ranking). Within each leg, weights are proportional to $1/\hat\sigma_{i,t}$ and normalized so that each leg's absolute weights sum to 1 (gross exposure 2, as in the baseline). Unscaled.
+
+| ID tag | $\hat\sigma_{i,t}$ | Universes |
+|---|---|---|
+| W1 (inverse RV) | own plain RV over 63 weekdays (as R1) | G10, EM, Combined, Options |
+| W2 (inverse ATM) | 1M ATM implied vol (as R2) | G10, Options |
+
+- **Mechanism:** ex-ante. W2 is the strategy form of the H3-CS result (ATM predicts which currencies will be riskier, beyond HAR, D3.23). W1 is its control: whether ATM adds anything over realized vol.
+- **Standard or not.** Inverse-vol weighting ("naive risk parity") is common practice. The $1/\sigma^2$ alternative is not used.
+
+#### D4.5 H5, macro-trigger overlays: pre-registered set plus a logged grid (LOCKED)
+
+- **Rule (pre-registered).** On the unscaled baseline: $s_t = 0.5$ if the feature's rolling z-score (z24, D3.4) is beyond 1 in the stress direction at $t$, otherwise $s_t = 1$.
+- **Features and stress direction:** VIX (high), JPM Global FX vol (high), EMBI spread (high), BFCI `us_fci` (low), MSCI World drawdown (low). Five features × four universes = 20 variants.
+- **Why these five.** One representative of each idea group that appeared in Stage 3 (implied volatility, financial conditions, market falls, EM credit stress), with VIX as the outline's canonical indicator. The mechanism is ex-ante (carry unwinds when risk appetite falls). **Transparency note:** the grouping into ideas was informed by the Stage 3 two-day survivors; this is stated in each `mechanism_note`.
+- **Grid (exploration, discovery only).** For each of the 20 feature-universe pairs, thresholds {0.5, 1.0, 1.5, 2.0} × reduced scale {0, 0.5}. The cell (1.0, 0.5) is the pre-registered variant, so the grid adds 7 × 20 = 140 variants, logged with `origin = grid`. The whole grid is reported (outline 5.5), not the best cell.
+- **Standard or not.** No literature standard; the rule, threshold and scale are Claude's choice. The grid exists because the single threshold is arbitrary.
+
+#### D4.6 Hedging overlay: deferred (LOCKED)
+
+Not part of Stage 4. Recorded as an optional extension after Stage 6. Reasons: it needs excess returns and costs of non-FX instruments (for example equity index futures), which the cost model D2.1 to D2.10 does not cover, and a rolling hedge-ratio estimate, which is a separate research question.
+
+#### D4.7 Real-time estimation and comparison samples (LOCKED)
+
+- **S1** uses an expanding window with at least 60 training months, as in D3.8. The portfolio HAR terms are complete from formation 2007-04-30, so the first forecast is expected at formation 2012-04-30 (first return May 2012), possibly a month later in EM and Combined, where one CNH month is missing (D3.14).
+- **S2** needs no estimation and starts with D1.6 (formation 2007-04-30, first return 2007-05).
+- **Comparison months.** Every variant is compared with each baseline on exactly the same realization months (the intersection of the two series). Two tables are reported:
+  - each variant against the baselines on its own available months;
+  - all pre-registered variants on a common sample that starts at the latest first realization month among them (expected 2012-05).
+- **Macro triggers** use z24 (D3.4 primary). No z12 version is run.
+- **Rejected:** a shorter minimum window for S1 (it would still exclude the GFC and adds a choice).
+
+#### D4.8 Coverage of ATM-based variants (LOCKED)
+
+- R2, R3, S3 and W2 run on **G10 and Options only**, where every member has options. No hybrid (ATM where available, realized vol otherwise) is built for EM or Combined.
+- **Reason.** ATM contains the variance risk premium, so it sits above realized vol on average. Mixing implied and realized vols in one cross-section or one portfolio would systematically underweight the currencies with options, for a reason that has nothing to do with risk. The Options universe contains 12 EM currencies, so EM option information is still tested.
+- **Robustness.** These four variants are also run on Options with $k$ = 5 and 7 (handoff; D1.3 zig-zag), compared with the unscaled Options baseline of the same $k$. These rows are outside the test families.
+
+#### D4.9 Metrics, matched-volatility reporting and tests (LOCKED)
+
+- **Metrics for every variant and baseline:** annualized return, volatility, Sharpe ratio with its standard error, maximum drawdown, ES95, skewness, worst month, two-way turnover, mean gross exposure and mean scale. Cost scenarios per D2.10: D2.1 at 0.5x (primary), D2.2 at 1x, D2.1 at 1x (upper bound). Discovery and validation are reported separately.
+- **Matched-volatility reporting.** For each comparison pair and period, the strategy's return series is multiplied by the constant that makes its realized volatility equal to the baseline's over the same months; maximum drawdown and ES are then compared. Both cost models are linear in the weights, so this is exactly equivalent to scaling the positions. It is a reporting device, not a trading rule; native (unmatched) numbers are reported as well. Standard practice in the volatility-managed literature (Moreira and Muir 2017 choose the scaling constant ex post to match unconditional volatility). Caveat recorded: Cederburg, O'Doherty, Wang and Yan (2020) find that most of the advantage of volatility-managed portfolios disappears in real-time implementation.
+- **Sharpe difference test:** Ledoit and Wolf (2008), studentized circular block bootstrap (the test named in outline 5.4; standard).
+- **Tail-risk test:** paired circular block bootstrap of the difference in ES95 at matched volatility, with a p-value and a 90% interval. The difference in maximum drawdown at matched volatility is reported with its interval, as information.
+- **Where tests run.** Tests use discovery months. Validation (36 months) is reported with point estimates and signs only.
+
+#### D4.10 Claim rule (LOCKED)
+
+- **H4, Sharpe improvement:** the variant's net Sharpe ratio exceeds the unscaled baseline's with BH $q \le 0.05$ in its family ($q \le 0.10$ also reported).
+- **H5, two separate claims, each against both baselines (unscaled and vol-targeted):**
+  - **Sharpe improvement:** as for H4, in the H5-SR-U and H5-SR-V families.
+  - **Tail-risk improvement at equal volatility:** ES95 at matched volatility is better (less negative) with BH $q \le 0.05$ in the H5-ES-U and H5-ES-V families, and the Sharpe point estimate is not lower than either baseline's.
+- **Cost rule (D2.10).** Every condition must hold under both D2.1 at 0.5x and D2.2 at 1x. Otherwise the result is reported as cost-dependent.
+- **Verdict labels:**
+  - **supported:** the condition holds on discovery and the validation point estimates have the same sign (under both cost models, against every required baseline);
+  - **discovery only:** the condition holds on discovery, but validation disagrees;
+  - **not supported:** otherwise.
+- **Expectation recorded in advance.** With Sharpe standard errors of about 0.30 (D3.23), no variant may pass. Null results are reported as findings (outline principle 5).
+
+#### D4.11 Variant logging, test families and the deflated Sharpe ratio (LOCKED)
+
+- **Variant log.** Every variant goes into `variant_log.csv` with ID `S4-nnn`, `origin` (`pre-registered` or `grid`) and `mechanism`. Logged net metrics use D2.1 at 0.5x (D2.10).
+- **Test results** go into a new table `outputs/tables/strategy_tests.csv`. `test_log.csv` stays reserved for regressions (D3.9).
+- **Families.** BH is computed within each family and separately for each of the two decision cost scenarios (D2.1 at 0.5x, D2.2 at 1x).
+
+| Family | Content | Tests per scenario |
+|---|---|---|
+| H4-SR | H4 variants against the unscaled baseline, Sharpe difference | 8 |
+| H5-SR-U | H5 variants against the unscaled baseline, Sharpe difference | 36 |
+| H5-SR-V | H5 variants against the vol-targeted baseline, Sharpe difference | 36 |
+| H5-ES-U | H5 variants against the unscaled baseline, ES95 difference at matched vol | 36 |
+| H5-ES-V | H5 variants against the vol-targeted baseline, ES95 difference at matched vol | 36 |
+| H5-GRID-SR, H5-GRID-ES | the 160 grid cells (including the 20 pre-registered cells) against the unscaled baseline, discovery | 160 each |
+
+- The $k$ = 5 and 7 robustness rows are outside the families.
+- **Deflated Sharpe ratio** (Bailey and López de Prado 2014): computed for every Stage 4 variant as information, with the number of trials equal to the running total of `variant_log.csv`. Its formal use is at the Stage 7 freeze.
+- **Expected count:** 44 pre-registered + 8 robustness + 140 grid = 192 new variants; running total 242.
+
+#### D4.12 Scaling mechanics (LOCKED)
+
+- $\sigma^*$: the D1.6 value of each universe for every scaled variant (no new full-sample statistic). Cap 2. Monthly rebalancing at the D1.4 month-end.
+- Triggers: $s_t \in \{0.5, 1\}$; the grid also uses 0.
+- Within-leg weights (W1, W2): each leg's absolute weights sum to 1.
+- Costs: the scaled or reweighted weights enter both cost functions directly.
+- New forecasts use daily returns after the D3.2 bad-print rule. The D1.6 baseline itself is unchanged.
+
+#### D4.13 D3.26 dollar-neutral tail: definition confirmed (LOCKED)
+
+As proposed in D3.26: the currency return minus the within-month mean of its class (G10 or EM) over the class members that have a return; the tail is the currency's own lower 10% of that series over discovery, with the D3.24 membership rule; the nine H3-CS specifications are re-estimated in each of the three groups (27 tests, family `none`). Run in notebook 07 as Stage 4 housekeeping, with a regression check that every other Stage 3 and 3b row is unchanged.
+
+#### D4.14 Role and layout of Stage 4 (LOCKED)
+
+- Stage 4 reports; it does not freeze the Stage 7 primary set. The stage summary lists possible candidates. The freeze happens before Stage 7 (outline 5.5).
+- The D1.8 robustness checks (MYR, PEN, CHF floor) are not rerun for Stage 4 variants.
+- One notebook, `08_signal_to_strategy.ipynb`, with an H4 part and an H5 part. Shared code (strategy wrapper, cost helper, matched-volatility scaling, Ledoit-Wolf test, block bootstrap, deflated Sharpe ratio) goes in `src/`.
+
+### Open issues / revisit later
+
+- **Hedging overlay** (D4.6): optional extension after Stage 6.
+- **Stage 6 and Stage 7 reminders** are unchanged (see the Stage 2 and Stage 3 open issues and `docs/handoff_notes.md`).
+
+**Variants added to log:** to be filled after the run (expected 192; running total 242).
