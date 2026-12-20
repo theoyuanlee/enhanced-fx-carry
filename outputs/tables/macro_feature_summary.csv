@@ -1,33 +1,33 @@
-feature,tier,source_column,transformation,units,first_raw,first_z_min24,first_z_min12,disc_mean,disc_sd,disc_min,disc_max,mechanism_note
-vix,core,vix,level,vol points,2007-01-31,2008-12-31,2007-12-31,19.873722627737227,8.840293198433164,9.51,59.89,"global risk aversion; carry unwinds when it is high (Brunnermeier, Nagel and Pedersen 2008)"
-move,core,move,level,bp of normal vol,2007-01-31,2008-12-31,2007-12-31,87.41831751824817,34.36475177981815,46.5962,214.0,"US rates uncertainty, funding risk"
-jpm_fx_vol_global,core,jpm_fx_vol_global,level,vol points,2007-01-31,2008-12-31,2007-12-31,10.415109489051094,3.1250877909523274,5.52,24.7,"FX volatility risk; carry loses when global FX vol rises (Menkhoff, Sarno, Schmeling and Schrimpf 2012, JF)"
-jpm_fx_vol_g7,core,jpm_fx_vol_g7,level,vol points,2007-01-31,2008-12-31,2007-12-31,10.319051094890511,2.931507061526866,5.4,23.03,"same, developed-market FX"
-jpm_fx_vol_em,core,jpm_fx_vol_em,level,vol points,2007-01-31,2008-12-31,2007-12-31,10.553284671532847,3.6117761048549983,5.91,25.86,"same, EM FX"
-us_fci,core,us_fci,level,index (sd units),2007-01-31,2008-12-31,2007-12-31,-0.7161605839416058,1.8858606329642607,-9.511,1.109,financial conditions and funding constraints
-embi_spread,core,embi_global_spread_bp,level,bp,2007-01-31,2008-12-31,2007-12-31,351.55291970802926,99.66859168942742,154.86,747.74,"EM sovereign stress, EM currency crash risk"
-ust_2s10s,core,ust_2s10s_bp,level,bp,2007-01-31,2008-12-31,2007-12-31,158.79350364963503,73.51934591838076,-10.847,280.778,US cycle and monetary stance
-afd_G10,core,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.00033960161561848146,0.000809557339392697,-0.0015401296785798226,0.0019252656086159571,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
-afd_EM,core,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.0028873947769909674,0.0008995747647589743,0.0011168168071036579,0.007099395315333976,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
-afd_Combined,core,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.002017608677637723,0.0007547416735536199,0.0003994154010554829,0.004953476728333361,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
-afd_Options,core,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.0018810400049431562,0.0007305089617531943,0.000284152749057767,0.004327743535851673,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
-dxy_ret,core,dxy,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0007730668120886695,0.02446988260595781,-0.06425649568881386,0.07496800327389419,dollar strength and funding stress
-msci_world_ret,core,msci_world,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.002448101399994825,0.04619794576966533,-0.21127078876365246,0.10349344503568325,global risk appetite
-msci_em_ret,core,msci_em,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0016005870210460665,0.06606090996474726,-0.3215783657528428,0.154066608444138,EM risk appetite
-bcom_ret,core,bcom,1M return,log return,2007-02-28,2009-01-30,2008-01-31,-0.004447223914200591,0.05016600674818357,-0.24003683564649148,0.12211313366842358,"commodity terms of trade, global growth"
-msci_world_dd,core,msci_world,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.0929026127329464,0.14535629718920054,-0.7316576864268605,0.0,state of market stress
-msci_em_dd,core,msci_em,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.1461275086333117,0.18953831203710855,-0.9174756894584242,0.0,state of EM stress
-spx_ret,extended,spx,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.004645452784054469,0.04275380656864492,-0.18563648644598718,0.1023065916505903,US equity risk appetite
-ndx_ret,extended,ndx,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.009983830425644187,0.05079468936335892,-0.1778752501401355,0.12264018600204629,growth and tech risk appetite
-rty_ret,extended,rty,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.005246188102538988,0.055996538782767794,-0.23451154576430966,0.14263915397609495,"small-cap, domestic risk appetite"
-spx_dd,extended,spx,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.07788631646511299,0.13078985350817612,-0.6630773579467144,0.0,US market stress
-ndx_dd,extended,ndx,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.07816676991559801,0.12724505607962475,-0.6096918070006501,0.0,growth-equity stress
-rty_dd,extended,rty,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.09995853433772711,0.1301897899689039,-0.6739861205045088,0.0,small-cap stress
-wti_ret,extended,wti_front,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0010473203017874859,0.093494346549342,-0.39484011625637994,0.26016490531149694,"oil terms of trade (NOK, CAD, MXN, COP)"
-brent_ret,extended,brent_front,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0022161341880907134,0.09001726287544413,-0.407402401602166,0.25445908496037806,"same, global oil benchmark"
-copper_ret,extended,copper_front,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.001225395217371456,0.08150295345056174,-0.4536736422213101,0.1895583051923282,global industrial growth
-gold_ret,extended,gold_spot,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.005052127729195029,0.053013873587098206,-0.18500038132341867,0.12233927082903318,safe-haven demand
-us_cpi_yoy,extended,us_cpi_yoy,level,% (D0.9 lag),2007-02-28,2009-01-30,2008-01-31,1.8205882352941174,1.3886907048145545,-2.1,5.6,"US inflation, Fed path, dollar"
-us_m2_yoy,extended,us_m2_yoy,level,% (D0.9 lag),2007-02-28,2009-01-30,2008-01-31,6.349264705882353,1.8508054832475431,1.6,10.3,dollar liquidity
-ust_2y_chg,extended,ust_2y,1M change,pp,2007-02-28,2009-01-30,2008-01-31,-0.01830220588235294,0.2010551564149101,-0.9537,0.6712999999999998,US policy-expectation shocks
-ust_10y_chg,extended,ust_10y,1M change,pp,2007-02-28,2009-01-30,2008-01-31,-0.01433382352941176,0.24998298437518537,-1.033,0.6390000000000002,global duration repricing
+feature,source_column,transformation,units,first_raw,first_z_min24,first_z_min12,disc_mean,disc_sd,disc_min,disc_max,mechanism_note
+vix,vix,level,vol points,2007-01-31,2008-12-31,2007-12-31,19.873722627737227,8.840293198433164,9.51,59.89,"global risk aversion; carry unwinds when it is high (Brunnermeier, Nagel and Pedersen 2008)"
+move,move,level,bp of normal vol,2007-01-31,2008-12-31,2007-12-31,87.41831751824817,34.36475177981815,46.5962,214.0,"US rates uncertainty, funding risk"
+jpm_fx_vol_global,jpm_fx_vol_global,level,vol points,2007-01-31,2008-12-31,2007-12-31,10.415109489051094,3.1250877909523274,5.52,24.7,"FX volatility risk; carry loses when global FX vol rises (Menkhoff, Sarno, Schmeling and Schrimpf 2012, JF)"
+jpm_fx_vol_g7,jpm_fx_vol_g7,level,vol points,2007-01-31,2008-12-31,2007-12-31,10.319051094890511,2.931507061526866,5.4,23.03,"same, developed-market FX"
+jpm_fx_vol_em,jpm_fx_vol_em,level,vol points,2007-01-31,2008-12-31,2007-12-31,10.553284671532847,3.6117761048549983,5.91,25.86,"same, EM FX"
+us_fci,us_fci,level,index (sd units),2007-01-31,2008-12-31,2007-12-31,-0.7161605839416058,1.8858606329642607,-9.511,1.109,financial conditions and funding constraints
+embi_spread,embi_global_spread_bp,level,bp,2007-01-31,2008-12-31,2007-12-31,351.55291970802926,99.66859168942742,154.86,747.74,"EM sovereign stress, EM currency crash risk"
+ust_2s10s,ust_2s10s_bp,level,bp,2007-01-31,2008-12-31,2007-12-31,158.79350364963503,73.51934591838076,-10.847,280.778,US cycle and monetary stance
+afd_G10,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.00033960161561848146,0.000809557339392697,-0.0015401296785798226,0.0019252656086159571,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
+afd_EM,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.0028873947769909674,0.0008995747647589743,0.0011168168071036579,0.007099395315333976,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
+afd_Combined,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.002017608677637723,0.0007547416735536199,0.0003994154010554829,0.004953476728333361,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
+afd_Options,carry (universe members),level,monthly log carry,2007-01-31,2008-12-31,2007-12-31,0.0018810400049431562,0.0007305089617531943,0.000284152749057767,0.004327743535851673,"average forward discount predicts dollar returns (Lustig, Roussanov and Verdelhan 2014)"
+dxy_ret,dxy,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0007730668120886695,0.02446988260595781,-0.06425649568881386,0.07496800327389419,dollar strength and funding stress
+msci_world_ret,msci_world,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.002448101399994825,0.04619794576966533,-0.21127078876365246,0.10349344503568325,global risk appetite
+msci_em_ret,msci_em,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0016005870210460665,0.06606090996474726,-0.3215783657528428,0.154066608444138,EM risk appetite
+bcom_ret,bcom,1M return,log return,2007-02-28,2009-01-30,2008-01-31,-0.004447223914200591,0.05016600674818357,-0.24003683564649148,0.12211313366842358,"commodity terms of trade, global growth"
+msci_world_dd,msci_world,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.0929026127329464,0.14535629718920054,-0.7316576864268605,0.0,state of market stress
+msci_em_dd,msci_em,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.1461275086333117,0.18953831203710855,-0.9174756894584242,0.0,state of EM stress
+spx_ret,spx,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.004645452784054469,0.04275380656864492,-0.18563648644598718,0.1023065916505903,US equity risk appetite
+ndx_ret,ndx,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.009983830425644187,0.05079468936335892,-0.1778752501401355,0.12264018600204629,growth and tech risk appetite
+rty_ret,rty,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.005246188102538988,0.055996538782767794,-0.23451154576430966,0.14263915397609495,"small-cap, domestic risk appetite"
+spx_dd,spx,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.07788631646511299,0.13078985350817612,-0.6630773579467144,0.0,US market stress
+ndx_dd,ndx,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.07816676991559801,0.12724505607962475,-0.6096918070006501,0.0,growth-equity stress
+rty_dd,rty,drawdown,log points,2007-10-31,2009-09-30,2008-09-30,-0.09995853433772711,0.1301897899689039,-0.6739861205045088,0.0,small-cap stress
+wti_ret,wti_front,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0010473203017874859,0.093494346549342,-0.39484011625637994,0.26016490531149694,"oil terms of trade (NOK, CAD, MXN, COP)"
+brent_ret,brent_front,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.0022161341880907134,0.09001726287544413,-0.407402401602166,0.25445908496037806,"same, global oil benchmark"
+copper_ret,copper_front,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.001225395217371456,0.08150295345056174,-0.4536736422213101,0.1895583051923282,global industrial growth
+gold_ret,gold_spot,1M return,log return,2007-02-28,2009-01-30,2008-01-31,0.005052127729195029,0.053013873587098206,-0.18500038132341867,0.12233927082903318,safe-haven demand
+us_cpi_yoy,us_cpi_yoy,level,% (D0.9 lag),2007-02-28,2009-01-30,2008-01-31,1.8205882352941174,1.3886907048145545,-2.1,5.6,"US inflation, Fed path, dollar"
+us_m2_yoy,us_m2_yoy,level,% (D0.9 lag),2007-02-28,2009-01-30,2008-01-31,6.349264705882353,1.8508054832475431,1.6,10.3,dollar liquidity
+ust_2y_chg,ust_2y,1M change,pp,2007-02-28,2009-01-30,2008-01-31,-0.01830220588235294,0.2010551564149101,-0.9537,0.6712999999999998,US policy-expectation shocks
+ust_10y_chg,ust_10y,1M change,pp,2007-02-28,2009-01-30,2008-01-31,-0.01433382352941176,0.24998298437518537,-1.033,0.6390000000000002,global duration repricing
