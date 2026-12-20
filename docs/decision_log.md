@@ -826,3 +826,136 @@ The Stage 2 prompt fixed details that D2.1 to D2.6 left open, labelled [P2.n]. T
 - Methods notes on the 0.5x convention.
 - D1.14 text correction: one sentence in notebook 02 Step 3 (markdown only, no rerun).
 - Artifact registry update.
+
+### Stage 3 results and review (2026-12-20)
+
+#### What was done
+
+**Notebook 05: targets and features**
+- bad-print rule
+- currency and portfolio RV targets
+- HAR terms
+- option signals and portfolio aggregates
+- 29 macro features
+
+**Notebook 06: time-series tests, H2 and H3**
+- 37 features × 4 portfolios
+- in-sample with Newey-West standard errors
+- out-of-sample with Clark-West tests
+
+**Notebook 07: cross-sectional tests, H1 and H3-CS**
+- Fama-MacBeth with panel robustness
+- summary table
+
+1,589 tests are logged. Full report: `outputs/stage_3_summary.md`.
+
+#### Key results
+
+**Returns (H1, H2): null.**
+- No test survives BH in H1 (0 of 24) or H2 (0 of 148).
+- The few leads reverse in validation, including the carry × option interactions.
+
+**Currency-level risk (H3-CS): robust.**
+- ATM vol and VRP predict next-month RV beyond HAR in every group.
+- This holds under ranks, the 3M tenor, currency fixed effects and the wild bootstrap. 17 of 27 tests survive.
+- This is a cross-sectional result. Month standardization and month fixed effects remove the common time component, so it does not on its own support time-series exposure scaling.
+
+**Portfolio-level risk (H3-TS): weak.**
+- In-sample, 23 of 148 tests survive on the two-day target and none on plain RV.
+- Out-of-sample, none survives. The best out-of-sample R² over HAR is about 0.06.
+- Survivors largely lose significance on downside semi-vol (3 of 23).
+
+**Persistence of portfolio RV.**
+- For EM, Combined and Options, the correlation with last quarter's RV is weak. It is about 0.55 in 2007–2013, falls to 0.16–0.25 in validation, and stays near 0.5 for G10.
+- HAR beats the historical mean by only 4–7% out-of-sample for these portfolios.
+- G10's HAR out-of-sample R² of 0.48 is largely due to a historical-mean benchmark biased upward by 2008.
+
+#### D3.13 Bad prints (LOCKED; Theo)
+
+Six hits were found:
+- the four known cases;
+- PEN 2010-10-19;
+- THB 2007-04-13.
+
+All six are treated as bad prints. None falls on a source date.
+
+#### D3.14 Late out-of-sample starts (LOCKED)
+
+Models that cannot start by 2013-12 use their own window to 2021-06 and are flagged `starts_late`. This applies to 212 of 296 models, mostly one or two months late.
+
+#### D3.15 Singular rank cross-sections (LOCKED)
+
+In the rank robustness, a cross-section where two regressors have identical rank orderings is skipped and counted. There are 98 such cross-sections.
+
+#### D3.16 Pooled standardization (LOCKED)
+
+Within-class z-scores in the Pooled group are not a pure rescaling of the controls. The coefficient invariance therefore holds exactly only in G10 and EM-options. This is a property of D3.6.
+
+#### D3.17 Primary portfolio risk target: plain RV (LOCKED; Theo; supersedes the portfolio part of D3.1)
+
+Portfolio targets and portfolio HAR terms use plain daily RV. The two-day subsampled estimator becomes robustness.
+
+Reasons:
+- The asynchrony the two-day estimator was meant to absorb is not visible: two-day/plain variance ratios are about 0.98–0.99.
+- The two-day estimator is noisier, with lower persistence than plain RV.
+- Plain RV is the FX carry literature standard. It also matches D1.6 and the currency targets.
+- Theo approved D3.1 without knowing the estimator was non-standard. Claude's proposal had overstated its support.
+
+Recorded caveats:
+- The switch was made after Stage 3 results were seen.
+- It weakens the risk evidence, from 23 in-sample survivors to 0.
+- Both versions are reported.
+
+#### D3.18 No feature tiers (LOCKED; Theo; amends D3.4 and D3.9)
+
+All 29 macro features are treated alike. Core and extended labels and the core-only BH are removed. The conclusion already rested on the full-family BH, so results are unchanged.
+
+#### D3.19 Additional risk targets (LOCKED; Theo)
+
+**Absolute next-month return, $|r_{t+1}|$**
+- Uses the same controls (plain HAR) and specifications as the H3 primary.
+- Currency level: family `H3CS-ABS` (27 tests).
+- Portfolio level: family `H3TS-ABS` (148 tests), in-sample only.
+
+**Lower-10% tail indicator**
+- Definition: $\mathbb 1\{r_{t+1} \le q^{10}\}$, where $q^{10}$ is the series' own 10th percentile.
+- Primary threshold: fixed over discovery. Robustness: an expanding real-time threshold with at least 24 months.
+- Currency level: linear probability model inside Fama-MacBeth, family `H3CS-TAIL` (27 tests).
+- Portfolio level: descriptive only (tercile event rates), because there are only about 14 events per portfolio.
+
+**Labelling**
+- These targets were added after the Stage 3 results were seen.
+- Each is its own family, kept separate from the original families.
+
+#### D3.20 Contemporaneous exposure regressions (LOCKED; Theo)
+
+**Model**
+- Portfolio return over month $t$ on same-month moves in six variables: ΔVIX, ΔJPM Global FX vol, ΔEMBI, and the MSCI World, MSCI EM and DXY returns.
+- Univariate regressions plus one regression with all six.
+- Newey-West standard errors.
+
+**Status**
+- Descriptive only, family `none`.
+- They show exposure, not predictability. All predictive tests remain $t \to t+1$.
+
+#### D3.21 Carry-slope diagnostic (LOCKED; Theo)
+
+Fama-MacBeth of next-month return on within-month rank and z-score carry, for G10, EM and Combined. For EM, also the raw slope without the top-carry currency.
+
+These are reference rows. They explain why the raw-carry EM slope is about 0.
+
+#### D3.22 Missing BF25 (LOCKED)
+
+Three member-months have no BF25 after the 3-day fallback: HUF 2011-01, and CNH 2011-03 and 2011-04. They are treated as missing.
+
+In those months, the Options BF25 aggregate uses 5 of 6 positions, which is above the 50% coverage rule.
+
+#### Open issues and things to revisit later
+
+**Stage 4 should pre-register two kinds of risk use separately:**
+- cross-sectional risk allocation, supported by H3-CS;
+- time-series exposure scaling, for which the Stage 3 evidence is weak.
+
+**Point to state in Stage 4 reports:** for EM-heavy portfolios, vol targeting mainly normalizes the risk level and has little timing value.
+
+**Test count:** no new strategy variants; the running total stays at 50.
