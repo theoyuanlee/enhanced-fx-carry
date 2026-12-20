@@ -397,6 +397,8 @@ the relative half-spread. Because returns are log returns, the cost of a trade i
 - The cost depends on gross exposure, not on turnover. A strategy that never changes its positions pays as much as one that changes all of them.
 - Month-end quotes are wider than average (notebook 04, Step 5), which raises the cost further.
 
+**Note (D2.10).** From Stage 4 on, D2.1 is applied at **0.5x** the quoted half-spreads as the primary cost level, and D2.1 at 1x is kept as the upper bound. D2.2 at 1x is reported alongside every strategy, because D2.1 is turnover-blind: on its own it would understate the cost of strategies that trade often.
+
 ## FX swaps for rolling deliverable forwards, and NDF settlement at the fixing (Stage 2, notebook 04)
 
 **What it is.**
@@ -428,4 +430,27 @@ the relative half-spread. Because returns are log returns, the cost of a trade i
 **Key assumptions.** Costs scale proportionally; the gross return does not depend on the cost level.
 
 **Limitations.** $m^*$ uses means only, so it says nothing about risk; it is undefined when the gross mean is zero or negative ("n/a"). A strategy can have $m^* > 1$ and still a low net Sharpe ratio.
+
+**Note (D2.10).** Since D2.10, 0.5x is the primary multiplier for D2.1, 1x is the upper bound and 2x the stress level. D2.2 at 1x is reported alongside, because D2.1 is turnover-blind. An improvement is claimed only if D2.1 at 0.5x and D2.2 at 1x agree in direction. A baseline is profitable at the primary level if $m^* > 0.5$.
+
+## Quoted versus effective spreads and the 0.5x convention (Stage 3 housekeeping, decision D2.10)
+
+**What it is.** The **quoted** spread is the difference between the ask and the bid a dealer shows. The **effective** spread is what traders actually pay, measured from executed prices against the mid. In FX, quoted spreads exceed effective spreads: dealers trade inside their indicative quotes with clients they know (Lyons 2001).
+
+**How the literature handles it.**
+- Menkhoff, Sarno, Schmeling and Schrimpf (2012, *Journal of Financial Economics*, "Currency momentum strategies") impose the full quoted spread in their main cost table, but state that it is too large relative to effective spreads.
+- In later work on currency order flow, the same authors follow Goyal and Saretto (2009) and use 50% of the quoted spread as the effective spread. They note that even this seems conservative, citing Gilmore and Hayashi (2011), who find costs likely much lower than the 50% rule.
+
+**Why it is used here.** D2.10 sets the primary level of the D2.1 cost model to 0.5x the quoted half-spreads, in line with this convention. 0.5x of **our** quotes is still conservative, for three reasons:
+- the quotes are Bloomberg BGN composites taken at the New York close, which are indicative, not executable;
+- all trades are costed at month-end quotes, and month-end spot spreads are 1.41x the all-day mean in G10 (notebook 04, Step 5);
+- quoted spot spreads of the most liquid pairs widen at the 2016-09-21 composite break (D2.9), which inflates the measured cost after 2016.
+
+**Key assumptions.** The ratio of effective to quoted spreads is roughly constant across currencies and over time, so a single multiplier is adequate.
+
+**Limitations.**
+- The ratio is not measured in this data: there are no executed prices or volumes. 0.5x is a convention, not an estimate.
+- The ratio likely varies by currency (smaller discount in thin EM markets) and widens in stress, when effective costs approach or exceed the quote.
+- D2.10 was decided after seeing the Stage 2 results (recorded in the decision log), so D2.1 at 1x stays in every report as the upper bound, and D2.2 at 1x is reported alongside.
+
 
