@@ -381,5 +381,51 @@ the relative half-spread. Because returns are log returns, the cost of a trade i
 
 **Limitations.**
 - The categories are not equally informative. PX_LAST equals the mid on about 58% of ordinary spot days, so "bid = ask = PX_LAST" holds on many zero-spread days almost automatically. It is a weak discriminator, and it carries most of the verdicts in this data.
-- Patterns outside the five categories are not recognised. One example is ILS forward points in 2007 to 2008: multi-day blocks with bid = ask moving daily and a different PX_LAST. This made the Stage 2 run stop for Theo's decision.
+- Patterns outside the five categories are not recognised. One example is ILS forward points in 2007 to 2008: multi-day blocks with bid = ask moving daily and a different PX_LAST. This made the Stage 2 run stop for Theo's decision; Theo decided to treat these zero spreads as missing quotes as well.
 - Historical holiday calendars are rebuilt from rules and may miss ad hoc holidays.
+
+## The full-round-trip cost convention and why it is an upper bound (Stage 2, notebook 04)
+
+**What it is.** Under D2.1 every position is treated as opened and closed every month: a long buys the 1M forward at the ask at month-end $t$ and sells the spot at the bid at $t+1$ (a short does the opposite). The monthly cost of a position is $|w|(h^F_t + h^S_{t+1})$, the forward half-spread on entry plus the spot half-spread on exit.
+
+**Why it is used here.** Much of the academic carry literature uses this convention (decision D2.1), and it is simple and transparent. It needs no assumption about how positions are rolled, so it cannot understate costs by assuming clever execution.
+
+**Key assumptions.** Each round trip pays the quoted spread on both legs; the month-end quote is representative of the execution price.
+
+**Limitations.**
+- It is an **upper bound** for a real investor. A position that is kept from one month to the next does not need to be sold in the spot market and bought again in the forward market: it can be rolled with an FX swap, which pays only the forward-point spread. In this data the spot spread is 87% to 99% of the D2.1 cost, so the bound is far above what a realistic roll costs (D2.2 costs 6% to 34% of D2.1).
+- The cost depends on gross exposure, not on turnover. A strategy that never changes its positions pays as much as one that changes all of them.
+- Month-end quotes are wider than average (notebook 04, Step 5), which raises the cost further.
+
+## FX swaps for rolling deliverable forwards, and NDF settlement at the fixing (Stage 2, notebook 04)
+
+**What it is.**
+- An **FX swap** combines a spot trade and a forward trade in opposite directions. To roll a maturing long forward, the investor sells the currency spot (delivering the maturing forward) and buys it forward one month again. The two spot legs offset, so the swap is quoted and traded as one instrument whose spread is the **forward-point spread** only, typically a fraction of a basis point in G10.
+- A **non-deliverable forward (NDF)** never exchanges the foreign currency. At maturity it is cash-settled in USD against an onshore fixing rate (for example the PTAX rate for BRL). There is nothing to roll: the old NDF settles at the fixing, without a spread, and a new NDF must be opened at the full outright forward spread.
+
+**Why it is used here.** D2.2 (the trading-realistic robustness model) charges continuing deliverable positions only the points half-spread $h^P$, reduced or closed parts the spot half-spread, new or increased parts the outright forward half-spread; NDF positions pay $|w|h^F$ every month.
+
+**Key assumptions.** The quoted points spread is the cost of a 1M swap; the NDF fixing is available without a spread; month-end quotes are representative.
+
+**Limitations.** Swap spreads widen in stress (2008, 2020), and the data contain a points spread for the outright forward but not a separate swap quote. NDF fixings can deviate from tradable rates in stress. D2.2 is a reference range, not the primary model.
+
+## Backward-looking replacement of missing quotes (Stage 2, notebook 04)
+
+**What it is.** When a bid or ask is missing, crossed, an impossible negative points spread, or a zero spread judged an artifact (D2.4), the day's half-spread is replaced by the median of the same currency's positive observed half-spreads over the 20 weekdays ending that day (including it), if at least 5 exist; otherwise 60 weekdays; otherwise 250. Spot and forward points are replaced separately, and the forward is rebuilt as their sum.
+
+**Why it is used here.** A missing quote cannot be costed, and a zero spread would make trading look free. A recent typical spread of the same currency is the most neutral replacement. Using only past and current days means that a cost charged on day $t$ never depends on later quotes (checked in notebook 04 by deleting all later quotes).
+
+**Key assumptions.** Spreads are persistent over a few weeks, so the recent median is a reasonable estimate. Zero spreads are treated as missing, which can only raise costs.
+
+**Limitations.** In a sudden crisis the backward-looking median lags the true spread. Long gaps (ZAR 1M forward 2007-09 to 2008-06) fall back to the 250-day window. At the start of a series no window has 5 values; those days stay unresolved (none is a trade day here).
+
+## Cost multipliers and the break-even cost (Stage 2, notebook 04)
+
+**What it is.** Net returns are reported with the cost scaled by $m$ = 0.5, 1 and 2 (D2.3). The **break-even multiplier** $m^* = \overline{r^{\text{gross}}} / \overline{\text{cost}^{1\times}}$ is the multiple of the quoted cost at which the mean net return is exactly zero. It can also be expressed as a break-even round-trip cost per unit of gross notional per month, $\overline{r^{\text{gross}}} / \overline{\sum_i|w_{i,t}|}$, in basis points.
+
+**Why it is used here.** Without trade sizes or volumes the true cost cannot be measured: institutions often trade inside the indicative quote (below 1x), and large trades add market impact (above 1x). Reporting the break-even shows how much cost a strategy can bear, without having to decide the true multiplier.
+
+**Key assumptions.** Costs scale proportionally; the gross return does not depend on the cost level.
+
+**Limitations.** $m^*$ uses means only, so it says nothing about risk; it is undefined when the gross mean is zero or negative ("n/a"). A strategy can have $m^* > 1$ and still a low net Sharpe ratio.
+

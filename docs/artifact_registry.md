@@ -32,6 +32,8 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `data/processed/carry_month_end.parquet` | 02_baseline_carry | 03_vol_targeting_baseline, Stage 2+ | required | month-end spot, 1M forward, carry, PX_LAST flags, `source_date`; `date` = formation month-end; pre-evaluation only |
 | `data/processed/currency_returns_monthly.parquet` | 02_baseline_carry | 03_vol_targeting_baseline, Stage 2+ | required | monthly log excess returns with `formation_date`, D1.7 `early_exit` and `exit_date`; `date` = realization month-end; pre-evaluation only |
 | `data/processed/currency_returns_daily.parquet` | 03_vol_targeting_baseline | Stage 2+ (daily risk, Stage 3 targets, Stage 6) | required | D1.5 daily returns (spot change + carry accrual) with flags; `date` = day of realization; pre-evaluation only |
+| `data/processed/half_spreads_daily.parquet` | 04_transaction_costs (Step 4) | Stage 4+ (costs of every strategy) | required | daily quoted and effective log half-spreads per currency × component (`spot`, `points`, `forward`), with status, replacement reason and window (D2.4, P2.5); `date` = day of the quote; pre-evaluation only |
+| `data/processed/position_costs_monthly.parquet` | 04_transaction_costs (Step 6) | docs, Stage 4 (checks) | reference | D2.1 cost per held position of the 8 baselines; `date` = realization date $t+1$, `formation_date` = $t$ |
 
 ## Tables (`outputs/tables/`)
 
@@ -84,6 +86,16 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `quoted_spread_counts.csv` | 04_transaction_costs (Step 2) | Stage 2 summary | reference | counts of observed, zero, negative and missing spot and points quotes per currency, pre-evaluation |
 | `zero_spread_diagnosis.csv` | 04_transaction_costs (Step 3) | Stage 2 (D2.4 treatment), Theo's decision | required | D2.4 artifact categories per currency × component, with the 80% verdict; ILS points fail |
 | `zero_spread_diagnosis_days.csv` | 04_transaction_costs (Step 3) | Stage 2 (D2.4 treatment) | reference | one row per zero-spread day with the five category flags; no quote values |
+| `spread_replacements.csv` | 04_transaction_costs (Step 4) | docs | reference | counts of replaced and unresolved days per currency, component, reason and window |
+| `half_spreads_monthly_by_group.csv` | 04_transaction_costs (Step 5) | docs, gate review | reference | monthly cross-sectional mean and median effective half-spread, G10 vs EM, spot and forward |
+| `half_spreads_by_currency.csv` | 04_transaction_costs (Step 5) | docs, gate review | reference | median effective half-spreads per currency, discovery and validation |
+| `spread_break_2016.csv` | 04_transaction_costs (Step 5b) | Theo's decision | reference | quoted half-spreads before vs after the 2016-09-21 spot quote break |
+| `cost_breakeven.csv` | 04_transaction_costs (Step 8) | Stage 4+ (comparison) | required | break-even multipliers and round-trip costs; Sharpe at 0.5x, 1x, 2x |
+| `cost_by_currency.csv`, `cost_by_component.csv` | 04_transaction_costs (Step 9) | docs | reference | D2.1 cost decomposition by currency and by component |
+| `fixed_cost_levels.csv` | 04_transaction_costs (Step 11) | docs | reference | D2.5 fixed half-spreads per currency (discovery medians) |
+| `net_stress_episodes.csv` | 04_transaction_costs (Step 12) | docs | reference | D1.10 episodes, gross and net under D2.1, D2.2, D2.5 |
+| `net_returns_monthly.csv` | 04_transaction_costs | Stage 4+ (net hurdles) | required | monthly gross, cost and net returns per universe × variant × scenario; `realization_date` |
+| `net_performance.csv` | 04_transaction_costs | Stage 4+ (net hurdles) | required | P1.3 metrics per universe × variant × sample × scenario × period, with mean cost and gross exposure |
 | `ewma_discovery.csv` | 03_vol_targeting_baseline | docs | reference | EWMA vs sample covariance, discovery only (P1.7) |
 
 ## Figures (`outputs/figures/`)
@@ -111,6 +123,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `03_forecast_vs_realized_vol.png` | 03_vol_targeting_baseline | reference | scatter of $\hat\sigma_t$ vs realized volatility of the same holdings |
 | `03_variance_ratios.png` | 03_vol_targeting_baseline (Step 6b) | reference | VR(q) by subperiod for 9 currencies and the 4 held portfolios |
 | `04_zero_spread_diagnosis.png` | 04_transaction_costs (Step 3) | reference | share of zero-spread days in at least one D2.4 category, per currency × component, with the 80% line |
+| `04_half_spreads_over_time.png` | 04_transaction_costs (Step 5) | reference | monthly G10 vs EM effective half-spreads, spot and 1M forward, D1.10 episodes shaded |
+| `04_gross_vs_net_cumulative.png` | 04_transaction_costs (Step 7) | reference | additive cumulative gross and net (D2.1, 1x) returns, 8 baselines, realization-dated |
+| `04_cost_by_currency.png` | 04_transaction_costs (Step 9) | reference | annualized D2.1 cost contribution of the top 12 currencies per universe (unscaled, discovery) |
 
 ## Summaries and documents
 
@@ -118,7 +133,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 |---|---|---|---|
 | `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review, with a Revision 1 section |
 | `outputs/stage_1_summary.md` | Stage 1 | reference | stage summary for review, with a proposed Stage 1 decision-log entry |
-| `outputs/stage_2_summary.md` | Stage 2 | reference | stage summary; currently the "Stopped at D2.4" report for Theo |
+| `outputs/stage_2_summary.md` | Stage 2 | reference | stage summary for review, with the "Stopped at D2.4" record, Theo's ILS decision and a proposed Stage 2 decision-log entry |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
@@ -155,3 +170,8 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-19 | `variance_ratios.csv`, `daily_autocorrelations.csv`, `lead_lag_correlations.csv`, `03_variance_ratios.png` | new (Stage 2 housekeeping, notebook 03 Step 6b) |
 | 2026-12-19 | `quoted_spread_counts.csv`, `zero_spread_diagnosis.csv`, `zero_spread_diagnosis_days.csv`, `04_zero_spread_diagnosis.png`, `notebooks/04_transaction_costs.ipynb` | new (Stage 2, run stopped at D2.4 after Step 3) |
 | 2026-12-19 | `requirements.txt`, `README.md`, `docs/data_dictionary.md` | Stage 2: `holidays==0.111` pinned; notebook 04 added to the run order and notebook table; data dictionary Section 10 |
+| 2026-12-19 | `src/backtest.py` | Stage 2: `effective_half_spreads`, `trade_day_half_spreads`, `full_round_trip_costs`, `trading_realistic_costs`, `net_returns`, `breakeven_multiplier` added; existing functions unchanged |
+| 2026-12-19 | `notebooks/04_transaction_costs.ipynb` | Stage 2 resumed after Theo's ILS decision ("treat as missing"): Steps 4-13 added, including Step 5b (2016 spot quote break). Steps 1-3 outputs unchanged on rerun |
+| 2026-12-19 | `data/processed/half_spreads_daily.parquet`, `position_costs_monthly.parquet`; `spread_replacements.csv`, `half_spreads_monthly_by_group.csv`, `half_spreads_by_currency.csv`, `spread_break_2016.csv`, `cost_breakeven.csv`, `cost_by_currency.csv`, `cost_by_component.csv`, `fixed_cost_levels.csv`, `net_stress_episodes.csv`, `net_returns_monthly.csv`, `net_performance.csv`; `04_half_spreads_over_time.png`, `04_gross_vs_net_cumulative.png`, `04_cost_by_currency.png` | new (Stage 2, notebook 04 Steps 4-13) |
+| 2026-12-19 | `docs/methods_notes.md`, `docs/data_dictionary.md`, `README.md` | Stage 2: methods entries on the full-round-trip convention, FX swaps and NDF settlement, backward-looking replacement, multipliers and break-even; data dictionary Section 10 completed (panels, tables, 2016 quote break); README notebook table updated |
+| 2026-12-19 | `outputs/stage_2_summary.md` | Stage 2: rewritten from the "Stopped at D2.4" report into the full stage summary |

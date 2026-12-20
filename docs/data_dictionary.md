@@ -606,9 +606,9 @@ Date-column convention [P1.14]:
 | `stage1_variant_metrics.csv` | full metrics per variant ID (`S1-001` to `S1-050`) and period |
 | `universe_sizes.csv`, `portfolio_composition.csv`, `stress_episodes.csv`, `vol_target_stress_episodes.csv`, `benchmark_comparison.csv`, `k_grid_discovery.csv`, `robustness_checks.csv`, `vol_target_robustness_checks.csv`, `ewma_discovery.csv`, `vol_forecast_vs_realized.csv` (+ `_monthly`), `daily_identity_check.csv`, `daily_identity_mismatches.csv`, `krw_thin_months.csv`, `zero_spread_counts.csv` | see `docs/artifact_registry.md` |
 
-## 10. Stage 2 tables (notebook 04; run stopped at D2.4)
+## 10. Stage 2 panels and tables (notebook 04)
 
-The Stage 2 run stopped after the D2.4 zero-spread diagnosis (Step 3), because ILS forward points fail the LOCKED 80% rule. The tables below are the ones produced so far. The effective-spread panel `half_spreads_daily.parquet`, the cost panels and the net-return tables are added once Theo has decided on the ILS treatment.
+The first Stage 2 run stopped after the D2.4 zero-spread diagnosis (Step 3), because ILS forward points failed the LOCKED 80% rule. Theo decided on 2026-12-19 to treat the ILS zero points spreads as missing quotes, and the rerun completed Steps 4 to 13. All value-based content is pre-evaluation (to 2021-06-30).
 
 **Half-spread definitions [P2.2]** (all log half-spreads, the same in the raw and converted quote direction):
 - spot $h^S = \tfrac12(\log S^{\text{ask}} - \log S^{\text{bid}})$; 1M outright forward $h^F = \tfrac12(\log F^{\text{ask}} - \log F^{\text{bid}})$; forward-point component $h^P = h^F - h^S$;
@@ -621,6 +621,40 @@ The Stage 2 run stopped after the D2.4 zero-spread diagnosis (Step 3), because I
 | `quoted_spread_counts.csv` | per currency: pre-evaluation weekday rows, observed, zero, missing and crossed spot quotes; observed, zero, negative, missing and positive points quotes | counts only (no dates) |
 | `zero_spread_diagnosis.csv` | per currency × component (`spot`, `points`): `zero_spread_days`; `share_` of days in each D2.4 category (`holiday`, `repeated_quote`, `stale_run`, `bid_ask_last_equal`, `isolated`) and in at least one (`share_any_category`); `only_` = days caught by that category alone; `share_any_excluding_bid_ask_last_equal` (information only); `verdict` under the 80% rule | summary (pre-evaluation) |
 | `zero_spread_diagnosis_days.csv` | one row per zero-spread day: `currency`, `component`, `date`, the five category flags and `any_category`; no quote values | `date` = day of the quote |
+| `spread_replacements.csv` | counts of replaced and unresolved days per `currency`, `component`, `status`, `replacement_reason`, `window_used` | counts only |
+| `half_spreads_monthly_by_group.csv` | per `month_end`, `group` (G10; EM members at that month-end), `component` (`spot`, `forward`): `n_currencies`, cross-sectional `mean_bp` and `median_bp` of each currency's monthly average daily effective half-spread | `month_end` = last weekday of the month the average covers |
+| `half_spreads_by_currency.csv` | per currency: `group`, `forward_type`, median effective half-spread (bp) of `spot`, `points`, `forward` on discovery (from `include_from`) and validation | summary |
+| `spread_break_2016.csv` | per currency × component: median quoted half-spread (zeros excluded) 365 days before and after 2016-09-21, and their ratio (Step 5b diagnostic) | summary |
+| `cost_breakeven.csv` | per universe × variant × period: annualized gross return and D2.1 1x cost, `breakeven_multiplier` $m^*$ (NaN with `breakeven_note` "n/a (gross mean <= 0)"), actual and break-even round-trip cost per unit of gross notional per month (bp), Sharpe and annualized return at 0.5x, 1x, 2x | periods by realization date |
+| `cost_by_currency.csv` | per universe × variant × period × currency: `total_cost`, `share_of_cost`, `ann_cost_contribution` (D2.1, 1x) | periods by realization date |
+| `cost_by_component.csv` | per universe × variant × period: D2.1 cost split into opening spot ($|w|h^S_t$), opening points ($|w|h^P_t$) and closing spot ($|w|h^S_{t+1}$), their shares, the share of positions using a replaced spread and the share of cost from them | periods by realization date |
+| `fixed_cost_levels.csv` | per currency: `include_from`, fixed $\bar h^S$ and $\bar h^F$ (median effective half-spread from `include_from` to 2018-06-29, in log units and bp), `round_trip_bp` (D2.5) | discovery statistic |
+| `net_stress_episodes.csv` | per universe × variant × scenario (`gross`, `d21_1x`, `d22_1x`, `d25_1x`) × D1.10 episode: `n_months`, `cumulative`, `worst_month`, `worst_month_date`, `max_drawdown` | episodes by realization month |
+| `net_returns_monthly.csv` | long: `realization_date`, `universe`, `variant` (`unscaled`, `vol_targeted`), `scenario` (`gross`, `d21_0.5x`, `d21_1x`, `d21_2x`, `d22_1x`, `d25_1x`), `gross_return`, `cost`, `net_return` (log, monthly) | `realization_date` = month-end $t+1$; the cost of the trades formed at $t$ is charged here (D1.12) |
+| `net_performance.csv` | per universe × variant × `sample` (`full` from 2007-02 for unscaled; `common` from 2007-05 for both) × scenario × period: P1.3 metrics (`n_months`, `ann_return`, `ann_vol`, `sharpe`, `sharpe_se`, `max_drawdown`, `es95`, `skew`, ...), `ann_mean_cost` (and `_bp`), `mean_gross_exposure`, `ann_turnover`. **The net hurdle table for later stages** (D2.1 1x) | periods by realization date |
+
+### 10.1 Processed panels (`data/processed/`, local only, P2.7)
+
+**`half_spreads_daily.parquet`** (303,534 rows; one row per weekday × strategy currency × component, from each currency's first quote to 2021-06-30).
+
+| Column | Meaning |
+|---|---|
+| `date` | the weekday the quote is observed (or would have been: holidays without a quote row are included) |
+| `currency` | the 27 strategy currencies |
+| `component` | `spot` ($h^S$), `points` ($h^P = h^F - h^S$) or `forward` ($h^F_{\text{eff}} = h^S_{\text{eff}} + h^P_{\text{eff}}$) |
+| `h_quoted` | quoted log half-spread (NaN if no usable quote) |
+| `h_effective` | the half-spread used for costs, after the D2.4 treatment |
+| `status` | `observed`; `observed_floored` (points: positive raw spread but $h^P \le 0$ in logs, set to 0); `observed_zero` (zero kept as zero: not used, all zeros are artifacts); `replaced`; `unresolved`; forward only: `built_from_replaced` |
+| `replacement_reason` | `no_quote_row`, `missing_bid_ask`, `crossed_quote`, `negative_points_spread`, `zero_spread_artifact` |
+| `window_used` | 20, 60 or 250 weekdays (the D2.4 window that supplied at least 5 positive observed values) |
+
+Replacement (D2.4, [P2.5]): median of the positive observed half-spreads of the same currency and component over the 20 weekdays ending at the day (including it), else 60, else 250; strictly backward-looking. 94 currency-component-days at the start of a series are unresolved; none is a trade day.
+
+**`position_costs_monthly.parquet`** (15,092 rows; one row per held position of the 8 baselines). Columns: `date` (= realization date $t+1$, so `load_processed()` applies its guard), `formation_date` ($t$), `universe`, `variant`, `currency`, `weight` ($w_{i,t}$, scaled for vol-targeted), `currency_return`, `h_fwd_t` ($h^F_{\text{eff}}$ on the source date of $t$), `h_spot_t1` ($h^S_{\text{eff}}$ on the source date of $t+1$, or on `exit_date` for D1.7 early exits), `cost` ($|w|(h^F_t + h^S_{t+1})$, D2.1 at 1x), `fwd_replaced`, `spot_replaced` (a replaced value was used), `exit_date`.
+
+**Trade days [P2.6].** Month-end spreads are taken on the D0.6 `source_date` of the month-end (the day the month-end mid came from). Spot and the 1M forward always share that date.
+
+**Known issue: spot quote break on 2016-09-21.** From that day on, the quoted spot half-spreads of the most liquid pairs are several times wider (GBP 7.9x, CAD 4.8x, JPY 3.9x, EUR 3.1x, median of the year after against the year before) and noisier, with month-end spikes, while several EM spot spreads narrow (PHP, IDR, BRL, MYR about 0.4x-0.5x). Forward points do not show the pattern. This looks like a change in how the composite spot quote is built, not a market event. It raises the measured G10 cost after 2016 (notebook 04, Step 5b; `spread_break_2016.csv`). Not corrected; flagged for Theo.
 
 **Holiday calendars** (category 1): `holidays` package 0.111; home-country calendar plus US public holidays; EUR uses the TARGET calendar (`XECB`), CNH uses mainland China and Hong Kong. Historical calendars are rule-based and may miss ad hoc holidays.
 

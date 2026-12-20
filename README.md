@@ -18,7 +18,7 @@ docs/
 data/                   Local only, gitignored (Bloomberg data)
   raw/                  Raw long-format parquet files as delivered
   interim/              Four category files built by notebook 00 (read only by notebook 01)
-  processed/            Cleaned panels written by notebook 01, plus Stage 1 currency-level carry and return panels (notebooks 02 and 03)
+  processed/            Cleaned panels written by notebook 01, plus Stage 1 currency-level carry and return panels (notebooks 02 and 03) and Stage 2 spread and cost panels (notebook 04)
 src/
   data.py               Loading, conversion, and cleaning helpers; load_interim(), load_processed()
   signals.py            Signal construction (carry from Stage 1)
@@ -63,6 +63,6 @@ Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_re
 | `01_data_cleaning.ipynb` | 0 | Reads the interim layer; conversions, verification, THB start date, CIP gap screen, universes, processed panels |
 | `02_baseline_carry.ipynb` | 1 | Carry signals and monthly currency returns; unscaled carry baselines on G10, EM, Combined and Options; k grid, robustness checks, stress episodes, benchmark comparison |
 | `03_vol_targeting_baseline.ipynb` | 1 | Daily returns and the daily-to-monthly identity; ex-ante volatility; vol-targeted baselines with the 2x cap; uncapped and EWMA diagnostics; forecast vs realized volatility; Step 6b (added in Stage 2): variance-ratio diagnostic of daily vs monthly volatility |
-| `04_transaction_costs.ipynb` | 2 | Quoted bid-ask half-spreads and the D2.4 zero-spread diagnosis. **Currently stopped at D2.4** (ILS forward points fail the 80% rule); effective spreads, costs and net returns follow after Theo's decision |
+| `04_transaction_costs.ipynb` | 2 | Quoted bid-ask half-spreads; D2.4 zero-spread diagnosis and backward-looking replacement; G10 vs EM spreads over time; costs under D2.1 (primary), D2.2 and D2.5 with multipliers and break-even; net results of the 8 baselines |
 
 Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default. They must not read `data/raw/` or `data/interim/`.
