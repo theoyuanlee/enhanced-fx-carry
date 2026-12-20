@@ -354,3 +354,32 @@ $$VR(q) = \frac{\operatorname{Var}(r_d + r_{d-1} + \dots + r_{d-q+1})}{q\,\opera
 **Key assumptions.** The test assumes that true returns are not themselves predictable one day ahead across currencies, so that a lag +1 correlation reflects timing, not information flow.
 
 **Limitations.** It shows that the snapshots differ, not the exact snapshot time. A standard fix for a daily covariance is to use two-day (or longer) returns, or to add the lag-1 cross-covariances (a Dimson-style adjustment), which captures the delayed part.
+
+## Bid-ask spreads as transaction costs and the log half-spread (Stage 2, notebook 04)
+
+**What it is.** A dealer quotes a bid (the price at which they buy) and an ask (the price at which they sell). An investor who buys pays the ask and one who sells receives the bid, so each trade costs about half the bid-ask spread relative to the mid. The **log half-spread** is
+$$h = \tfrac12\left(\log X^{\text{ask}} - \log X^{\text{bid}}\right) \approx \frac{X^{\text{ask}} - X^{\text{bid}}}{X^{\text{ask}} + X^{\text{bid}}},$$
+the relative half-spread. Because returns are log returns, the cost of a trade is subtracted directly from the log return: buying at the ask instead of the mid costs $h$.
+- A log half-spread does not change when a quote is inverted with the bid/ask swap: $\log(1/b) - \log(1/a) = \log a - \log b$. So it is the same for USDJPY and JPYUSD.
+- For an outright forward built as spot plus forward points, the forward spread contains the spot spread. The project splits it into a spot part $h^S$ and a points part $h^P = h^F - h^S$.
+
+**Why it is used here.** The project has quoted Bloomberg bid and ask prices but no trade sizes or volumes. The quoted half-spread is the standard first-order measure of trading cost in the FX carry literature.
+
+**Key assumptions.** Trades of standard size execute at the quoted bid or ask; there is no market impact; quotes on the trade day are representative.
+
+**Limitations.**
+- Bloomberg composite quotes (BGN) are indicative, not firm. Large institutions often trade inside them, while large trades pay more than the quoted spread. The cost multipliers (D2.3) cover this range.
+- In logs, the points component can be slightly negative even when the raw points spread is positive, if the forward is far from spot. Stage 2 floors it at zero.
+
+## Composite quotes and zero spreads (Stage 2, notebook 04)
+
+**What it is.** A Bloomberg composite (BGN) quote combines the indicative quotes of several contributing dealers. If only one contributor is active, or a stale or filled price is used for both sides, the composite bid can equal the ask, a zero spread. A true zero spread is not expected in an OTC dealer market, because dealers earn the spread and widen it when liquidity is poor.
+
+**Why it matters here.** A zero spread would make trading look free on that day. D2.4 therefore first tests whether zero-spread days look like artifacts. It flags five categories: local or US holidays, repeated quotes, stale runs, bid = ask = PX_LAST, and isolated single days. If at least 80% of a currency's zero-spread days fall in at least one category, its zero spreads are treated as missing quotes and replaced by a backward-looking typical spread.
+
+**Key assumptions.** The five categories describe the usual ways a composite quote degenerates. A zero spread outside them could be real (for example a brief locked market).
+
+**Limitations.**
+- The categories are not equally informative. PX_LAST equals the mid on about 58% of ordinary spot days, so "bid = ask = PX_LAST" holds on many zero-spread days almost automatically. It is a weak discriminator, and it carries most of the verdicts in this data.
+- Patterns outside the five categories are not recognised. One example is ILS forward points in 2007 to 2008: multi-day blocks with bid = ask moving daily and a different PX_LAST. This made the Stage 2 run stop for Theo's decision.
+- Historical holiday calendars are rebuilt from rules and may miss ad hoc holidays.

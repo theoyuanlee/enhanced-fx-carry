@@ -52,15 +52,17 @@ jupyter nbconvert --to notebook --execute --inplace 00_data_inventory.ipynb
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 01_data_cleaning.ipynb
 jupyter nbconvert --to notebook --execute --inplace 02_baseline_carry.ipynb
 jupyter nbconvert --to notebook --execute --inplace 03_vol_targeting_baseline.ipynb
+jupyter nbconvert --to notebook --execute --inplace 04_transaction_costs.ipynb
 ```
 
-Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_returns_monthly`), so run 02 first. Both append their own rows to `outputs/tables/variant_log.csv` (02 writes S1-001 to S1-028, 03 writes S1-029 to S1-050).
+Notebook 03 reads panels written by notebook 02 (`carry_month_end`, `currency_returns_monthly`), so run 02 first. Notebook 04 reads the panels and weight tables of notebooks 02 and 03, so run it last. It needs the `holidays` package (pinned in `requirements.txt`). Both append their own rows to `outputs/tables/variant_log.csv` (02 writes S1-001 to S1-028, 03 writes S1-029 to S1-050).
 
 | Notebook | Stage | What it does |
 |---|---|---|
 | `00_data_inventory.ipynb` | 0 | Describes every raw file as delivered, by data category; builds the interim layer and the master series table |
 | `01_data_cleaning.ipynb` | 0 | Reads the interim layer; conversions, verification, THB start date, CIP gap screen, universes, processed panels |
 | `02_baseline_carry.ipynb` | 1 | Carry signals and monthly currency returns; unscaled carry baselines on G10, EM, Combined and Options; k grid, robustness checks, stress episodes, benchmark comparison |
-| `03_vol_targeting_baseline.ipynb` | 1 | Daily returns and the daily-to-monthly identity; ex-ante volatility; vol-targeted baselines with the 2x cap; uncapped and EWMA diagnostics; forecast vs realized volatility |
+| `03_vol_targeting_baseline.ipynb` | 1 | Daily returns and the daily-to-monthly identity; ex-ante volatility; vol-targeted baselines with the 2x cap; uncapped and EWMA diagnostics; forecast vs realized volatility; Step 6b (added in Stage 2): variance-ratio diagnostic of daily vs monthly volatility |
+| `04_transaction_costs.ipynb` | 2 | Quoted bid-ask half-spreads and the D2.4 zero-spread diagnosis. **Currently stopped at D2.4** (ILS forward points fail the 80% rule); effective spreads, costs and net returns follow after Theo's decision |
 
 Later notebooks must load processed data through `src.data.load_processed()`, which drops the evaluation period (after 2021-06-30) by default. They must not read `data/raw/` or `data/interim/`.

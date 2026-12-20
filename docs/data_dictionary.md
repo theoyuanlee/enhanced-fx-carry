@@ -2,7 +2,7 @@
 
 Reference for every raw file, every series family, and every processed panel. Later stages should use this document instead of reopening the raw data.
 
-**Producing notebooks:** `notebooks/00_data_inventory.ipynb` (raw facts), `notebooks/01_data_cleaning.ipynb` (conversions and processed panels), and from Stage 1 `notebooks/02_baseline_carry.ipynb` and `notebooks/03_vol_targeting_baseline.ipynb` (Section 9). Facts that depend on values were established on data up to **2021-06-30** only (Stage 0 evaluation-period protocol). Availability facts (first and last dates, counts) use the full sample.
+**Producing notebooks:** `notebooks/00_data_inventory.ipynb` (raw facts), `notebooks/01_data_cleaning.ipynb` (conversions and processed panels), and from Stage 1 `notebooks/02_baseline_carry.ipynb` and `notebooks/03_vol_targeting_baseline.ipynb` (Section 9), and from Stage 2 `notebooks/04_transaction_costs.ipynb` (Section 10). Facts that depend on values were established on data up to **2021-06-30** only (Stage 0 evaluation-period protocol). Availability facts (first and last dates, counts) use the full sample.
 
 **Status:** Stage 0, Revision 2, plus the Stage 1 panels (Section 9). Universe and rule choices are **LOCKED** in `docs/decision_log.md` (D0.1 to D0.13, D1.1 to D1.12); this document cites the decision numbers.
 
@@ -604,4 +604,22 @@ Date-column convention [P1.14]:
 | `baseline_performance.csv`, `vol_target_performance.csv` | metrics per universe × period (P1.3); the vol-target table is on the common sample (returns from 2007-05) |
 | `stage1_variant_metrics.csv` | full metrics per variant ID (`S1-001` to `S1-050`) and period |
 | `universe_sizes.csv`, `portfolio_composition.csv`, `stress_episodes.csv`, `vol_target_stress_episodes.csv`, `benchmark_comparison.csv`, `k_grid_discovery.csv`, `robustness_checks.csv`, `vol_target_robustness_checks.csv`, `ewma_discovery.csv`, `vol_forecast_vs_realized.csv` (+ `_monthly`), `daily_identity_check.csv`, `daily_identity_mismatches.csv`, `krw_thin_months.csv`, `zero_spread_counts.csv` | see `docs/artifact_registry.md` |
+
+## 10. Stage 2 tables (notebook 04; run stopped at D2.4)
+
+The Stage 2 run stopped after the D2.4 zero-spread diagnosis (Step 3), because ILS forward points fail the LOCKED 80% rule. The tables below are the ones produced so far. The effective-spread panel `half_spreads_daily.parquet`, the cost panels and the net-return tables are added once Theo has decided on the ILS treatment.
+
+**Half-spread definitions [P2.2]** (all log half-spreads, the same in the raw and converted quote direction):
+- spot $h^S = \tfrac12(\log S^{\text{ask}} - \log S^{\text{bid}})$; 1M outright forward $h^F = \tfrac12(\log F^{\text{ask}} - \log F^{\text{bid}})$; forward-point component $h^P = h^F - h^S$;
+- raw points spread $\Delta P = (F^{\text{ask}}_{\text{raw}} - F^{\text{bid}}_{\text{raw}}) - (S^{\text{ask}}_{\text{raw}} - S^{\text{bid}}_{\text{raw}})$ = (points ask − points bid) / scale, in the ticker's own quote direction;
+- zero points spread: $|\Delta P| \le 10^{-9}\cdot S^{\text{mid}}_{\text{raw}}$; negative (impossible) points spread: $\Delta P < -10^{-9}\cdot S^{\text{mid}}_{\text{raw}}$, treated as a missing points quote; zero spot spread: bid = ask exactly;
+- missing quotes: bid or ask missing, including the Stage 0 crossed quotes and ZAR 1M in 2007-09 to 2008-06.
+
+| Table | Content | Date convention |
+|---|---|---|
+| `quoted_spread_counts.csv` | per currency: pre-evaluation weekday rows, observed, zero, missing and crossed spot quotes; observed, zero, negative, missing and positive points quotes | counts only (no dates) |
+| `zero_spread_diagnosis.csv` | per currency × component (`spot`, `points`): `zero_spread_days`; `share_` of days in each D2.4 category (`holiday`, `repeated_quote`, `stale_run`, `bid_ask_last_equal`, `isolated`) and in at least one (`share_any_category`); `only_` = days caught by that category alone; `share_any_excluding_bid_ask_last_equal` (information only); `verdict` under the 80% rule | summary (pre-evaluation) |
+| `zero_spread_diagnosis_days.csv` | one row per zero-spread day: `currency`, `component`, `date`, the five category flags and `any_category`; no quote values | `date` = day of the quote |
+
+**Holiday calendars** (category 1): `holidays` package 0.111; home-country calendar plus US public holidays; EUR uses the TARGET calendar (`XECB`), CNH uses mainland China and Hong Kong. Historical calendars are rule-based and may miss ad hoc holidays.
 

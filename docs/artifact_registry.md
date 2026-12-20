@@ -81,6 +81,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `vol_target_robustness_checks.csv` | 03_vol_targeting_baseline | docs | reference | D1.8 checks, vol-targeted, each with its own $\sigma^*$ |
 | `vol_forecast_vs_realized.csv`, `vol_forecast_vs_realized_monthly.csv` | 03_vol_targeting_baseline | Stage 3 (risk targets) | reference | forecast vs realized volatility, summary and month by month |
 | `variance_ratios.csv`, `daily_autocorrelations.csv`, `lead_lag_correlations.csv` | 03_vol_targeting_baseline (Step 6b, Stage 2) | Stage 3 (risk targets), Stage 6 (daily triggers) | reference | daily-vs-monthly volatility diagnostic: VR(q) with Lo-MacKinlay z*, autocorrelations lags 1-21, lead-lag correlations; pre-evaluation, per subperiod |
+| `quoted_spread_counts.csv` | 04_transaction_costs (Step 2) | Stage 2 summary | reference | counts of observed, zero, negative and missing spot and points quotes per currency, pre-evaluation |
+| `zero_spread_diagnosis.csv` | 04_transaction_costs (Step 3) | Stage 2 (D2.4 treatment), Theo's decision | required | D2.4 artifact categories per currency × component, with the 80% verdict; ILS points fail |
+| `zero_spread_diagnosis_days.csv` | 04_transaction_costs (Step 3) | Stage 2 (D2.4 treatment) | reference | one row per zero-spread day with the five category flags; no quote values |
 | `ewma_discovery.csv` | 03_vol_targeting_baseline | docs | reference | EWMA vs sample covariance, discovery only (P1.7) |
 
 ## Figures (`outputs/figures/`)
@@ -107,6 +110,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `03_scaled_vs_unscaled_cumulative_drawdown.png` | 03_vol_targeting_baseline | reference | cumulative returns and drawdowns, common sample |
 | `03_forecast_vs_realized_vol.png` | 03_vol_targeting_baseline | reference | scatter of $\hat\sigma_t$ vs realized volatility of the same holdings |
 | `03_variance_ratios.png` | 03_vol_targeting_baseline (Step 6b) | reference | VR(q) by subperiod for 9 currencies and the 4 held portfolios |
+| `04_zero_spread_diagnosis.png` | 04_transaction_costs (Step 3) | reference | share of zero-spread days in at least one D2.4 category, per currency × component, with the 80% line |
 
 ## Summaries and documents
 
@@ -114,10 +118,11 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 |---|---|---|---|
 | `outputs/stage_0_summary.md` | Stage 0 | reference | stage summary for review, with a Revision 1 section |
 | `outputs/stage_1_summary.md` | Stage 1 | reference | stage summary for review, with a proposed Stage 1 decision-log entry |
+| `outputs/stage_2_summary.md` | Stage 2 | reference | stage summary; currently the "Stopped at D2.4" report for Theo |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
-| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9) | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -148,3 +153,5 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-19 | `docs/methods_notes.md`, `docs/artifact_registry.md` | Stage 2 housekeeping (H2): daily carry accrual entry now says "left open for Stage 6"; registry rows for `decision_log.md` updated and rows for `handoff_notes.md` and `discussion_log.md` added |
 | 2026-12-19 | `notebooks/03_vol_targeting_baseline.ipynb`, `src/stats.py` | Stage 2 housekeeping (H1): Step 6b variance-ratio diagnostic added; Step 6 and closing-summary text corrected. Rerun: no Stage 1 table or figure changed (`git diff --stat`) |
 | 2026-12-19 | `variance_ratios.csv`, `daily_autocorrelations.csv`, `lead_lag_correlations.csv`, `03_variance_ratios.png` | new (Stage 2 housekeeping, notebook 03 Step 6b) |
+| 2026-12-19 | `quoted_spread_counts.csv`, `zero_spread_diagnosis.csv`, `zero_spread_diagnosis_days.csv`, `04_zero_spread_diagnosis.png`, `notebooks/04_transaction_costs.ipynb` | new (Stage 2, run stopped at D2.4 after Step 3) |
+| 2026-12-19 | `requirements.txt`, `README.md`, `docs/data_dictionary.md` | Stage 2: `holidays==0.111` pinned; notebook 04 added to the run order and notebook table; data dictionary Section 10 |
