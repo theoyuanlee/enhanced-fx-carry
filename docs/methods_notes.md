@@ -222,7 +222,7 @@ The daily returns of a month add up exactly to the monthly return when the same 
 **Why it is used here.** Volatility forecasts need daily data (63 days instead of 3 months). Spot moves dominate daily risk, and the carry adds only a small constant drift.
 
 **Limitations.**
-- It ignores the daily change in the forward's value from interest-rate moves. Daily mark-to-market of the held forward is the more exact alternative, left open for Stages 2 and 6.
+- It ignores the daily change in the forward's value from interest-rate moves. Daily mark-to-market of the held forward is the more exact alternative, left open for Stage 6.
 - A holiday gets a zero spot return, and the move lands on the next day with data.
 
 ## Ex-ante portfolio volatility from a covariance matrix (Stage 1, notebook 03)
@@ -324,3 +324,33 @@ It equals the volatility of a "pseudo-portfolio" that held today's weights throu
 **Why it is used here.** Transaction costs (Stage 2) are proportional to turnover. A strategy with a higher gross Sharpe ratio but much higher turnover may be worse after costs.
 
 **Limitations.** Stage 1 turnover ignores the forward roll. Every forward expires after a month and must be replaced, even if the weight is unchanged. Stage 2 adds that cost.
+
+## The variance ratio and the Lo-MacKinlay statistic (Stage 2 housekeeping, notebook 03 Step 6b)
+
+**What it is.** The variance ratio compares the variance of $q$-day returns with $q$ times the variance of one-day returns:
+$$VR(q) = \frac{\operatorname{Var}(r_d + r_{d-1} + \dots + r_{d-q+1})}{q\,\operatorname{Var}(r_d)}.$$
+- If daily returns are uncorrelated, variances add up over days and $VR(q) = 1$.
+- $VR(q) < 1$ means that daily moves partly reverse within $q$ days (mean reversion). $VR(q) > 1$ means that they tend to continue (momentum).
+- Equivalently, $VR(q) \approx 1 + 2\sum_{j=1}^{q-1}(1 - j/q)\,\rho(j)$, a weighted sum of the autocorrelations up to lag $q-1$. Many small autocorrelations of the same sign can therefore move the ratio a lot, even when each one is tiny.
+- Lo and MacKinlay (1988) use overlapping $q$-day sums with a small-sample correction. Their **heteroskedasticity-robust statistic** $z^*(q)$ is approximately standard normal under the null of uncorrelated returns, even when volatility changes over time.
+
+**Why it is used here.** Stage 1 found that $\sqrt{252}\times$ daily volatility overstates monthly volatility. $VR(21)$ measures exactly that gap on daily data, separately for single currencies and for the long-short portfolios, so the possible causes can be told apart. Stage 3 uses the result to decide whether daily realized volatility is a valid monthly risk target.
+
+**Key assumptions.** The null is "uncorrelated returns", not "independent returns", so volatility clustering is allowed. The overlapping sums must stay within one contiguous sample.
+
+**Limitations.**
+- With a few hundred daily observations, $VR(21)$ is very noisy: about ±0.2 (one standard deviation) for two and a half years of data under iid returns, and more with fat tails.
+- Overlapping sums make neighbouring observations dependent, which $z^*$ accounts for. Results across related series (for example four portfolios that share currencies) are not independent evidence.
+- A ratio below 1 can come from genuine mean reversion, from bad prints that reverse the next day, or from asynchronous snapshots in a portfolio. The variance ratio alone does not say which.
+
+## Asynchronous trading and lead-lag correlation (Stage 2 housekeeping, notebook 03 Step 6b)
+
+**What it is.** Daily "closing" prices of different currencies may be recorded at different times of day: for example at the local close in Seoul for KRW, but at the New York close for EUR. A global move that happens after the earlier snapshot shows up in EUR's return on day $d$ and in KRW's return on day $d+1$.
+- The **lead-lag cross-correlation** $\operatorname{corr}(r_{i,d},\, r_{j,d+\ell})$ detects this. If $j$ is recorded earlier than $i$, the correlation is positive at $\ell = +1$ and close to zero at $\ell = -1$. With synchronous closes, both are close to zero.
+- **Effect on a long-short portfolio.** The same-day covariance between the legs is understated, so the daily variance of the long-short difference is overstated. Over a month the delayed part is caught up, so the monthly variance is not affected. The portfolio's variance ratio is therefore pushed below 1. Single currencies are not affected, because shifting one series by a day does not change its own variance.
+
+**Why it is used here.** The data dictionary assumes that FX PX_LAST is the New York close. Step 6b found a lag +1 correlation with EUR of 0.11 to 0.31 for eight currencies (MYR, KRW, THB, IDR, INR, PHP, ILS, CLP) and near zero for G10 and the other EM currencies. So these eight appear to be recorded earlier in the day. This matters for any daily signal or daily risk estimate that combines currencies (Stages 3 and 6).
+
+**Key assumptions.** The test assumes that true returns are not themselves predictable one day ahead across currencies, so that a lag +1 correlation reflects timing, not information flow.
+
+**Limitations.** It shows that the snapshots differ, not the exact snapshot time. A standard fix for a daily covariance is to use two-day (or longer) returns, or to add the lag-1 cross-covariances (a Dimson-style adjustment), which captures the delayed part.
