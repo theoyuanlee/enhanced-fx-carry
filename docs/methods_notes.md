@@ -643,3 +643,121 @@ $\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1
 
 **Limitations.** The rank and z-score slopes have no "1 = carry earned one for one" reading; they are tested only against 0. The rank slope is the return per unit of rank score, so the expected gap between the highest- and lowest-carry currency is twice the slope. These rows are reference rows outside the families.
 
+
+## Risk-adjusted carry ranking (Stage 4, notebook 08, decision D4.2: R1, R2)
+
+**What it is.** Instead of ranking currencies on carry $c_{i,t}$, rank them on carry per unit of risk, $c_{i,t}/\hat\sigma_{i,t}$, and go long the top $k$ and short the bottom $k$ with equal weights, as in the baseline. R1 uses the currency's own realized vol over the 63 weekdays ending at $t$; R2 uses its 1M at-the-money implied vol.
+
+**Why it is used here.** Two currencies with the same carry are not equally attractive if one is twice as volatile. Ranking on carry-to-risk tilts the selection towards currencies whose carry is large relative to their risk. R2 uses the forecast that Stage 3 found to predict currency risk best (H3-CS).
+
+**Standard or project choice.** Pure carry ranking is the academic standard. Carry-to-risk ranking is common in practice; its exact form here (the ratio, the 63-day window, 1M ATM) is a project choice (D4.2).
+
+**Key assumptions.** The risk estimate is known at $t$. The ratio is meaningful for both signs of carry: a negative carry divided by a small vol becomes a large negative score, so low-vol funding currencies are pushed into the short leg.
+
+**Limitations.** The score can change the selection a lot when vols differ (e.g. JPY moves into the short leg because its vol is low). R2 needs options, so it runs on G10 and Options only (D4.8). The ranking still uses equal weights; it changes which currencies are held, not how much of each.
+
+## Skew-penalized ranking (Stage 4, notebook 08, decision D4.2: R3)
+
+**What it is.** The score is $z(c)_{i,t} - z(RR25)_{i,t}$: the cross-sectional z-score of carry minus the z-score of the sign-aligned 25-delta risk reversal (higher RR = more expensive protection against the foreign currency's depreciation), with equal weights and clipping at ±3, in one class.
+
+**Why it is used here.** Brunnermeier, Nagel and Pedersen (2008) show that high-carry currencies have negative skewness and that risk reversals price this crash risk. Penalizing expensive downside protection should avoid the currencies most exposed to carry crashes. Stage 3 found no return information in RR (H1), but the outline listed this candidate in advance, so it is run as a pre-registered test of the null (outline principle 5).
+
+**Standard or project choice.** The mechanism is from the literature; the equal-weight composite is a project choice (D4.2).
+
+**Limitations.** The two z-scores are given equal weight without estimation. The penalty can put funding currencies (JPY, CHF) into the long leg, because protection against their depreciation is cheap; the portfolio then behaves less like a carry trade, which helps in crashes and costs carry in normal months.
+
+## HAR-based vol targeting and the lognormal conversion (Stage 4, notebook 08, decisions D4.3, D4.7: S1)
+
+**What it is.** Each month the HAR model of the portfolio's log realized volatility, $\log RV_{t+1} = \beta_0 + \beta_w \log RV^w_t + \beta_m \log RV^m_t + \beta_q \log RV^q_t + \varepsilon$, is re-estimated by OLS on all pairs realized by $t$ (expanding window, at least 60 pairs). The forecast of log RV is $f_t$, and the residual variance is $v_t$ = SSR/($n$ − 4). The volatility forecast is $\hat\sigma_t = \exp(f_t + v_t/2)$, and the scale is $s_t = \min(\sigma^*/\hat\sigma_t, 2)$, as in the D1.6 baseline.
+
+**The lognormal conversion.** If $\log RV$ is normal with mean $f$ and variance $v$, then $E[RV] = \exp(f + v/2)$, not $\exp(f)$. Using $\exp(f)$ would forecast the median, which is below the mean, and the scale would be systematically too high. In notebook 08 the correction raises the forecast by about 5%.
+
+**Why it is used here.** HAR is the standard volatility benchmark (Corsi 2009), and Stage 3 found that it beats the D1.6 63-day forecast out of sample in all four portfolios (D3.23). Vol targeting itself is standard (Moreira and Muir 2017; Barroso and Santa-Clara 2015).
+
+**Key assumptions.** Only pairs realized by $t$ enter the fit, so the forecast uses no information after $t$. The pseudo-portfolio uses the current weights $w_t$ (D3.3).
+
+**Limitations.** With 60 training months required, the first forecast is in 2012, so S1 has only 73 or 74 discovery months and misses the GFC and the 2011 euro crisis. Its comparisons with the baselines use those months only (D4.7).
+
+## The fixed HAR-style combination (Stage 4, notebook 08, decision D4.3: S2)
+
+**What it is.** $\hat\sigma_t = \exp\big(\tfrac13(\log RV^w_t + \log RV^m_t + \log RV^q_t)\big)$: the geometric mean of the weekly, monthly and quarterly realized vols, with equal weights and no estimation.
+
+**Why it is used here.** It keeps the HAR idea (recent and longer-run volatility both matter) without the 60-month training window, so it can start in 2007 and cover the GFC (D4.7).
+
+**Standard or project choice.** A project choice (D4.3).
+
+**Limitations.** The weights are not fitted; HAR estimates usually give more weight to the monthly and quarterly terms. The weekly term makes the forecast, and the scale, jump from month to month. A geometric mean has no lognormal correction, so its level sits close to realized RV, not above it.
+
+## ATM-based portfolio volatility (Stage 4, notebook 08, decision D4.3: S3)
+
+**What it is.** $\hat\sigma_t = \sqrt{w_t^\top D_t R_t D_t w_t}$: the portfolio volatility implied by each held currency's 1M ATM implied vol (the diagonal matrix $D_t$, in decimals) and the 63-weekday sample correlation matrix $R_t$ of daily currency returns ending at $t$ (after the D3.2 bad-print rule, at least 42 observations).
+
+**Why it is used here.** Implied volatility is a market forecast of future volatility (Jorion 1995), and Stage 3 found that ATM predicts currency-level risk beyond HAR (H3-CS). Implied correlations are not available, so historical correlations are used; this is a common approximation.
+
+**Standard or project choice.** Combining implied vols with historical correlations is common practice; the window and the 1M tenor are project choices.
+
+**Key assumptions.** Only daily rows dated $\le t$ enter $R_t$. Every held currency must have an ATM vol, so S3 runs on G10 and Options only (D4.8).
+
+**Limitations.** ATM vol contains the variance risk premium, so it is above realized vol on average; this only lowers the average scale. Historical correlations react slowly when correlations jump in a crisis.
+
+## Inverse-volatility weighting within legs (Stage 4, notebook 08, decision D4.4: W1, W2)
+
+**What it is.** The baseline selects the currencies. Within each leg, weights are proportional to $1/\hat\sigma_{i,t}$ and normalized so that the leg's absolute weights sum to 1: $w_{i,t} = \operatorname{sign}(w^{base}_{i,t})\,(1/\hat\sigma_{i,t})/\sum_{j \in \text{leg}} 1/\hat\sigma_{j,t}$. W1 uses realized vol, W2 uses ATM implied vol. If a held currency has no forecast, its leg keeps equal weights that month.
+
+**Why it is used here.** Equal weights let the most volatile currency dominate a leg's risk. Inverse-vol weights ("naive risk parity") spread the risk more evenly. W2 is the strategy form of the H3-CS result; W1 is its control (does ATM add anything over realized vol?).
+
+**Standard or project choice.** Inverse-vol weighting is common practice. The $1/\sigma^2$ alternative is not used (D4.4).
+
+**Limitations.** Correlations are ignored, so the leg's risk is not exactly equalized across currencies. Moving weight to low-vol currencies within the long leg usually moves it to lower-carry currencies too, which can lower the carry earned.
+
+## Macro-trigger overlays and false triggers (Stage 4, notebook 08, decision D4.5)
+
+**What it is.** On the unscaled baseline, $s_t$ = 0.5 if a macro feature's 24-month rolling z-score at $t$ is beyond a threshold (1.0) in its stress direction, otherwise $s_t$ = 1. Features: VIX, JPM Global FX vol, the EMBI spread (high = stress), BFCI and the MSCI World drawdown (low = stress). A grid of thresholds {0.5, 1, 1.5, 2} × reduced scales {0, 0.5} is run on discovery only and reported in full.
+
+**False triggers.** A trigger is "false" when it cuts exposure and the baseline's next-month return is positive. A trigger based on a level z-score at $t$ fires after stress has started; if carry tends to rebound after a shock, many triggered months are false and the overlay loses carry.
+
+**Why it is used here.** Carry unwinds when risk appetite falls; reducing exposure when stress indicators are high is a common idea. The five features represent the idea groups seen in Stage 3. The grouping was informed by the Stage 3 two-day survivors; this is stated in each `mechanism_note` (D4.5).
+
+**Standard or project choice.** No literature standard; the rule, threshold and scale are project choices. The grid exists because the single threshold is arbitrary.
+
+**Limitations.** The 24-month z-score starts at 2008-12-31, so the triggers miss most of the GFC. A trigger cannot see crashes that start from calm conditions. The grid adds 140 variants, so its best cell must be judged against the whole distribution, not alone (outline 5.5).
+
+## Matched-volatility comparison (Stage 4, notebook 08, decision D4.9)
+
+**What it is.** For a variant and a baseline on their common months, $\lambda = \operatorname{sd}(r^{gross}_{baseline})/\operatorname{sd}(r^{gross}_{variant})$. The variant's gross return, cost and net return are all multiplied by $\lambda$, and its drawdown and ES95 are then compared with the baseline's. Both cost models are linear in the weights, so this equals trading the variant with positions scaled by $\lambda$.
+
+**Why it is used here.** A variant with lower volatility has smaller drawdowns and a less negative ES95 automatically. Matching the volatility separates a real change in the shape of the return distribution from a mere change in its scale. The Sharpe ratio is not affected by $\lambda$.
+
+**Standard or project choice.** Standard practice in the volatility-managed literature (Moreira and Muir 2017 choose the constant ex post to match unconditional volatility).
+
+**Limitations.** $\lambda$ is chosen with hindsight over the comparison window, so matched numbers are a reporting device, not a trading rule. Cederburg, O'Doherty, Wang and Yan (2020) find that most of the advantage of volatility-managed portfolios disappears in real time. Native numbers are always reported next to the matched ones; in the stress-episode table, the discovery $\lambda$ is also used for the validation episode.
+
+## The circular block bootstrap (Stage 4, notebook 08, decision D4.9)
+
+**What it is.** A resampling method for time series. A bootstrap sample is built by joining $l = \lceil T/b \rceil$ blocks of $b$ consecutive months, each starting at a random month and wrapping around the end of the sample (Politis and Romano 1992). Keeping months together in blocks preserves short-run dependence such as volatility clustering. Here $b$ = 6 months and $B$ = 4,999 samples, seed 20261220. For a comparison of two series, the same months are drawn for both (paired), so their correlation is preserved. Every test with the same number of months uses the same index paths.
+
+**Why it is used here.** Monthly carry returns are fat-tailed and volatility clusters, so formulas based on iid normal returns can be misleading. The bootstrap gives p-values and intervals for the Sharpe and ES differences without assuming normality.
+
+**Key assumptions.** Dependence beyond about 6 months is weak. The p-values are centred: $p = (1 + \#\{|\text{stat}^* - \text{stat}| \ge |\text{stat}|\})/(B+1)$.
+
+**Limitations.** With 73 to 137 months there are only 13 to 23 blocks per sample, so the bootstrap distribution is coarse. For a trigger variant that rarely fires, some samples contain no triggered month; then the variant equals the baseline in that sample. Such samples are counted as exceedances, which can only raise the p-value (conservative); their number is stored per test.
+
+## The Ledoit-Wolf Sharpe difference test (Stage 4, notebook 08, decision D4.9)
+
+**What it is.** A test of whether two Sharpe ratios measured on the same months differ (Ledoit and Wolf 2008). With $u_t = (r_{1t}, r_{2t}, r_{1t}^2, r_{2t}^2)$, the difference of monthly Sharpe ratios is a smooth function of the means of $u_t$, and its standard error follows from the delta method with a long-run (HAC) covariance of $u_t$. The p-value comes from a studentized circular block bootstrap: the bootstrap distribution of $(\Delta^* - \Delta)/\operatorname{se}^*$ is compared with $|\Delta|/\operatorname{se}$.
+
+**Why it is used here.** The variants are highly correlated with their baselines. A test that ignores this correlation (for example comparing two separate confidence intervals) would have far too little power. The Ledoit-Wolf test uses the paired data and is robust to fat tails and serial dependence. It is the test named in outline 5.4.
+
+**Standard or project choice.** Standard. One deviation, documented: the HAC covariance uses the Bartlett (Newey-West) kernel with the D3.7 lag instead of Ledoit and Wolf's prewhitened quadratic-spectral kernel, to keep one HAC method across the project.
+
+**Limitations.** The standard errors of Sharpe differences are much smaller than those of single Sharpe ratios when the series are correlated (in notebook 08 the median is 0.079 annualized), but even so a difference of 0.1 is rarely significant with 73 to 137 months. In a simulation with 200 null pairs ($T$ = 137, correlation 0.8) the test rejected 4.5% at the 5% level, so it is correctly sized in this setting.
+
+## The deflated Sharpe ratio (Stage 4, notebook 08, decision D4.11)
+
+**What it is.** The probability that a strategy's true Sharpe ratio exceeds the best Sharpe ratio expected from $N$ unskilled trials (Bailey and López de Prado 2014). The benchmark is $SR_0 = \sqrt V\,[(1-\gamma)\Phi^{-1}(1-1/N) + \gamma\,\Phi^{-1}(1-1/(Ne))]$, where $V$ is the variance of the Sharpe ratios across the trials and $\gamma$ is the Euler-Mascheroni constant. The observed monthly Sharpe ratio is compared with $SR_0$ using a standard error that accounts for skewness and kurtosis, and the result is passed through the normal cdf.
+
+**Why it is used here.** Every variant tried, including failed ones and every grid cell, raises the chance that the best one looks good by luck. The DSR makes this visible, with $N$ equal to the running total of `variant_log.csv` (242 after Stage 4).
+
+**Key assumptions.** The trials are treated as independent draws in the $SR_0$ formula; $V$ is the cross-sectional variance of the 192 Stage 4 discovery Sharpe ratios.
+
+**Limitations.** The trials are highly correlated (many variants differ from the baseline in only a few months), so $N$ overstates the effective number of trials and the DSR is conservative. It uses each variant's own months, so a variant that starts after a bad period (e.g. a trigger starting in 2009) gets a higher DSR for reasons unrelated to its rule. In this project it is information only; its formal use is at the Stage 7 freeze.

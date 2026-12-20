@@ -39,6 +39,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `data/processed/option_signals_month_end.parquet` | 05_targets_and_features | 07, Stage 4+ (option signals) | required | ATM, aligned RR25, BF25, VRP at 1M and 3M on the FX source date (P3.6); `date` = formation $t$ |
 | `data/processed/macro_features_monthly.parquet` | 05_targets_and_features | 06, Stage 4+ (macro signals) | required | 29 D3.4 features plus AFD per universe, raw and rolling z-scores (min 24 and 12); `date` = formation $t$ |
 | `data/processed/portfolio_option_aggregates.parquet` | 05_targets_and_features | 06, Stage 4+ | required | long-minus-short spread and level of each option signal for the 4 unscaled baselines, z-scores, coverage (D3.5); `date` = formation $t$ |
+| `data/processed/currency_dollar_neutral_tail_monthly.parquet` | 07_cross_sectional_regressions (Step 3c, Stage 4 H1) | docs | reference | dollar-neutral return and tail indicator per currency (D3.26, D4.13); `date` = realization $t+1$ |
+| `data/processed/strategy_weights.parquet` | 08_signal_to_strategy | Stage 5+ (overlays, attribution), Stage 7 | required | long weights of S4-001 to S4-052 and the baselines; `date` = formation $t$ |
+| `data/processed/strategy_grid_returns_monthly.parquet` | 08_signal_to_strategy | docs | reference | gross, cost and net returns of the 160 trigger-grid cells, discovery only; `date` = realization $t+1$ |
 
 ## Tables (`outputs/tables/`)
 
@@ -50,7 +53,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `inventory_options.csv` | 00_data_inventory | docs | reference | per currency: pattern, instruments, tenors, dates (kept: per-instrument and per-tenor dates) |
 | `inventory_macro_rates.csv` | 00_data_inventory | docs | reference | identification evidence and confidence of the 176 macro and rate tickers (kept: adds the identification reasoning); Revision 1 version has one row per ticker and a `source_file` column |
 | `macro_duplicates.csv` | 00_data_inventory (Revision 1; previously 01_data_cleaning) | docs | reference | comparison of the 7 duplicated macro tickers, pre-evaluation |
-| `variant_log.csv` | setup; Stage 1: 02_baseline_carry (S1-001 to S1-028), 03_vol_targeting_baseline (S1-029 to S1-050) | every stage | required | header only in Stage 0; 50 Stage 1 variants (P1.10) |
+| `variant_log.csv` | setup; Stage 1: 02_baseline_carry (S1-001 to S1-028), 03_vol_targeting_baseline (S1-029 to S1-050); Stage 4: 08_signal_to_strategy (S4-001 to S4-192) | every stage | required | header only in Stage 0; 50 Stage 1 variants (P1.10); 192 Stage 4 variants (52 pre-registered, 140 grid); running total 242 |
 | `forward_point_scales.csv` | 01_data_cleaning | Stage 1, docs | required | scale, implied vs policy differentials, CIP gaps and verdict per family × tenor |
 | `ndf_mapping_check.csv` | 01_data_cleaning | docs | reference | NDF ticker → currency tests |
 | `currency_metadata.csv` | 01_data_cleaning | Stage 1+ (universes) | required | `group`, `inclusion_rule`, regime flags, scales; `include_from`, `include_to`, `options_from`, `robustness_checks` (Revision 1); Revision 2 renames `proposed_group`/`proposed_inclusion_rule` and sets THB from 2009-07-31 |
@@ -117,14 +120,25 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `ts_oos_results.csv` | 06_timeseries_regressions | 07, Stage 4 | required | every out-of-sample comparison (since Stage 3b: 296 primary on plain RV, 148 two-day robustness, 12 reference rows): $R^2_{OOS}$, Clark-West, MSE, QLIKE |
 | `ts_tail_descriptive.csv` | 06_timeseries_regressions (Stage 3b) | docs | reference | portfolio tail rate in the top and bottom tercile of each feature, both thresholds (D3.19, descriptive) |
 | `contemporaneous_exposures.csv` | 06_timeseries_regressions (Stage 3b) | docs, Stage 4 | reference | same-month exposures of the 4 portfolios to 6 market moves, univariate and all six, discovery and validation (D3.20) |
-| `fm_results.csv` | 07_cross_sectional_regressions | Stage 4 (signal choice) | required | every Fama-MacBeth test (primary, rank, 3M, all-in, semi-vol; from Stage 3b the H3CS-ABS and H3CS-TAIL families and the expanding-threshold tail robustness), with BH and Holm in the families |
+| `fm_results.csv` | 07_cross_sectional_regressions | Stage 4 (signal choice) | required | every Fama-MacBeth test (primary, rank, 3M, all-in, semi-vol; from Stage 3b the H3CS-ABS and H3CS-TAIL families and the expanding-threshold tail robustness), with BH and Holm in the families; since Stage 4 (H1) 27 dollar-neutral tail robustness rows (D3.26), 298 rows |
 | `fm_coefficients_monthly.csv` | 07_cross_sectional_regressions | docs, Stage 4 | reference | monthly cross-sectional coefficients of the 51 primary tests; `formation_date` = month of the cross-section |
 | `panel_results.csv` | 07_cross_sectional_regressions | docs | reference | panel OLS with month FE and with month + currency FE; two-way clustered se, wild cluster bootstrap p; from Stage 3b also spec (a) for the absolute-return and tail targets (column `target`) |
 | `fm_reference_carry_slope.csv` | 07_cross_sectional_regressions | docs | reference | classic carry slope on the full G10, EM and Combined universes; from Stage 3b also rank and z-score carry and EM without the top-carry currency (column `carry_measure`, D3.21) |
-| `stage3_hypothesis_summary.csv` | 07_cross_sectional_regressions | Stage 4, docs | required | D3.11 gate table: H1, H2, H3-CS, H3-TS side by side; since Stage 3b H3-TS on plain RV, plus secondary-target rows (H3TS-ABS, H3CS-ABS, H3CS-TAIL) and one two-day robustness row (column `row_type`) |
-| `test_log.csv` | 06_timeseries_regressions, 07_cross_sectional_regressions | Stage 4+ (running test count) | required | one row per Stage 3 test (D3.9), including robustness, secondary and reference rows; since Stage 3b written with `stats.write_test_log_rows`, so 06 and 07 can each be rerun alone; no `tier` or `bh_q_core_only` columns (D3.18) |
+| `stage3_hypothesis_summary.csv` | 07_cross_sectional_regressions | Stage 4, docs | required | D3.11 gate table: H1, H2, H3-CS, H3-TS side by side; since Stage 3b H3-TS on plain RV, plus secondary-target rows (H3TS-ABS, H3CS-ABS, H3CS-TAIL) and one two-day robustness row (column `row_type`); since Stage 4 (H1) one `robustness: dollar-neutral tail (D3.26)` row, 33 rows |
+| `test_log.csv` | 06_timeseries_regressions, 07_cross_sectional_regressions | Stage 4+ (running test count) | required | one row per Stage 3 test (D3.9), including robustness, secondary and reference rows; since Stage 3b written with `stats.write_test_log_rows`, so 06 and 07 can each be rerun alone; no `tier` or `bh_q_core_only` columns (D3.18); since Stage 4 (H1) 27 more notebook 07 rows (2,196 rows) |
 | `ts_insample_results__v1_20261220.csv`, `ts_oos_results__v1_20261220.csv`, `test_log__v1_20261220.csv` | 06_timeseries_regressions (Stage 3) | docs | reference (superseded by the Stage 3b files) | Stage 3 versions: two-day RV primary, tiers, core-only BH |
 | `fm_results__v1_20261220.csv`, `panel_results__v1_20261220.csv`, `fm_reference_carry_slope__v1_20261220.csv`, `stage3_hypothesis_summary__v1_20261220.csv` | 07_cross_sectional_regressions (Stage 3) | 07 (regression check), docs | reference (superseded by the Stage 3b files) | Stage 3 versions, kept for the Stage 3b regression check |
+| `fm_results__v2_20261220.csv`, `test_log__v2_20261220.csv`, `stage3_hypothesis_summary__v2_20261220.csv` | 07_cross_sectional_regressions (Stage 3b) | 07 (Step 3c regression check), docs | reference (superseded by the Stage 4 H1 files) | Stage 3b versions, before the 27 D3.26 rows and the one summary row were added |
+| `strategy_returns_monthly.csv` | 08_signal_to_strategy | Stage 5+, Stage 7 | required | monthly gross, cost and net returns of S4-001 to S4-052 and the 10 baselines, 4 scenarios; `realization_date` = $t+1$ |
+| `strategy_scales.csv` | 08_signal_to_strategy | Stage 5+, Stage 7 | required | $\hat\sigma_t$, $s_t$, cap binding, status, `n_train` of the scaling, trigger and grid variants; `formation_date` = $t$ |
+| `strategy_metrics.csv` | 08_signal_to_strategy | Stage 5+, Stage 7, docs | required | metrics per variant × scenario × period × sample (own, common) × basis (native, matched vs each baseline), with DSR |
+| `strategy_tests.csv` | 08_signal_to_strategy | Stage 5+, Stage 7 (freeze), docs | required | Ledoit-Wolf Sharpe-difference and matched-vol ES95 / MDD bootstrap tests with BH and Holm per family × decision scenario (D4.9, D4.11) |
+| `strategy_verdicts.csv` | 08_signal_to_strategy | Stage 7 (freeze), docs | required | D4.10 verdict per variant × claim (80; all `not supported`) |
+| `trigger_grid_summary.csv` | 08_signal_to_strategy | docs | reference | the full 160-cell trigger grid against the unscaled baseline, discovery (D4.5) |
+| `strategy_stress_episodes.csv` | 08_signal_to_strategy | docs | reference | cumulative return, worst month and drawdown in the six D1.10 episodes, native and matched |
+| `forecast_diagnostics.csv` | 08_signal_to_strategy | docs | reference | forecast vs realized volatility at portfolio level (D1.6, S1, S2, S3) and currency level ($\sigma^{RV}$, $\sigma^{ATM}$) |
+| `stage4_variant_metrics.csv` | 08_signal_to_strategy | docs | reference | metrics of the 192 Stage 4 variants per period and scenario (source of the `variant_log.csv` key metrics) |
+| `har_forecast_coefficients.csv` | 08_signal_to_strategy | docs | reference | S1 HAR coefficients, residual variance, forecast and `n_train` per formation date and portfolio |
 
 ## Figures (`outputs/figures/`)
 
@@ -161,6 +175,10 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `06_pvalue_histograms.png` | 06_timeseries_regressions | reference | distribution of p-values in the 5 time-series families |
 | `07_fm_t_heatmap.png` | 07_cross_sectional_regressions | reference | Fama-MacBeth t of each specification × group, H1 and H3-CS |
 | `07_fm_cumulative_coefficients.png` | 07_cross_sectional_regressions | reference | cumulative monthly coefficients of the 4 signals, Pooled, H1 (a) and H3 (a) |
+| `08_cumulative_net_by_universe.png` | 08_signal_to_strategy | reference | additive cumulative net (D2.1 0.5x) returns of the pre-registered variants and both baselines per universe, realization-dated |
+| `08_scales_over_time.png` | 08_signal_to_strategy | reference | $s_t$ of S1, S2, S3 vs D1.6, D1.10 episodes shaded |
+| `08_differences_forest.png` | 08_signal_to_strategy | reference | discovery ΔSharpe and ΔES95 (matched) with 90% intervals against both baselines, both cost models |
+| `08_trigger_grid_heatmaps.png` | 08_signal_to_strategy | reference | ΔSharpe and ΔES95 of the trigger grid by threshold × reduced scale |
 
 ## Summaries and documents
 
@@ -170,10 +188,13 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `outputs/stage_1_summary.md` | Stage 1 | reference | stage summary for review, with a proposed Stage 1 decision-log entry |
 | `outputs/stage_2_summary.md` | Stage 2 | reference | stage summary for review, with the "Stopped at D2.4" record, Theo's ILS decision and a proposed Stage 2 decision-log entry |
 | `outputs/stage_3_summary.md` | Stage 3 | reference | stage summary for review, with the hypothesis summary table and a proposed Stage 3 decision-log entry |
+| `outputs/stage_3b_summary.md` | Stage 3b | reference | Stage 3 revision summary, with a proposed decision-log entry |
+| `outputs/stage_4_summary.md` | Stage 4 | reference | stage summary for review: verdicts, gate statement, proposed Stage 4 decision-log entry and possible Stage 7 candidates |
+| `notebooks/08_signal_to_strategy.ipynb` | Stage 4 | required | H4 and H5 strategies, costs, tests and verdicts (D4.1 to D4.14) |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED; Stage 2 results, D2.7 to D2.12 (incl. D2.10: D2.1 at 0.5x primary, D2.2 at 1x alongside, D2.1 at 1x upper bound) and the D1.14 correction (6 of 9 early exits hit a held position) recorded by Theo; Stage 3 decisions D3.1 to D3.12 LOCKED; Stage 3 results and D3.13 to D3.22 recorded by Theo (incl. D3.17 plain-RV primary, D3.18 no tiers, D3.19 to D3.21 new targets and diagnostics) |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
-| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11) | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -225,3 +246,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-20 | `notebooks/07_cross_sectional_regressions.ipynb`; `fm_results.csv`, `panel_results.csv`, `fm_reference_carry_slope.csv`, `stage3_hypothesis_summary.csv`, `test_log.csv`, `07_*.png` | Stage 3b: H3CS-ABS and H3CS-TAIL families and their robustness (D3.19); rank and z-score carry slopes (D3.21); summary table rebuilt (plain-RV H3-TS, secondary-target and two-day rows); test log via `write_test_log_rows`. Stage 3 versions kept as `__v1_20261220`; every Stage 3 row reproduced exactly; `fm_coefficients_monthly.csv` unchanged |
 | 2026-12-20 | `docs/methods_notes.md`, `docs/data_dictionary.md`, `README.md` | Stage 3b: two-day entry revised (now robustness, D3.17, literature context); new entries on the absolute return, the tail indicator and LPM, contemporaneous exposures, rank and z-score carry slopes; data dictionary Section 11 updated; README status and notebook table |
 | 2026-12-20 | `outputs/stage_3b_summary.md` | new (Stage 3b); `stage_3_summary.md` kept unchanged as history |
+| 2026-12-20 | `fm_results.csv`, `test_log.csv`, `stage3_hypothesis_summary.csv` → `__v2_20261220` | Stage 3b versions kept as reference before the Stage 4 H1 rerun of notebook 07 |
+| 2026-12-20 | `notebooks/07_cross_sectional_regressions.ipynb`; `fm_results.csv` (+27), `test_log.csv` (+27 notebook 07 rows), `stage3_hypothesis_summary.csv` (+1); new `data/processed/currency_dollar_neutral_tail_monthly.parquet` | Stage 4 housekeeping (H1): Step 3c dollar-neutral tail robustness (D3.26, D4.13). Regression check: every earlier row unchanged; `panel_results.csv`, `fm_reference_carry_slope.csv`, `fm_coefficients_monthly.csv` and `07_*.png` unchanged |
+| 2026-12-20 | `src/backtest.py`, `src/signals.py`, `src/metrics.py`, `src/stats.py` | Stage 4 (Part A, append only): strategy weights, inverse-vol legs, scaling, cost helper `strategy_net_returns`, HAR and ATM portfolio vol forecasts, trigger scale, matched-vol factor, circular block bootstrap, Ledoit-Wolf test, bootstrap difference, deflated Sharpe ratio; existing functions unchanged |
+| 2026-12-20 | `notebooks/08_signal_to_strategy.ipynb` and its 10 tables, 4 figures and 2 local panels (listed above); `variant_log.csv` (+192, S4-001 to S4-192) | new (Stage 4) |
+| 2026-12-20 | `docs/methods_notes.md`, `docs/data_dictionary.md`, `README.md` | Stage 4: 11 methods entries (risk-adjusted and skew-penalized ranking, HAR vol targeting, fixed HAR-style combination, ATM portfolio vol, inverse-vol legs, macro triggers, matched vol, circular block bootstrap, Ledoit-Wolf test, DSR); dictionary Section 12 and a Section 11 addition for D3.26 |
+| 2026-12-20 | `outputs/stage_4_summary.md` | new (Stage 4) |

@@ -710,4 +710,44 @@ Stage 3 tests whether signals known at month-end $t$ predict next-month returns 
 
 **Families (D3.9, D3.19).** `H2-IS`, `H3TS-IS`, `H2-OOS`, `H3TS-OOS` and, from Stage 3b, `H3TS-ABS` have 148 tests each (37 features × 4 portfolios); the H3-TS families are on plain RV (D3.17). `H1` has 24 (4 signals × 2 specifications × 3 groups); `H3CS-IS` and, from Stage 3b, `H3CS-ABS` and `H3CS-TAIL` have 27 each (9 × 3). BH $q$ and Holm $p$ are computed within each family. Rows outside a family have `family = none` and no $q$.
 
+**Stage 4 housekeeping: dollar-neutral tail robustness (D3.26, D4.13; notebook 07, Step 3c).**
+- Panel `currency_dollar_neutral_tail_monthly.parquet` (`data/processed/`, local only; 4,617 rows). `date` = realization month-end $t+1$. Columns: `currency`, `log_return` ($r_{i,t+1}$), `in_universe_at_t`, `class_mean` ($\bar r_{g,t+1}$, the mean return of the currency's class, G10 or EM, over the class members in the universe at $t$ with a return), `dn_return` ($d_{i,t+1} = r_{i,t+1} - \bar r_{g(i),t+1}$), `dn_threshold` (the currency's own 10th percentile of $d$ over its discovery months in the universe, fixed), `tail_dollar_neutral` ($\mathbb 1\{d \le \text{threshold}\}$; missing where $d$ is missing).
+- `fm_results.csv`: 27 new rows with `analysis` = `robustness: dollar-neutral tail indicator (D3.26)` (nine H3-CS specifications × G10, EM-options, Pooled; family `none`, no BH or Holm). Now 298 rows.
+- `test_log.csv`: the 27 matching rows (notebook 07; family `none`). Now 2,196 rows.
+- `stage3_hypothesis_summary.csv`: one new row with `row_type` = `robustness: dollar-neutral tail (D3.26)`. Now 33 rows.
+- The pre-Stage-4 versions of these three tables are kept as `__v2_20261220`.
+
 **Stage 3 adds no strategy variant.** `variant_log.csv` is unchanged at 50 rows.
+
+## 12. Stage 4 panels and tables (notebook 08)
+
+Stage 4 turns the Stage 3 signals into strategies (decisions D4.1 to D4.14) and tests them against the Stage 1 baselines, net of costs (D2.10). **Date conventions (D1.12):** weights, scores, forecasts and scales are dated by their **formation** month-end $t$ (`formation_date`, or `date` in the weights panel); returns and costs are dated by their **realization** month-end $t+1$ (`realization_date`, or `date` in the grid-returns panel). Weights dated $t$ meet returns dated $t+1$ only in `backtest.pair_weights_with_returns`. Weight tables formed at 2021-06-30 exist but are never paired with a return. Nothing after 2021-06-30 is loaded or produced.
+
+**Variant IDs.** `S4-001` to `S4-008`: H4 ranking (R1 G10, EM, Combined, Options; R2 G10, Options; R3 G10, Options). `S4-009` to `S4-018`: scaling (S1 and S2 on the four universes; S3 on G10 and Options). `S4-019` to `S4-024`: within-leg weighting (W1 on four universes; W2 on G10 and Options). `S4-025` to `S4-044`: the 20 pre-registered triggers (VIX, JPM global FX vol, EMBI, BFCI, MSCI World drawdown; each on G10, EM, Combined, Options; threshold 1.0, scale 0.5). `S4-045` to `S4-052`: Options robustness with $k$ = 5 and 7 (R2, R3, S3, W2). `S4-053` to `S4-192`: the 140 grid cells (`origin` = `grid`). Baselines are named `baseline_{U}_unscaled`, `baseline_{U}_vol_targeted`, and `baseline_Options_unscaled_k5` / `_k7`.
+
+**Scenarios** (`scenario`): `gross`, `d21_0.5x` (D2.1 at 0.5x quoted spreads; primary), `d22_1x` (D2.2 at 1x), `d21_1x` (D2.1 at 1x; upper bound). **Periods** (`period`): `discovery` (realizations 2007-02 to 2018-06) and `validation` (2018-07 to 2021-06), by realization date.
+
+### 12.1 Processed panels (`data/processed/`, local only)
+
+| Panel | Rows | Columns | Date convention |
+|---|---|---|---|
+| `strategy_weights.parquet` | 108,866 | `date`, `variant_id`, `currency`, `weight` (signed; non-zero weights only; pre-registered, robustness and baseline variants) | `date` = formation $t$ |
+| `strategy_grid_returns_monthly.parquet` | 17,952 | `date`, `variant_id`, `origin`, `gross_return`, and `cost_` / `net_` for `d21_0.5x`, `d22_1x`, `d21_1x` (the 160 grid cells, discovery only) | `date` = realization $t+1$ |
+
+### 12.2 Tables (`outputs/tables/`)
+
+| Table | Content | Date convention |
+|---|---|---|
+| `strategy_returns_monthly.csv` | Long: `realization_date`, `variant_id` (S4-001 to S4-052 and the 10 baselines), `scenario`, `gross_return`, `cost`, `net_return` (monthly log returns; net = gross − cost). 39,720 rows | `realization_date` = $t+1$ |
+| `strategy_scales.csv` | `formation_date`, `variant_id`, `sigma_hat` (annualized forecast, decimal), `scale` ($s_t$), `cap_binding`, `status` (`ok`, `unscaled`, `triggered`, `not triggered`), `n_train` (S1 only: training pairs). Scaling, trigger and grid variants | `formation_date` = $t$ |
+| `har_forecast_coefficients.csv` | S1 per formation date and portfolio: `status` (`ok` or `short_training`), `n_train`, `coef_const`, `coef_log_rv_w/m/q`, `forecast_log` ($f_t$), `resid_var` ($v_t$), `sigma_hat` ($\exp(f_t + v_t/2)$) | `formation_date` = $t$ (fit uses pairs realized by $t$) |
+| `strategy_metrics.csv` | Per `variant_id` × `scenario` × `period` × `sample` (`own`: the variant's months against each baseline; `common`: from 2012-06, the latest first month among the pre-registered variants) × `basis` (`native`, `matched_vs_unscaled`, `matched_vs_vol_targeted`; `compared_with`, `lambda`): `n_months`, `first`, `last`, `ann_return`, `ann_vol`, `sharpe`, `sharpe_se`, `max_drawdown`, `es95`, `es95_n_tail`, `skew`, `worst_month`, `worst_month_date`, `mean_cost_annual`, `turnover_annual`, `mean_gross_exposure`, `mean_scale`, `dsr` (deflated Sharpe ratio, filled on the 192 discovery native `d21_0.5x` own rows). 3,568 rows | periods by realization date |
+| `strategy_tests.csv` | One row per test: `variant_id`, `baseline` (e.g. `unscaled (k=3)`), `family` (`H4-SR`, `H5-SR-U`, `H5-SR-V`, `H5-ES-U`, `H5-ES-V`, `H5-GRID-SR`, `H5-GRID-ES`; `none` for robustness and information rows; `validation (descriptive)` for validation point estimates, untested), `scenario`, `period`, `sample`, `n_months`, `first_month`, `last_month`, `block_length` (6), `n_boot` (4,999), `seed`, `n_identical_paths` (bootstrap paths where the variant equals the baseline), `statistic` (`sharpe_diff`, `es95_diff_matched`, `mdd_diff_matched`), `estimate`, `se`, `p_value`, `ci90_low`, `ci90_high`, `bh_q`, `holm_p` (within family × decision scenario). 2,880 rows | months by realization date |
+| `strategy_verdicts.csv` | One row per variant × claim (80): the D4.10 conditions per cost model and baseline (discovery difference and $q$, validation difference, condition flags), `verdict` (`supported`, `discovery only`, `not supported`), `g10_quote_break_caveat` | summary |
+| `trigger_grid_summary.csv` | One row per grid cell (160): `variant_id`, `origin`, `feature`, `direction`, `universe`, `threshold`, `reduced_scale`, `n_months`, `share_triggered`, and per scenario the net Sharpe, ΔSharpe, ΔES95 and ΔMDD (matched) against the unscaled baseline with $p$ (and $q$ for `d21_0.5x`, `d22_1x`) | discovery realization months |
+| `strategy_stress_episodes.csv` | Per variant and baseline × `scenario` × `basis` (`native`, `matched_vs_unscaled (discovery lambda)`) × `episode` (GFC 2008-09 to 2009-02, 2011-08, taper 2013-05 to 2013-08, SNB 2015-01, CNY 2015-08, COVID 2020-03): `n_months`, `cumulative`, `worst_month`, `worst_month_date`, `max_drawdown`; episodes not fully covered by a variant are blank in the notebook display | episodes by realization month |
+| `forecast_diagnostics.csv` | `level` (`portfolio`: D1.6, S1, S2, S3 against the holding-month RV; `currency`: `sigma_RV`, `sigma_ATM` against next-month RV), `universe`, `period`, `sample`, `n_months`, `first_month`, `corr_log` (correlation of log forecast and log RV), `mean_ratio` (forecast / RV), `mean_spearman` (currency level, mean monthly rank correlation) | forecast dated $t$, outcome $t+1$ |
+| `stage4_variant_metrics.csv` | The metrics of every Stage 4 variant (192) per `period` and `scenario`, own months, native (validation rows for the 52 non-grid variants only; grid cells are discovery only); 976 rows; source of the `variant_log.csv` key metrics | periods by realization date |
+| `variant_log.csv` | 192 new rows S4-001 to S4-192 (`origin` `pre-registered` for 52, `grid` for 140; `mechanism` `ex-ante` for all); key metrics net under D2.1 at 0.5x. Running total 242 | — |
+
+**Families and counts (D4.11).** Per decision scenario: H4-SR 8, H5-SR-U 36, H5-SR-V 36, H5-ES-U 36, H5-ES-V 36, H5-GRID-SR 160, H5-GRID-ES 160. BH and Holm run within each family and separately for `d21_0.5x` and `d22_1x`. `test_log.csv` is not used for Stage 4 (it stays reserved for regressions, D4.11).
