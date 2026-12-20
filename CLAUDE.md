@@ -78,7 +78,7 @@ The first time a method is used (e.g., Newey-West, Fama-MacBeth, HAR, Clark-West
 
 - Log every strategy variant tested, including failures, in `outputs/tables/variant_log.csv` with columns: id, stage, description, parameters, sample period, key metrics, `origin` (`pre-registered` or `grid`), `mechanism` (`ex-ante`, `ex-post`, or `none`), and a one-line mechanism note. Never drop a variant for lacking a mechanism.
 - Report the full distribution of an exploration grid, not just the best result.
-- From Stage 2 onward, report strategy performance net of transaction costs.
+- From Stage 2 onward, report strategy performance net of transaction costs. From Stage 4 on, every strategy and baseline is reported under D2.1 at 0.5x quoted spreads (primary) and D2.2 at 1x, with D2.1 at 1x as the upper bound (decision D2.10). Net metrics in `variant_log.csv` use D2.1 at 0.5x.
 - Report standard errors and the method used for every regression.
 - Save key tables as CSV and key figures as PNG. Commit notebooks with outputs, but never print large slices of raw Bloomberg data (summary statistics, small samples, tables, and figures are fine).
 

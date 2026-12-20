@@ -337,3 +337,64 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - the variance-ratio diagnostic and the notebook 03 wording;
 - the Stage 3 to 7 reminders;
 - the end-of-project review (D1.16).
+
+---
+
+## Stage 2: Transaction costs (2026-12-19)
+
+**Context:**
+- In a new chat, Claude read the repo and wrote the Stage 2 prompt from D2.1 to D2.6, with prompt-level specifications [P2.1] to [P2.12] (same convention as [P1.n]). Part H carried the Stage 1 housekeeping (variance-ratio diagnostic, doc fixes).
+- Claude Code's first run stopped at D2.4: ILS forward points failed the 80% artifact rule. Theo decided to treat them as missing (D2.7), and the run was completed.
+- Claude then reviewed the repo in the same chat. Results: `outputs/stage_2_summary.md`; decision log Stage 2 (D2.7 to D2.12) and the D1.14 correction.
+
+**Questions raised and answers:**
+
+*Prompt-level choices flagged by Claude before the run* (accepted by Theo by sending the prompt unchanged):
+- **Variance-ratio diagnostic in notebook 03, not 04,** because it explains notebook 03's Step 6 and each notebook does one thing; a full rerun with a byte-level regression check.
+- **Points component $h^P := h^F - h^S$.** Stage 0 built the forward bid as spot bid plus points bid, so the outright forward spread contains the spot spread; D2.4's component-level treatment needs the points part separately. Zero points spreads detected exactly in the raw quote direction.
+- **Holiday category** from the `holidays` package (the only new dependency).
+- **"Isolated single day" uses the next day,** acceptable for a data-quality diagnosis; the replacement itself is backward-only. Claude warned that this category could make the 80% rule easy to pass, so category shares were reported one by one.
+- **Stop rule applied literally,** even for currencies with one or two zero-spread days.
+- **Cost attribution:** all costs of trades at $t$ go to the return dated $t+1$; no terminal liquidation in D2.2.
+- **Net metrics for the other 42 Stage 1 variants** not computed (D2.6 scope is the 8 baselines).
+
+*Claude's review of the Stage 2 run*
+- **Implementation.** Claude read the cost functions (`full_round_trip_costs`, `trading_realistic_costs`, `effective_half_spreads`) and found them consistent with D2.1, D2.2 and D2.4, with no look-ahead. The G10 cost of 11.2 bp per unit of notional per month looks high against median spreads of about 2 bp, but the worked example explains it: on 2015-01-30 AUD's forward half-spread was 12.43 bp (median 2.04) and NOK and NZD paid 17 to 27 bp per side. It is the month-end quotes, not a bug.
+- **Main result.** Under D2.1 at 1x every baseline is unprofitable net in both periods (break-even multipliers 0.48 to 0.80). Claude decomposed why:
+  1. every position pays a full spot spread every month (the spot half-spread inside the forward ask at $t$ and again at the close at $t+1$), so spot is 87% to 99% of the cost;
+  2. Bloomberg BGN composites are indicative quotes, wider than effective spreads;
+  3. the New York 5 pm snapshot is the value-date rollover, when liquidity is thinnest, and month-ends are worse (G10 month-end spot spreads 1.41x the all-day mean). This was stated as a hypothesis: without intraday data it cannot be tested;
+  4. the 2016-09-21 composite break raises measured spreads after 2016.
+- **A methodological problem Claude Code had not raised:** D2.1 charges every position every month, so it is **turnover-blind**. As the only yardstick it would hide the cost disadvantage of momentum (H6), intra-month de-risking (H7) and frequently rescaled strategies (H5), and would reward strategies that avoid wide-spread currencies. It also leaves the hurdle negative, which makes "beats the baseline" less meaningful.
+- **Options offered by Claude:** (1) keep D2.1 primary and report D2.2 next to every strategy, claiming an improvement only when both agree (recommended); (2) switch the primary to D2.2 or to D2.1 at 0.5x (economically sounder, but a change after seeing results).
+- **Other items.** D2.8 (floor) and D2.9 (2016 break) recommended as proposed. Claude noted that the wrong D1.14 count ("1 held exit") had been carried into the Stage 2 prompt by Claude, and that 5 of the 9 exits are on the month-end itself, so the overstatement is a few days of carry at most. The variance-ratio reading (sampling noise sufficient; asynchronous EM snapshots explain part of the EM gap) was accepted, with implications for Stage 3 risk targets.
+
+*Theo's questions in the review*
+- *Explain in detail how the cost is computed.* Claude walked through quotes → log half-spreads (invariant to quote inversion) → $h^S$, $h^F$, $h^P$ → D2.4 replacement → source-date spreads → $|w|(h^F_t + h^S_{t+1})$ per position → portfolio cost, with the G10 2015-01-30 example (cost 38.42 bp; gross 4.18% → net 3.80%), the annualization (exposure 2, so 2.69% a year = 11.2 bp per unit per month), the multipliers and break-even, and D2.2 and D2.5 with their own examples (JPY roll 0.040 bp against 0.463 bp under D2.1).
+- *What is a variance ratio?* Var of $q$-day sums over $q$ times daily variance: 1 under independence, below 1 with mean reversion (daily data overstate long-horizon risk), above 1 with trends; $VR(q) \approx 1 + 2\sum(1-j/q)\rho_j$. Claude explained why asynchronous snapshots lower the measured same-day covariance between currencies and so inflate the daily variance of a long-short portfolio but not of single currencies.
+- *Could rebalancing off month-end improve results?* Claude estimated a modest cost saving (mainly G10; EM month-end widening is only 1.10x), and argued against changing the design: the month-end widening is more likely a feature of the New York 5 pm composite than of real month-end trading (the London 4 pm month-end fix is the most liquid moment of the month); gross returns would change through rebalancing-timing luck; and the Stage 1 calendar, D0.2 and D1.12 would need rebuilding. Claude offered an optional offset-rebalancing diagnostic. **Theo decided not to pursue it.**
+
+**Decisions (who proposed):**
+- D2.7, ILS zero points spreads treated as missing (Claude Code recommended; Theo decided).
+- D2.8, $h^P$ floored at zero (Claude Code proposed; Claude agreed and explained that its own $h^P$ definition causes the second-order effect; Theo agreed).
+- D2.9, record the 2016-09-21 break without correction (Claude Code proposed; Claude and Theo agreed).
+- D1.14 correction: 6 of 9 exits hit a held position; "negligible" kept (Claude Code found it; Theo agreed, no further quantification).
+- **D2.10** (Theo): Claude's option 1 (D2.1 primary, D2.2 alongside, improvement only if both agree), with D2.1 at **0.5x** as the primary level, documented with literature support. Claude added: D2.2 stays at 1x so that two favorable assumptions are not stacked; D2.1 at 1x stays as the upper bound; the change is recorded as made after seeing results, with no evaluation data and no strategy selection involved. Claude checked the literature by web search (Menkhoff et al. 2012 JFE use full quoted spreads and call them too large, citing Lyons 2001; their order-flow work uses 50% following Goyal and Saretto 2009 and cites Gilmore and Hayashi 2011 for lower costs).
+- D2.11, record the P2 items (Claude drafted; sent unchanged by Theo).
+- D2.12, Claude Code's interpretations: first written as PROPOSED by Claude, confirmed by Theo on 2026-12-20.
+- Advance to Stage 3 without a separate revision; leftovers go to the Stage 3 housekeeping (Claude proposed; Theo agreed by asking for the doc updates).
+
+**Alternatives considered and rejected:**
+- **D2.1 at 1x as the only primary measure:** turnover-blind and far above executable cost on these quotes.
+- **D2.2 as the primary model:** a larger change after seeing results; kept as the companion measure instead.
+- **D2.2 at 0.5x:** would stack two favorable assumptions.
+- **Rebalancing a few days before month-end** (Theo's idea), as a design change or as a diagnostic: not pursued (Theo).
+- **Costing with a backward 5-day median spread instead of the month-end spread:** offered by Claude as a cheaper alternative; unnecessary once 0.5x was adopted.
+- **Correcting the 2016 break** (for example pre-break medians after 2016-09-21): would be a new cost scenario outside D2.1 to D2.6; recorded instead.
+
+*Workflow feedback (Theo, 2026-12-20).* Claude generated the doc updates and only then asked Theo to confirm D2.12, a PROPOSED entry created by those same updates. Theo asked that every open decision be listed and answered **before** documents are generated. Recorded as a working preference in `handoff_notes.md`.
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- Stage 3 design choices to settle before the prompt (risk targets with asynchronous adjustment, bad-print rule, HAR, macro list, option signals, cross-sectional processing, standard errors, out-of-sample design);
+- the Stage 3 housekeeping (D2.10 text in notebook 04, methods notes, D1.14 text, registry);
+- the Stage 4, 6 and 7 reminders, including the Stage 6 cost rule for intra-month trades.

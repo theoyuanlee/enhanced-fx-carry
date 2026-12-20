@@ -9,7 +9,7 @@
 1. **No look-ahead.** Any signal used at month-end t (or day t) uses only information available at the close of t. Trades based on daily signals execute at t+1. What a dated observation means, with a worked example, is in Section 5.6.
 2. **Locked evaluation period.** The final chronological block of the sample (target: last ~5 years, exact dates set in Stage 0) is not used for any computation until Stage 7.
 3. **Pre-specified hypotheses; explore freely, confirm sparingly.** Every strategy variant tested is logged and counted in multiple-testing corrections (Section 5.5).
-4. **Net of costs.** From Stage 2 onward, all strategy comparisons are reported net of transaction costs.
+4. **Net of costs.** From Stage 2 onward, all strategy comparisons are reported net of transaction costs. From Stage 4 on: D2.1 at 0.5x quoted spreads (primary) and D2.2 at 1x alongside; an improvement is claimed only if both agree (decision D2.10).
 5. **All hypotheses are treated symmetrically.** Return predictability and risk predictability are tested with the same rigor, the same controls for known predictors (e.g., carry itself for returns, lagged realized volatility for risk), and the same out-of-sample standards. No result is expected in advance; null results are reported as findings.
 6. **Readable code and self-explanatory notebooks.** Sequential numbered notebooks, simple logic, a small shared `src/` module, and step-by-step explanations of what each calculation does and what it found (Section 4).
 7. **Language.** All prompts, code, comments, notebook text, and documentation are in English. Discussions between Theo and Claude in chat are in Chinese.
@@ -256,6 +256,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - **Fixed-cost robustness check (D2.5):** a constant cost level per currency, to show the effect of time-varying spreads (spreads widen in crises).
 - Report gross and net side by side for the 8 Stage 1 baselines, with a cost decomposition by currency and component, and spreads over time for G10 and EM (D2.6).
 - Add the cost model to `src/backtest.py` so all later stages use it.
+- **Outcome (decision log, Stage 2):** ILS points treated as missing (D2.7); $h^P$ floored at zero (D2.8); 2016-09-21 spot quote break recorded, not corrected (D2.9). After the review, Theo set the primary level of D2.1 to **0.5x** quoted spreads, with D2.2 at 1x reported alongside every strategy (D2.10).
 
 **Gate checklist:**
 - Net performance of both baselines reported.
@@ -293,7 +294,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - Pre-list all confirmation candidates in the prompt; any exploration grid follows Section 5.5 (log everything, report the whole grid).
 - **Ranking channel (H4):** e.g., ranking on a composite of carry and the Stage 3 return forecast, risk-adjusted carry (carry / forecast vol), skew-penalized ranking.
 - **Scaling channel (H5):** scaling by forecast risk and, if Stage 3 finds return predictability, by forecast return; portfolio-level scaling with forecast vol from Stage 3; currency-level inverse forecast-vol weights; macro-trigger overlays.
-- Compare each variant against both baselines, net of costs, on discovery and validation separately.
+- Compare each variant against both baselines, net of costs, on discovery and validation separately. Costs per D2.10: D2.1 at 0.5x (primary) and D2.2 at 1x for every variant and baseline, D2.1 at 1x as the upper bound; an improvement is claimed only if D2.1 at 0.5x and D2.2 at 1x agree.
 - Sharpe difference tests with BH correction across variants. Log all variants.
 
 **Gate checklist:**
@@ -324,6 +325,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - Simpler alternative for comparison: weekly re-estimation of vol targeting.
 - Data notes: 1W forwards exist only for the G10 file, so any weekly rebalancing of positions is G10-only; daily de-risking can use spot plus carry accrual for all currencies. FOMC dates must be added from the Federal Reserve website.
 - Report drawdown, expected shortfall, number of triggers, false triggers, turnover, and net performance vs monthly-only strategies. Tests H7.
+- **Before running:** fix how intra-month trades are costed under D2.1 at 0.5x and D2.2 at 1x (D2.1 is defined for monthly round trips only), and how extreme off-month-end quoted spreads are treated (decision log, Stage 2 open issues).
 
 **Gate checklist:**
 - Trigger timing verified (no same-day execution).
