@@ -16,6 +16,7 @@ line can be followed; statsmodels is used only to verify them in sanity checks):
   the QLIKE loss (D3.8);
 - Benjamini-Hochberg q-values and Holm-adjusted p-values (D3.9);
 - the one function where predictors dated t meet targets dated t+1 (D1.12).
+Stage 3b adds the test-log writer used by notebooks 06 and 07 (P3.15).
 
 The Stage 2 diagnostics take a return series that is already restricted to one
 contiguous subperiod: the caller splits the sample, so that no overlapping sum
@@ -23,6 +24,7 @@ or lag ever crosses a subperiod boundary.
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -462,3 +464,49 @@ def pair_predictors_with_targets(predictors, targets, calendar, keys=()):
     if not (step == 1).all():
         raise ValueError("pairing error: a realization date is not the next calendar month-end")
     return paired
+
+
+# ---------------------------------------------------------------------------
+# Stage 3b: the test log (decision D3.9, D3.18, P3.15)
+# ---------------------------------------------------------------------------
+TEST_LOG_PATH = Path(__file__).resolve().parent.parent / "outputs" / "tables" / "test_log.csv"
+TEST_LOG_COLUMNS = ["test_id", "hypothesis", "family", "notebook", "target", "feature", "group_or_portfolio", "spec",
+                    "tested_coefficient", "sample_period", "n_months", "avg_cross_section", "estimate", "se", "se_method",
+                    "statistic", "p_value", "bh_q", "holm_p", "oos_r2_full", "oos_r2_disc", "oos_r2_val", "origin",
+                    "mechanism", "mechanism_note"]
+# round_trip keeps every digit of the rows already in the file; only empty cells are missing
+TEST_LOG_READ = {"float_precision": "round_trip", "keep_default_na": False, "na_values": [""]}
+
+
+def read_test_log(path=TEST_LOG_PATH):
+    """Read test_log.csv exactly as written (every digit kept; only empty cells are NaN)."""
+    if not Path(path).exists():
+        return pd.DataFrame(columns=TEST_LOG_COLUMNS)
+    return pd.read_csv(path, **TEST_LOG_READ)
+
+
+def write_test_log_rows(rows, notebook, path=TEST_LOG_PATH):
+    """Replace one notebook's rows in test_log.csv and renumber the test IDs (P3.15).
+
+    Inputs: `rows`, a DataFrame or list of dicts with the TEST_LOG_COLUMNS
+    except test_id (missing columns are left empty); `notebook`, the producing
+    notebook's name. Steps:
+    1. read the log and drop every existing row of `notebook`;
+    2. append the new rows; columns not in TEST_LOG_COLUMNS (for example the
+       Stage 3 `tier` and `bh_q_core_only`, removed by D3.18) are dropped;
+    3. sort stably by notebook, then family, then the order in which the rows
+       were written, and renumber test_id as S3-0001, S3-0002, ...
+    The other notebooks' rows keep every value (their IDs change only if the
+    number of rows sorted before them changes). Returns the full log written.
+    """
+    new_rows = pd.DataFrame(rows).copy()
+    new_rows["notebook"] = notebook
+    existing = read_test_log(path)
+    kept = existing[existing["notebook"] != notebook]
+    combined = pd.concat([kept.reindex(columns=TEST_LOG_COLUMNS), new_rows.reindex(columns=TEST_LOG_COLUMNS)], ignore_index=True)
+    combined["_row_order"] = np.arange(len(combined))
+    combined = combined.sort_values(["notebook", "family", "_row_order"], kind="stable").drop(columns="_row_order")
+    combined["test_id"] = [f"S3-{i:04d}" for i in range(1, len(combined) + 1)]
+    combined = combined.reset_index(drop=True)[TEST_LOG_COLUMNS]
+    combined.to_csv(path, index=False)
+    return combined

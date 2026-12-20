@@ -7,7 +7,7 @@ Stage 1: the carry signal. Stage 3 adds the predictors of the regressions:
 rolling and cross-sectional standardization, option signals aligned to the FX
 source date, the variance risk premium, the average forward discount, portfolio
 option aggregates and the HAR regressors (current-weight pseudo-portfolios for
-portfolios).
+portfolios). Stage 3b adds the lower-tail indicator and its thresholds (D3.19).
 
 Daily inputs to the Stage 3 functions are wide tables on a complete weekday
 grid (date x currency): `daily` holds daily returns (NaN where a currency has
@@ -271,3 +271,47 @@ def portfolio_har_regressors(weights, daily, observed, estimator, windows=(5, 21
             row[name] = np.log(rv) if rv > 0 else np.nan
         rows[t] = row
     return pd.DataFrame.from_dict(rows, orient="index").rename_axis("date")
+
+
+# ---------------------------------------------------------------------------
+# Stage 3b: lower-tail targets (decision D3.19, P3.14, P3.17)
+# ---------------------------------------------------------------------------
+def tail_threshold(returns, method, discovery_end=None, quantile=0.10, min_obs=24):
+    """10th percentile of each series' own monthly returns, used as the tail threshold (D3.19).
+
+    Input: DataFrame of monthly returns, ONE ROW PER CALENDAR MONTH-END
+    (realization dates t+1), one column per series; NaN where a return is
+    missing or the month does not count (mask non-member months first).
+    - method "discovery": one fixed number per series, the `quantile` of its
+      returns realized up to `discovery_end`. Output: a Series (one value per
+      column). It uses discovery data only; it is a target definition, never a
+      trading rule.
+    - method "expanding": real time. The threshold for the target dated t+1 is
+      the `quantile` of the series' returns realized up to and including t,
+      with at least `min_obs` of them; otherwise NaN. Output: DataFrame of the
+      same shape as `returns`, dated by the realization date t+1 it applies to.
+    Percentiles use the linear interpolation of pandas.
+    """
+    if method == "discovery":
+        return returns.loc[:discovery_end].quantile(quantile)
+    if method == "expanding":
+        known_at_t = returns.expanding(min_periods=min_obs).quantile(quantile)
+        return known_at_t.shift(1)
+    raise ValueError("method must be 'discovery' or 'expanding'")
+
+
+def tail_indicator(returns, threshold):
+    """Lower-tail indicator 1{r <= threshold} (P3.14).
+
+    Inputs: `returns` (Series or DataFrame) and `threshold` (a scalar, a Series
+    aligned with the columns, or a DataFrame of the same shape). Output: 1.0
+    where the return is at or below its threshold, 0.0 where it is above, and
+    NaN where the return or the threshold is missing. Dated like `returns`.
+    """
+    if isinstance(returns, pd.DataFrame) and isinstance(threshold, pd.Series):
+        below = returns.le(threshold, axis=1)
+        missing = returns.isna() | threshold.reindex(returns.columns).isna().to_numpy()[None, :]
+    else:
+        below = returns <= threshold
+        missing = returns.isna() | pd.isna(threshold)
+    return below.astype(float).mask(missing)
