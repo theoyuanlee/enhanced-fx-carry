@@ -765,3 +765,103 @@ $\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1
 **Key assumptions.** The trials are treated as independent draws in the $SR_0$ formula; $V$ is the cross-sectional variance of the 192 Stage 4 discovery Sharpe ratios.
 
 **Limitations.** The trials are highly correlated (many variants differ from the baseline in only a few months), so $N$ overstates the effective number of trials and the DSR is conservative. It uses each variant's own months, so a variant that starts after a bad period (e.g. a trigger starting in 2009) gets a higher DSR for reasons unrelated to its rule. In this project it is information only; its formal use is at the Stage 7 freeze.
+
+## Cross-sectional currency momentum (Stage 5, notebook 09, decisions D5.2 and D5.3)
+
+**What it is.** Every month, currencies are ranked by their own recent excess returns. The strategy goes long the $k$ recent winners and short the $k$ recent losers, with equal weights $\pm 1/k$. The score at month-end $t$ is the average monthly excess return $r_{i,s} = \log S_{i,s} - \log F_{i,s-1}$ over the $f$ return months that end at $t$. MOM1 uses $f = 1$ (last month's return) and MOM12 uses $f = 12$. A return enters the score only if the currency was a Combined-universe member at that return's formation date, and at least $\lceil 2f/3 \rceil$ of the $f$ months must be usable.
+
+**Why it is used here.** It answers Question A of Stage 5. If carry crashes cannot be predicted (Stage 4), can they be diversified? Momentum is the literature's standard complement to carry. Menkhoff, Sarno, Schmeling and Schrimpf (2012, JFE; MSSS) find momentum returns roughly uncorrelated with carry and less negatively skewed.
+
+**Why FX does not skip a month.** Equity momentum skips the latest month because single stocks show short-term reversal (bid-ask bounce, liquidity effects). Asness, Moskowitz and Pedersen (2013) carry this convention across asset classes. MSSS sort FX on the lagged excess return without a skip, and their one-month strategy has the highest gross Sharpe ratio. Currency forwards are traded in a deep market with no comparable one-month reversal, so the FX standard (no skip) is used. The return dated $t$ is known at the close of $t$, so a score dated $t$ uses no future data.
+
+**Key assumptions.** Using excess returns (spot change plus carry) means momentum partly contains carry. Notebook 09 measures that overlap directly instead of building a spot-only variant (D5.5).
+
+**Limitations.** MOM1 turns over most of its positions every month (30 to 33 times a year here), so costs decide its net result. With 3 to 8 currencies per leg the portfolios are concentrated. Only two windows are pre-registered; no window grid is run (D5.1).
+
+## Combining strategies by netting positions (Stage 5, notebook 09, decision D5.4)
+
+**What it is.** The blend B1 holds $w^{B1}_{i,t} = \tfrac12 w^{\text{carry}}_{i,t} + \tfrac12 w^{\text{mom}}_{i,t}$. The two weight vectors are added currency by currency before trading. If carry is long a currency that momentum is short, the two positions partly or fully cancel, and only the net position is traded and charged costs.
+
+**Why it is used here.** A real portfolio holding both strategies would trade the net position. Charging each sleeve separately would overstate costs. A fixed 50/50 split has no estimated parameter, so it tests diversification without fitting anything.
+
+**Key assumptions.** Both cost models (D2.1, D2.2) are applied to the netted weights. Netting lowers gross exposure below 2 (1.40 to 1.52 on average here). Sharpe ratios do not depend on scale, and tail comparisons are made at matched volatility (D4.9).
+
+**Limitations.** A lower gross exposure lowers volatility and costs mechanically. This is why the H6 tail claim uses matched volatility. The 50/50 split is not optimized; risk-parity weights were rejected in D5.4.
+
+## Position overlap (Stage 5, notebook 09, decision D5.5)
+
+**What it is.** For each formation month, three shares are computed over the momentum portfolio's $2k$ slots. (1) The share of momentum long slots that carry also holds long. (2) The same for short slots. (3) The share of momentum slots held in the opposite direction by carry. Each share is averaged over formation months. As a reference, under random selection a currency in the top $k$ of one ranking is in the top $k$ of the other with probability about $k/n$.
+
+**Why it is used here.** Momentum is built from excess returns, which contain carry, so momentum could be carry in disguise. Return correlation alone does not tell whether the two strategies hold the same currencies. Overlap does.
+
+**Limitations.** Overlap counts positions, not their size or their returns, and it depends on $k$ and on the universe size. It is descriptive and not tested.
+
+## Conditional (crash-month) analysis and why it is descriptive (Stage 5, notebook 09, decision D5.5)
+
+**What it is.** Strategy returns are averaged within two sets of months: carry crash months (the D3.19 lower-10% months of the gross unscaled carry baseline, fixed discovery threshold) and rebound months (above that series' discovery 90th percentile). Mean net returns, hit rates and correlations inside each set are compared with those in the remaining months.
+
+**Why it is used here.** Diversification matters most when carry crashes. Momentum may instead lose in sharp rebounds after crises (Daniel and Moskowitz 2016, equity evidence). Looking at both sets shows where a blend gains and where it gives back.
+
+**Why it is descriptive.** The month sets are selected on carry's own realized returns over the full discovery sample, so they are not known in real time and are not a trading rule. There are only about 14 crash months and 14 rebound months per universe in discovery, too few for reliable tests. The formal test of tail diversification is the H6-ES test (D5.6), which uses every month.
+
+**Limitations.** Correlations within 14 months are very noisy, and one or two extreme months can dominate a mean.
+
+## LASSO (Stage 5, notebook 10, decisions D5.7 and D5.8)
+
+**What it is.** A linear regression with a penalty on the absolute size of the coefficients (Tibshirani 1996). With scikit-learn's scaling it minimizes $\frac{1}{2n}\lVert y - Xw\rVert^2 + \lambda\lVert w\rVert_1$. The absolute-value penalty sets many coefficients exactly to zero, so LASSO selects features and shrinks the others towards zero at the same time. The larger $\lambda$, the fewer features survive. Features are standardized first, so that the penalty treats them equally.
+
+**Why it is used here.** It answers Question B of Stage 5. Stage 3 tested each feature alone; LASSO uses all 37 Stage 3 features at once. If they help in combination, LASSO should beat the control model out of sample.
+
+**Key assumptions.** A linear relation between the features and the target. $\lambda$ is chosen by forward-chaining cross-validation inside each training window. The coordinate-descent algorithm updates one coefficient at a time with the soft-thresholding rule $w_j \leftarrow S(z_j, \lambda)/a_j$, where $S(z, \gamma) = \operatorname{sign}(z)\max(|z| - \gamma, 0)$. A hand-written version in `src/stats.py` is checked against scikit-learn.
+
+**Limitations.** With highly correlated features (several volatility measures, for example) LASSO tends to pick one of them somewhat arbitrarily and may switch between windows. Its coefficients are biased towards zero. With 60 to 150 monthly observations and 38 to 40 penalized features, cross-validation is noisy.
+
+## Elastic Net (Stage 5, notebook 10, decision D5.8)
+
+**What it is.** A mix of the LASSO and ridge penalties (Zou and Hastie 2005): $\frac{1}{2n}\lVert y - Xw\rVert^2 + \lambda\,\alpha\lVert w\rVert_1 + \tfrac12\lambda(1-\alpha)\lVert w\rVert_2^2$, with $\alpha$ the l1_ratio. With $\alpha = 1$ it is LASSO; with $\alpha$ near 0 it is close to ridge regression, which shrinks but does not select. Here $\alpha \in \{0.1, 0.5, 0.9\}$ is chosen jointly with $\lambda$ by cross-validation (the `ElasticNetCV` convention).
+
+**Why it is used here.** When features are correlated, the ridge part spreads weight over the group instead of picking one member. This makes the selection more stable. It is the standard companion to LASSO.
+
+**Limitations.** One more tuning parameter to choose from a short sample. With a small $\alpha$ it keeps many small coefficients, so "selected" means less than under LASSO.
+
+## Time-series cross-validation by forward chaining (Stage 5, notebook 10, decision D5.8)
+
+**What it is.** The training rows of a window, in formation-date order, are split into 6 consecutive blocks. Fold $j$ ($j = 1, \dots, 5$) fits on blocks 1 to $j$ and computes the prediction error on block $j+1$. The penalty with the lowest mean validation MSE over the 5 folds is chosen, and the model is refitted on the whole training window. Standardization and the control adjustment are redone inside each fold. This is scikit-learn's `TimeSeriesSplit(n_splits=5)`.
+
+**Why it is used here.** Ordinary $k$-fold cross-validation mixes past and future months and can leak information through serial dependence. Forward chaining always validates on months later than the training months, which mirrors real-time forecasting.
+
+**Standard or project choice.** Forward chaining is the literal form of time-series cross-validation; blocked $k$-fold is the main alternative (Bergmeir, Hyndman and Koo 2018). Five folds and the 100-point $\lambda$ grid from $\lambda_{\max}$ to $10^{-3}\lambda_{\max}$ are common defaults.
+
+**Limitations.** With 60 training months the first fold trains on only 10 months. Its errors are large for any model with many features, which pushes the choice towards a large $\lambda$ (closer to the control model). This bias is conservative for Question B.
+
+## Unpenalized controls via Frisch-Waugh (Stage 5, notebook 10, decision D5.7)
+
+**What it is.** The model is $y = Cb + Xg + e$, where $C$ holds a constant and the controls (HAR terms for risk, carry spread for returns) and $X$ the penalized features. Only $g$ is penalized. By the Frisch-Waugh-Lovell theorem, for any fixed $g$ the best $b$ is the OLS coefficient of $y - Xg$ on $C$. Substituting it back, the objective depends on $g$ only through the residuals $\tilde y = M_C y$ and $\tilde X = M_C X$, where $M_C = I - C(C^\top C)^{-1}C^\top$. So the penalized fit of $\tilde y$ on $\tilde X$ without an intercept gives $g$, and $b = (C^\top C)^{-1}C^\top(y - Xg)$.
+
+**Why it is used here.** It makes LASSO equal to "the control model plus selected features". This is the Stage 3 question, and it nests the control model, as the Clark-West test requires. A large $\lambda$ returns exactly the control-model forecast (checked in notebook 10).
+
+**Limitations.** The literature also penalizes every feature; this is a project choice (D5.7). The equivalence holds for the in-sample objective of each fit; the cross-validation folds redo the residualization within each fold, so it is applied consistently.
+
+## The LASSO degrees-of-freedom approximation for $v_t$ (Stage 5, notebook 10, decision D5.10)
+
+**What it is.** A log-volatility forecast $f_t$ becomes a volatility forecast $\exp(f_t + v_t/2)$ under a lognormal error (as for S1 in Stage 4). The residual variance is estimated as $v_t$ = training SSR / $(n - df)$. For LASSO, $df$ = 1 + number of controls + number of non-zero penalized coefficients. Zou, Hastie and Tibshirani (2007) show that the number of non-zero coefficients is an unbiased estimate of the LASSO's degrees of freedom.
+
+**Why it is used here.** It is needed for QLIKE and for the conditional vol-targeting step (D5.10).
+
+**Limitations.** For Elastic Net the count of non-zero coefficients overstates the degrees of freedom (the ridge part shrinks them), so $v_t$ is slightly too large. The difference is small with few selected features. In this project the conditional strategy step was not triggered, so $v_t$ enters only QLIKE.
+
+## Real-time selection of the best single-feature benchmark (Stage 5, notebook 10, decision D5.9)
+
+**What it is.** In each training window, each of the 37 Stage 3 features is added alone to the control model, and the "control plus one feature" OLS with the lowest mean validation MSE on the same 5 folds is chosen. It is then refitted on the whole window and used to forecast month $t+1$. The chosen feature can change from one month to the next.
+
+**Why it is used here.** It is the fair benchmark for Question B. If LASSO beats the control model only because one feature is useful, the best single feature would do as well. Choosing it in real time avoids using Stage 3's out-of-sample results to pick the winner.
+
+**Limitations.** The choice among 37 models from short folds is noisy. The comparison of LASSO with this benchmark is not a nested comparison, so its Clark-West statistic is reported for information only (family `none`).
+
+## Selection frequency (Stage 5, notebook 10, decision D5.8)
+
+**What it is.** For each penalized feature, the share of out-of-sample formation dates (2013-12-31 to 2021-05-31, 90 windows) in which LASSO or Elastic Net gives it a non-zero coefficient. It is reported by portfolio, target and model, together with the mean number of selected features and, for the best single-feature model, how often each feature is chosen.
+
+**Why it is used here.** It shows which features the regularized models actually use, and whether they are the same features that led in Stage 3's one-at-a-time tests. A feature that is selected in most windows is a stable signal in-sample; a feature that appears and disappears is not.
+
+**Limitations.** Selection is not significance: a feature can be selected with a tiny coefficient that does not improve forecasts. Among correlated features LASSO picks one somewhat arbitrarily, so the frequency of a group can be split between its members. The windows overlap heavily (expanding window), so the 90 windows are far from independent.

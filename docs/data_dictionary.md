@@ -751,3 +751,48 @@ Stage 4 turns the Stage 3 signals into strategies (decisions D4.1 to D4.14) and 
 | `variant_log.csv` | 192 new rows S4-001 to S4-192 (`origin` `pre-registered` for 52, `grid` for 140; `mechanism` `ex-ante` for all); key metrics net under D2.1 at 0.5x. Running total 242 | — |
 
 **Families and counts (D4.11).** Per decision scenario: H4-SR 8, H5-SR-U 36, H5-SR-V 36, H5-ES-U 36, H5-ES-V 36, H5-GRID-SR 160, H5-GRID-ES 160. BH and Holm run within each family and separately for `d21_0.5x` and `d22_1x`. `test_log.csv` is not used for Stage 4 (it stays reserved for regressions, D4.11).
+
+## 13. Stage 5 panels and tables (notebooks 09 and 10)
+
+Stage 5 answers two questions (D5.1). Question A (H6, notebook 09): can carry's crash risk be diversified by combining it with currency momentum? Question B (notebook 10): is the Stage 3 forecasting null an artefact of testing features one at a time? **Date conventions (D1.12):** scores, weights, predictors and forecasts are dated by their **formation** month-end $t$ (`formation_date`, or `date` in the weights and scores panels); returns, costs and targets are dated by their **realization** month-end $t+1$ (`realization_date`). Weights meet returns only in `backtest.pair_weights_with_returns` (inside `backtest.strategy_net_returns`); predictors meet targets only in `stats.pair_predictors_with_targets`. Rows formed at 2021-06-30 exist but are never paired with an outcome. Nothing after 2021-06-30 is loaded or produced.
+
+**Variant IDs (notebook 09).** `S5-001` to `S5-003`: MOM1 on G10, EM, Combined. `S5-004` to `S5-006`: MOM12. `S5-007` to `S5-009`: B1-MOM1 (50/50 netted blend of the unscaled carry baseline and MOM1). `S5-010` to `S5-012`: B1-MOM12. Carry baselines keep their Stage 4 names (`baseline_{U}_unscaled`, `baseline_{U}_vol_targeted`). Scenarios and periods as in Section 12.
+
+### 13.1 Processed panels (`data/processed/`, local only)
+
+| Panel | Rows | Columns | Date convention |
+|---|---|---|---|
+| `momentum_weights.parquet` | 22,652 | `date`, `variant_id` (S5-001 to S5-012), `currency`, `weight` (signed, non-zero only; B1 weights are netted) | `date` = formation $t$ |
+| `momentum_scores.parquet` | 4,698 | `date`, `currency`, `mom1`, `mom12` (average monthly log excess return over the 1 or 12 return months ending at $t$; NaN where invalid, D5.2) | `date` = formation $t$ (uses returns realized at or before $t$) |
+
+### 13.2 Tables of notebook 09 (`outputs/tables/`)
+
+| Table | Content | Date convention |
+|---|---|---|
+| `momentum_scores_summary.csv` | Per `window` (MOM1, MOM12) × `currency`: `first_score_window` (first $t$ with a full window), `first_valid_score`, `n_valid`, `n_dropped_two_thirds_rule`, `n_dropped_membership_rule`. 54 rows | formation dates |
+| `momentum_returns_monthly.csv` | Long: `realization_date`, `variant_id` (S5-001 to S5-012 and the 6 carry baselines of G10, EM, Combined), `scenario`, `gross_return`, `cost`, `net_return` (monthly log returns). 12,108 rows | `realization_date` = $t+1$ |
+| `momentum_metrics.csv` | As `strategy_metrics.csv` (Section 12.2): per `variant_id` × `scenario` × `period` × `sample` (`own`; `common` from 2008-02, the first MOM12 month) × `basis` (`native`, `matched_vs_unscaled`, `matched_vs_vol_targeted`). `dsr` is empty (not computed in Stage 5, D5.11). 720 rows | periods by realization date |
+| `momentum_vs_carry.csv` | Per `window` × `universe` × `period`: `n_months`, return correlation with the unscaled carry baseline (net D2.1 0.5x and gross), `mean_spearman_score_carry`, and the three position-overlap shares (D5.5). 12 rows | correlations on realization months; Spearman and overlap on formation months |
+| `momentum_crash_months.csv` | One row per carry crash or rebound month: `universe`, `realization_date`, `period`, `month_set` (`crash`, `rebound`), `carry_gross_return`, `threshold`, and net returns (D2.1 0.5x, D2.2 1x) of carry, MOM1, MOM12, B1-MOM1, B1-MOM12. 108 rows | `realization_date` = $t+1$ |
+| `momentum_crash_summary.csv` | Per `universe` × `period` × `month_set` (`crash`, `rebound`, complement) × `strategy` × `scenario`: `n_months`, `mean_net_return`, `hit_rate`, `corr_mom_carry` (discovery only) with its `corr_n_months`. Extra table beyond [P5.10]. 240 rows | realization months |
+| `momentum_stress_episodes.csv` | Per variant (carry unscaled and vol-targeted, MOM1, MOM12, both B1) × `universe` × `basis` (`native`, `matched_vs_unscaled (discovery lambda)`) × D1.10 `episode`, under `d21_0.5x`: `fully_covered`, `cumulative`, `worst_month`, `worst_month_date`, `max_drawdown`. 216 rows | episodes by realization month |
+| `strategy_tests.csv` | 108 rows appended (S5-007 to S5-012 against the unscaled carry baseline): families `H6-SR`, `H6-ES` (BH and Holm within family × decision scenario), `none` (matched-vol MDD), `validation (descriptive)`; columns as Section 12.2. 2,988 rows in total | months by realization date |
+| `strategy_verdicts.csv` | 12 rows appended (6 blends × Sharpe and tail claims, D5.6); new column `h6_full` (True only if both claims of a variant are `supported`; empty for Stage 4 rows). 92 rows in total | summary |
+| `variant_log.csv` | 12 rows `S5-001` to `S5-012` (`pre-registered`, `ex-ante`); key metrics net under D2.1 at 0.5x with the D2.2 1x Sharpe. Running total 254 | — |
+
+**Families and counts (D5.6).** Per decision scenario (`d21_0.5x`, `d22_1x`): H6-SR 6, H6-ES 6. `d21_1x` rows are information (no $q$).
+
+### 13.3 Tables of notebook 10 (`outputs/tables/`)
+
+Portfolios: the four unscaled baselines (G10, EM, Combined, Options). Targets: `risk` = next-month log plain RV ($\log$ `rv_plain`, D3.17); `return` = next-month gross portfolio return. Models: `lasso`, `enet` (Elastic Net), `control` (OLS on [1, controls]: HAR terms for risk, carry spread for returns), `hist_mean`, `best_single` (control plus the one Stage 3 feature with the lowest cross-validated MSE in that window). Training: expanding window of pairs realized by $t$, from formation 2008-12-31, at least 60 pairs (D5.8). Out-of-sample window: realizations 2014-01 to 2021-06 (EM and Combined from 2014-02, `starts_late`).
+
+| Table | Content | Date convention |
+|---|---|---|
+| `lasso_forecasts.csv` | Per `formation_date` × `portfolio` × `target` × `model`: `status` (`ok`, `short_training`, `missing_control`), `forecast` (log RV or return for $t+1$), `n_train`, `lambda`, `l1_ratio`, `n_selected` (non-zero penalized coefficients, numerical zeros $|g| \le 10^{-12}$ excluded), `df` (1 + controls + `n_selected`), `chosen_feature` (best single), `resid_var` (training SSR / (n − df)), `cv_mse`, `n_warnings` (scikit-learn convergence warnings, all in inner folds), `n_dropped` (zero-variance columns). 6,040 rows (151 formation dates × 4 × 2 × 5); the 2021-06-30 row is never evaluated | `formation_date` = $t$ (fit uses pairs realized by $t$) |
+| `lasso_coefficients.csv` | Non-zero coefficients in standardized units per `formation_date`, `portfolio`, `target`, `model` (LASSO and Elastic Net): `feature`, `penalized` (False for the constant and the controls), `coefficient`. 4,801 rows (457 penalized) | `formation_date` = $t$ |
+| `lasso_oos_results.csv` | One row per comparison (44): `family` (`H3TS-LASSO`, `H2-LASSO`, `none`), `model`, `benchmark` (`control`, `best_single`, `hist_mean`, `s1_har`), `oos_start`, `oos_end`, `n_oos` (and the discovery and validation parts), `starts_late`, `identical_to_benchmark` (True if the forecasts equal the benchmark in every month; then $p$ = 1), `oos_r2_full`, `oos_r2_disc`, `oos_r2_val` (decimal), Clark-West `cw_mean`, `cw_se`, `cw_t`, `cw_p_one_sided`, `cw_lag`, MSE and QLIKE (risk) of model and benchmark, `p_value`, `bh_q`, `holm_p` (within family; for the 8 historical-mean rows, within those rows, for D5.10) | realization months |
+| `lasso_selection_frequency.csv` | Per `portfolio` × `target` × `model` (`lasso`, `enet`: every penalized feature; `best_single`: the 37 candidates) × `feature`: `n_windows` (out-of-sample formation dates 2013-12-31 to 2021-05-31), `share_selected` (share of windows with a non-zero coefficient, or chosen). 920 rows | formation dates |
+| `lasso_missing_fills.csv` | Per `portfolio` × `feature` (37): `n_filled` (missing z-scores set to 0, formation dates 2008-12-31 to 2021-06-30, D5.7), `first_filled`, `last_filled`. 148 rows | formation dates |
+| `test_log.csv` | 44 rows of notebook 10 (`notebook` = `10_lasso_vol_forecast`): H3TS-LASSO 8, H2-LASSO 8 (Clark-West against the control model, BH and Holm within family), 28 reference rows (family `none`). `test_id` keeps the `S3-nnnn` numbering of `stats.write_test_log_rows`. 2,240 rows in total | — |
+
+**Families and counts (D5.9).** H3TS-LASSO 8, H2-LASSO 8. The conditional families H5L-SR-U, H5L-SR-V, H5L-ES-U, H5L-ES-V are empty: no forecast passed D5.10, so no LASSO strategy was run and no variant was logged.
