@@ -21,6 +21,10 @@ Stage 4 adds the strategy comparison tests (D4.9, D4.11): the circular block
 bootstrap index paths, the Ledoit-Wolf (2008) Sharpe difference test, a paired
 bootstrap for any difference statistic (ES95 and drawdown at matched
 volatility) and the deflated Sharpe ratio.
+Stage 5 moves the notebook 08 comparison and verdict code here (D5.11, P5.1),
+unchanged in logic: the per-path ES95, drawdown and matched-volatility helpers,
+`compare_strategies` and the D4.10 verdict rule `claim_verdict`; and adds the
+LASSO / Elastic Net forecasting tools of notebook 10 (D5.7, D5.8).
 
 The Stage 2 diagnostics take a return series that is already restricted to one
 contiguous subperiod: the caller splits the sample, so that no overlapping sum
@@ -667,3 +671,168 @@ def deflated_sharpe_ratio(returns, n_trials, sharpe_variance):
     denominator = math.sqrt(1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2)
     dsr = normal.cdf((sharpe - sr0) * math.sqrt(n - 1) / denominator)
     return {"dsr": dsr, "sr_monthly": sharpe, "sr0": sr0, "skew": skew, "kurtosis": kurtosis, "n": n}
+
+
+# ---------------------------------------------------------------------------
+# Stage 5 housekeeping: strategy comparison and verdict helpers (D5.11, P5.1)
+# Moved from notebook 08 without any change in logic.
+# ---------------------------------------------------------------------------
+BOOT_BLOCK, BOOT_N, BOOT_SEED = 6, 4999, 20261220   # D4.9, P4.17: b = 6, B = 4,999, seed 20261220
+
+
+def bootstrap_paths_cache(block_length=BOOT_BLOCK, n_boot=BOOT_N, seed=BOOT_SEED):
+    """Return a function paths_for(n_obs) that caches circular_block_indices per length (P4.18).
+
+    Every test with the same number of months uses the same index paths, so
+    results are comparable across variants. Output: the cached function.
+    """
+    cache = {}
+
+    def paths_for(n_obs):
+        if n_obs not in cache:
+            cache[n_obs] = circular_block_indices(n_obs, block_length, n_boot, seed)
+        return cache[n_obs]
+
+    return paths_for
+
+
+def es95_rows(x):
+    """ES95 of each row (path) of x (..., T): mean of the worst ceil(0.05 T) values (as metrics.expected_shortfall)."""
+    n_tail = math.ceil(0.05 * x.shape[-1])
+    return np.sort(x, axis=-1)[..., :n_tail].mean(axis=-1)
+
+
+def mdd_rows(x):
+    """Maximum drawdown of the additive cumulative return of each row of x (..., T), peak starting at 0 (as metrics.max_drawdown)."""
+    cumulative = np.cumsum(x, axis=-1)
+    peak = np.maximum(np.maximum.accumulate(cumulative, axis=-1), 0.0)
+    return -(cumulative - peak).min(axis=-1)
+
+
+def matched_lambda_rows(x1, x2):
+    """Matched-volatility factor per path (D4.9): sd(baseline gross) / sd(variant gross), ddof = 1.
+
+    x1 (variant) and x2 (baseline): arrays (..., T, 2), column 0 = gross return, column 1 = net return.
+    """
+    return x2[..., 0].std(axis=-1, ddof=1) / x1[..., 0].std(axis=-1, ddof=1)
+
+
+def es_difference(x1, x2):
+    """ES95(lambda r1_net) - ES95(r2_net) per path, lambda from matched_lambda_rows (P4.18). Positive = smaller tail loss."""
+    return es95_rows(matched_lambda_rows(x1, x2)[..., None] * x1[..., 1]) - es95_rows(x2[..., 1])
+
+
+def mdd_difference(x1, x2):
+    """MDD(r2_net) - MDD(lambda r1_net) per path (P4.18). Positive = smaller drawdown for the variant."""
+    return mdd_rows(x2[..., 1]) - mdd_rows(matched_lambda_rows(x1, x2)[..., None] * x1[..., 1])
+
+
+def compare_strategies(variant_result, baseline_result, months, scenario, statistics, bootstrap=True, paths=None,
+                       block_length=BOOT_BLOCK, n_boot=BOOT_N, seed=BOOT_SEED):
+    """Tests (or point estimates) of one strategy against one baseline on identical months (D4.9).
+
+    Inputs:
+    - variant_result, baseline_result: DataFrames as returned by
+      backtest.strategy_net_returns, indexed by REALIZATION month-end t+1, with
+      `gross_return` and `net_<scenario>` columns;
+    - months: the realization months to compare (identical for both; the
+      caller takes the intersection within a period);
+    - scenario: "gross" or a cost scenario such as "d21_0.5x";
+    - statistics: any of "sharpe_diff" (Ledoit-Wolf, annualized),
+      "es95_diff_matched", "mdd_diff_matched" (paired bootstrap at matched vol);
+    - bootstrap: False gives point estimates only (validation, D4.9);
+    - paths: the circular block index paths for len(months) (from
+      bootstrap_paths_cache); drawn from the seed if None.
+    Output: list of dicts, one per statistic, with n_months, first_month,
+    last_month, block_length, n_boot, seed, n_identical_paths (paths in which
+    the two net series are equal in every drawn month), statistic, estimate,
+    and (bootstrap) se, p_value, ci90_low, ci90_high. Identical to the rows of
+    notebook 08's `compare`.
+    """
+    months = pd.DatetimeIndex(months)
+    v, b = variant_result.reindex(months), baseline_result.reindex(months)
+    net_column = "gross_return" if scenario == "gross" else f"net_{scenario}"
+    x1 = np.column_stack([v["gross_return"], v[net_column]])
+    x2 = np.column_stack([b["gross_return"], b[net_column]])
+    if bootstrap and paths is None:
+        paths = circular_block_indices(len(months), block_length, n_boot, seed)
+    base = {"n_months": len(months), "first_month": months.min().date(), "last_month": months.max().date(),
+            "block_length": block_length if bootstrap else np.nan, "n_boot": n_boot if bootstrap else np.nan,
+            "seed": seed if bootstrap else np.nan,
+            "n_identical_paths": int((x1[paths, 1] == x2[paths, 1]).all(axis=1).sum()) if bootstrap else np.nan}
+    rows = []
+    for statistic in statistics:
+        if statistic == "sharpe_diff":
+            if bootstrap:
+                out = ledoit_wolf_sharpe_test(x1[:, 1], x2[:, 1], block_length, n_boot, seed, paths=paths)
+                rows.append({**base, "statistic": statistic, "estimate": out["delta_annual"], "se": out["se_annual"], "p_value": out["p_value"],
+                             "ci90_low": out["delta_annual"] - 1.645 * out["se_annual"], "ci90_high": out["delta_annual"] + 1.645 * out["se_annual"]})
+            else:
+                delta = (x1[:, 1].mean() / x1[:, 1].std(ddof=0) - x2[:, 1].mean() / x2[:, 1].std(ddof=0)) * math.sqrt(12)
+                rows.append({**base, "statistic": statistic, "estimate": delta})
+        else:
+            function = es_difference if statistic == "es95_diff_matched" else mdd_difference
+            if bootstrap:
+                out = bootstrap_difference(x1, x2, function, block_length, n_boot, seed, paths=paths)
+                rows.append({**base, "statistic": statistic, "estimate": out["estimate"], "p_value": out["p_value"],
+                             "ci90_low": out["ci90_low"], "ci90_high": out["ci90_high"]})
+            else:
+                rows.append({**base, "statistic": statistic, "estimate": float(function(x1[None], x2[None])[0])})
+    return rows
+
+
+def claim_verdict(variant_tests, claim, baselines, decision_scenarios=("d21_0.5x", "d22_1x")):
+    """The D4.10 claim rule applied mechanically to one variant and one claim (P4.20, P5.1).
+
+    Inputs:
+    - variant_tests: the strategy-test rows of ONE variant on its own months
+      (columns baseline, statistic, scenario, period, estimate, bh_q);
+    - claim: "sharpe" (discovery Sharpe difference > 0 with BH q <= 0.05) or
+      "tail" / "tail_at_equal_vol" (matched-vol ES95 difference > 0 with
+      q <= 0.05 AND Sharpe point estimate >= 0);
+    - baselines: dict kind -> baseline label in `variant_tests`, e.g.
+      {"unscaled": "unscaled (k=8)"} (H4, H6) or with "vol_targeted" too (H5);
+      the condition must hold against every listed baseline;
+    - decision_scenarios: the two D2.10 decision cost scenarios.
+    Validation agrees if the validation point estimates have the same sign
+    (for the tail claim: ES difference > 0 and Sharpe difference >= 0).
+    Verdict: "supported" (condition holds under both scenarios and validation
+    agrees under both), "discovery only" (holds, validation disagrees),
+    "cost-dependent" (holds under one scenario only), "not supported".
+    q is never rounded before the comparison.
+    Output: dict of columns in the order of strategy_verdicts.csv, ending in `verdict`.
+    """
+    def value(label, statistic, scenario, period, column):
+        row = variant_tests[(variant_tests["baseline"] == label) & (variant_tests["statistic"] == statistic)
+                            & (variant_tests["scenario"] == scenario) & (variant_tests["period"] == period)]
+        return row[column].iloc[0]
+
+    is_tail = claim in ("tail", "tail_at_equal_vol")
+    row, holds, agrees = {}, {}, {}
+    for scenario in decision_scenarios:
+        cond_all, val_all = True, True
+        for kind, label in baselines.items():
+            sr_est = value(label, "sharpe_diff", scenario, "discovery", "estimate")
+            sr_q = value(label, "sharpe_diff", scenario, "discovery", "bh_q")
+            sr_val = value(label, "sharpe_diff", scenario, "validation", "estimate")
+            tag = f"{scenario}_{kind}"
+            row[f"disc_sharpe_diff_{tag}"], row[f"disc_sharpe_q_{tag}"], row[f"val_sharpe_diff_{tag}"] = sr_est, sr_q, sr_val
+            if not is_tail:
+                cond, val = (sr_q <= 0.05) and (sr_est > 0), sr_val > 0
+            else:
+                es_est = value(label, "es95_diff_matched", scenario, "discovery", "estimate")
+                es_q = value(label, "es95_diff_matched", scenario, "discovery", "bh_q")
+                es_val = value(label, "es95_diff_matched", scenario, "validation", "estimate")
+                row[f"disc_es_diff_{tag}"], row[f"disc_es_q_{tag}"], row[f"val_es_diff_{tag}"] = es_est, es_q, es_val
+                cond, val = (es_q <= 0.05) and (es_est > 0) and (sr_est >= 0), (es_val > 0) and (sr_val >= 0)
+            row[f"condition_{tag}"] = bool(cond)
+            cond_all, val_all = cond_all and cond, val_all and val
+        holds[scenario], agrees[scenario] = cond_all, val_all
+        row[f"condition_{scenario}"], row[f"validation_same_sign_{scenario}"] = bool(cond_all), bool(val_all)
+    if all(holds.values()):
+        row["verdict"] = "supported" if all(agrees.values()) else "discovery only"
+    elif any(holds.values()):
+        row["verdict"] = "cost-dependent"
+    else:
+        row["verdict"] = "not supported"
+    return row
