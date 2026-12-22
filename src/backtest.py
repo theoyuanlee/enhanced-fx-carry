@@ -1194,3 +1194,369 @@ def atm_portfolio_vol(weights_t, atm_vol_t, daily_returns, t, window=63, min_obs
         return {"sigma_hat": np.nan, "status": "missing_atm", "corr": corr}
     dw = held.to_numpy() * atm.to_numpy() / 100.0
     return {"sigma_hat": float(np.sqrt(dw @ corr.to_numpy() @ dw)), "status": "ok", "corr": corr}
+
+
+# ---------------------------------------------------------------------------
+# Stage 6: intra-month (daily) risk management (decisions D6.2 to D6.9)
+# ---------------------------------------------------------------------------
+# Three dates matter here. A rule's SIGNAL day d is the close at which the
+# information is known. The EXECUTION day e is the close at which the trade is
+# done (the next weekday after d under D6.2, or d itself in the same-close
+# diagnostic). A trade done at the close of e first affects the daily return
+# dated the weekday after e. Monthly results stay dated by realization t+1 (D1.12).
+def _exit_dates(exits):
+    """{(formation_date, currency): exit_date} for D1.7 early exits (empty dict if none)."""
+    if exits is None or len(exits) == 0:
+        return {}
+    return {(row.formation_date, row.currency): row.exit_date for row in exits.itertuples()}
+
+
+def intra_month_scale_paths(weights, start_scale, target_scale, calendar, observed, execution="next_close",
+                            exits=None):
+    """Daily in-force exposure scales of a monthly portfolio under an intra-month rule (the timing engine, D6.2, P6.4, P6.5).
+
+    Inputs
+    - weights: unscaled monthly weights (formation month-end x currency; 0 = not held).
+    - start_scale: Series indexed by formation date t, the scale s0_t set at the
+      month-end rebalance. Months with a missing start scale are not part of the
+      variant (as scale_weights).
+    - target_scale: Series indexed by weekday d, the scale the rule wants given
+      the information at the close of d; NaN = no new decision on d.
+    - calendar: month-end calendar.
+    - observed: weekday x currency boolean table, True where the currency's spot
+      price of that day is observed (not forward-filled, after D3.2).
+    - execution: "next_close" (tradable, D6.2: decided at the close of d, done at
+      the close of the next weekday) or "same_close" (diagnostic only, done at
+      the close of d).
+    - exits: optional D1.7 early exits (formation_date, currency, exit_date).
+
+    Rules
+    - For the holding month (t, t+1], only signal days t < d < t+1 are used, in
+      order. The portfolio's decided scale starts at s0_t; a target that is not
+      NaN and differs from the decided scale is a decision, with portfolio
+      execution day e (next weekday after d, or d). If e >= t+1 the decision is
+      void: the month-end rebalance supersedes it.
+    - Per currency (P6.5): on each weekday e_i < t+1 on which its price is
+      observed, a held currency moves to the latest decided scale among the
+      decisions with e <= e_i, if that differs from its current scale. So a
+      currency whose market is closed on e trades on its next observed day
+      (delayed), and a newer decision that is known by then is executed in the
+      same single trade. A currency with no observed day left keeps its scale to
+      the month-end. A currency closed through a D1.7 early exit makes no trade
+      after its exit day.
+    - In-force scale s_{i,tau}, the scale that earns the daily return dated tau
+      in (t, t+1]: the scale after all of currency i's trades executed at closes
+      strictly before tau.
+
+    Output: dict with
+    - paths: long DataFrame date (return day tau), formation_date, currency, scale;
+    - trades: DataFrame formation_date, currency, signal_date,
+      portfolio_execution_date, execution_date, old_scale, new_scale, delayed
+      (execution_date > portfolio_execution_date); variant_id is left to the caller;
+    - end_scale: DataFrame (formation date x currency), the scale held at the
+      close of t+1 (or of the exit day): s_{i,end};
+    - decisions: DataFrame formation_date, signal_date, portfolio_execution_date,
+      old_scale, new_scale, void;
+    - start_scale: the start scales s0_t of the months in the variant.
+    """
+    if execution not in ("next_close", "same_close"):
+        raise ValueError("execution must be 'next_close' or 'same_close'")
+    calendar = pd.DatetimeIndex(calendar)
+    next_date = pd.Series(calendar[1:], index=calendar[:-1])
+    start_scale = start_scale.dropna()
+    exit_of = _exit_dates(exits)
+    targets = target_scale.dropna()
+    path_rows, trade_rows, decision_rows, end_rows = [], [], [], []
+    for t in weights.index:
+        if t not in start_scale.index or t not in next_date.index:
+            continue
+        t1 = next_date.loc[t]
+        s0 = float(start_scale.loc[t])
+        days = pd.bdate_range(t, t1)[1:]                   # return days tau in (t, t+1]
+        signal_days = targets.index[(targets.index > t) & (targets.index < t1)]
+        decisions, decided = [], s0                       # decisions: (e, signal day, new decided scale)
+        for d in signal_days:
+            target = float(targets.loc[d])
+            if target == decided:
+                continue
+            e = d + pd.offsets.BDay(1) if execution == "next_close" else d
+            void = bool(e >= t1)
+            decision_rows.append((t, d, e, decided, target, void))
+            if not void:
+                decisions.append((e, d, target))
+            decided = target
+        held = weights.loc[t]
+        held = held[held != 0]
+        for currency in held.index:
+            exit_day = exit_of.get((t, currency))
+            last_day = exit_day if exit_day is not None and not pd.isna(exit_day) else t1
+            current, trades_of_currency = s0, []
+            if decisions:
+                obs = observed[currency].reindex(days).fillna(False).to_numpy() if currency in observed.columns \
+                    else np.zeros(len(days), dtype=bool)
+                for day, is_observed in zip(days, obs):
+                    if day >= t1 or day > last_day:
+                        break
+                    if not is_observed:
+                        continue
+                    known = [dec for dec in decisions if dec[0] <= day]
+                    if not known:
+                        continue
+                    e, d, target = known[-1]
+                    if target != current:
+                        trades_of_currency.append((day, target))
+                        trade_rows.append((t, currency, d, e, day, current, target, bool(day > e)))
+                        current = target
+            # in-force scale: trades executed at closes strictly before the return day
+            scale, k = s0, 0
+            for tau in days:
+                while k < len(trades_of_currency) and trades_of_currency[k][0] < tau:
+                    scale = trades_of_currency[k][1]
+                    k += 1
+                path_rows.append((tau, t, currency, scale))
+            end_rows.append((t, currency, current))
+    paths = pd.DataFrame(path_rows, columns=["date", "formation_date", "currency", "scale"])
+    trades = pd.DataFrame(trade_rows, columns=["formation_date", "currency", "signal_date", "portfolio_execution_date",
+                                               "execution_date", "old_scale", "new_scale", "delayed"])
+    decisions = pd.DataFrame(decision_rows, columns=["formation_date", "signal_date", "portfolio_execution_date",
+                                                     "old_scale", "new_scale", "void"])
+    end = pd.DataFrame(end_rows, columns=["formation_date", "currency", "scale"])
+    end_scale = end.pivot(index="formation_date", columns="currency", values="scale") if len(end) else pd.DataFrame()
+    used_start = start_scale[start_scale.index.isin(end_scale.index)] if len(end_scale) else start_scale.iloc[:0]
+    return {"paths": paths, "trades": trades, "end_scale": end_scale, "decisions": decisions,
+            "start_scale": used_start}
+
+
+def trading_realistic_costs_held(weights_new, previous_held, h_spot_month_end, h_points_month_end, h_fwd_month_end,
+                                 calendar, ndf_currencies=NDF_CURRENCIES, h_spot_daily=None, exits=None,
+                                 exit_positions=None):
+    """D2.2 month-end cost when the position held before the rebalance is given explicitly (D6.8, P6.6).
+
+    Same rule as trading_realistic_costs (FX-swap roll of the continuing part,
+    spot for the reduced or closed part, outright forward for the new or
+    increased part; NDFs pay |w_t| h^F_t), except that the previous position of
+    currency i at the rebalance t is previous_held_{i,t} instead of w_{i,t-1}.
+    Stage 6 passes previous_held_{i,t} = w_{i,t-1} s_{i,end}(t-1), the position
+    actually held at the end of the previous month after intra-month trades.
+    With previous_held = weights_new.shift(1) the result equals
+    trading_realistic_costs exactly (checked in notebook 11).
+
+    Inputs: weights_new (formation month-end x currency, the position opened at
+    t, i.e. s0_t w_t); previous_held (same layout, indexed by the rebalance date
+    t; missing = 0); the month-end half-spread tables; calendar; exits (D1.7);
+    exit_positions (optional, same layout as weights_new: the position closed on
+    the exit day; default weights_new). An exited position pays |exit position|
+    h^S on its exit day, and counts as new at the next rebalance (previous = 0).
+    Output: (by_currency, portfolio_cost), indexed by realization date t+1 (D1.12).
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    next_date = pd.Series(calendar[1:], index=calendar[:-1])
+    w = weights_new.fillna(0.0)
+    w = w[w.index.isin(next_date.index)]
+    previous = previous_held.reindex(index=w.index, columns=w.columns).fillna(0.0)
+    closed = w if exit_positions is None else exit_positions.reindex(index=w.index, columns=w.columns).fillna(0.0)
+    exit_cost = pd.DataFrame(0.0, index=w.index, columns=w.columns)
+    if exits is not None and len(exits):
+        for _, row in exits.iterrows():
+            t, currency = row["formation_date"], row["currency"]
+            if t not in w.index or currency not in w.columns or w.loc[t, currency] == 0:
+                continue
+            exit_cost.loc[t, currency] = abs(closed.loc[t, currency]) * h_spot_daily.loc[row["exit_date"], currency]
+            later = w.index[w.index > t]
+            if len(later):
+                previous.loc[later[0], currency] = 0.0
+    cols = w.columns
+    h_s = h_spot_month_end.reindex(index=w.index, columns=cols)
+    h_p = h_points_month_end.reindex(index=w.index, columns=cols)
+    h_f = h_fwd_month_end.reindex(index=w.index, columns=cols)
+    a_now, a_prev = w.abs(), previous.abs()
+    same_sign = (np.sign(w) == np.sign(previous)) & (w != 0)
+    continuing = np.minimum(a_now, a_prev).where(same_sign, 0.0)
+
+    def term(amount, h):
+        return (amount * h).where(amount > 0, 0.0)
+
+    deliverable = term(continuing, h_p) + term(a_prev - continuing, h_s) + term(a_now - continuing, h_f)
+    ndf = term(a_now, h_f)
+    ndf_columns = [c for c in cols if c in ndf_currencies]
+    by_currency = deliverable.copy()
+    by_currency[ndf_columns] = ndf[ndf_columns]
+    by_currency = by_currency + exit_cost
+    by_currency.index = next_date.loc[w.index].to_numpy()
+    by_currency.index.name = "realization_date"
+    portfolio_cost = by_currency.sum(axis=1, min_count=1)
+    portfolio_cost.name = "cost"
+    return by_currency, portfolio_cost
+
+
+def screen_intra_month_spreads(half_spreads_daily, trades, window=63, min_positive=20, spike=10.0, revert=2.0):
+    """Extreme-quote screen for the half-spreads paid by intra-month trades (D6.9, P6.7).
+
+    For each executed trade, the paid component is `spot` for a reduction and
+    `forward` (the outright forward, spot plus points) for an increase (D6.8);
+    h = its effective half-spread on the execution day e_i. m = the median of the
+    positive effective values of the same currency and component over the
+    `window` weekdays ending at e_i - 1 (at least `min_positive` positive values,
+    otherwise no screen). If h > spike x m and the value on the next weekday is
+    <= revert x m (an isolated spike that reverts), h is replaced by m and the
+    trade is flagged. Month-end trade-day spreads are never screened.
+
+    Inputs: half_spreads_daily (long: date, currency, component, h_effective);
+    trades (from intra_month_scale_paths, with a variant_id column added).
+    Output: (trades_out, hits)
+    - trades_out: trades plus component, h_quoted, median_63, h_next, screened, h_used;
+    - hits: one row per screened (currency, component, execution_date) with the
+      values in basis points (h_quoted_bp, median_bp, h_next_bp, h_used_bp) and
+      the variant_ids whose trades were screened.
+    Timing: m uses days before e_i only; the next-day value is used as a
+    data-validity test (as D3.2), never as a trading signal.
+    """
+    out = trades.copy()
+    if out.empty:
+        for column in ["component", "h_quoted", "median_63", "h_next", "screened", "h_used"]:
+            out[column] = pd.Series(dtype=float)
+        return out, pd.DataFrame(columns=["currency", "component", "execution_date", "h_quoted_bp", "median_bp",
+                                          "h_next_bp", "h_used_bp", "variant_ids"])
+    out["component"] = np.where(out["new_scale"] < out["old_scale"], "spot", "forward")
+    wide = {c: half_spreads_daily[half_spreads_daily["component"] == c].pivot(index="date", columns="currency",
+                                                                               values="h_effective").sort_index()
+            for c in ("spot", "forward")}
+    cache = {}
+    quoted, median, nxt = [], [], []
+    for row in out.itertuples():
+        key = (row.currency, row.component, row.execution_date)
+        if key not in cache:
+            series = wide[row.component][row.currency]
+            position = series.index.get_loc(row.execution_date)
+            h = series.iloc[position]
+            history = series.iloc[max(0, position - window):position]
+            positive = history[history > 0]
+            m = float(positive.median()) if len(positive) >= min_positive else np.nan
+            h_next = series.iloc[position + 1] if position + 1 < len(series) else np.nan
+            cache[key] = (h, m, h_next)
+        h, m, h_next = cache[key]
+        quoted.append(h)
+        median.append(m)
+        nxt.append(h_next)
+    out["h_quoted"], out["median_63"], out["h_next"] = quoted, median, nxt
+    out["screened"] = (out["median_63"].notna() & (out["h_quoted"] > spike * out["median_63"])
+                       & (out["h_next"] <= revert * out["median_63"]))
+    out["h_used"] = out["h_quoted"].where(~out["screened"], out["median_63"])
+    flagged = out[out["screened"]]
+    if "variant_id" not in flagged.columns:
+        flagged = flagged.assign(variant_id="")
+    hits = (flagged.groupby(["currency", "component", "execution_date"])
+            .agg(h_quoted=("h_quoted", "first"), median=("median_63", "first"), h_next=("h_next", "first"),
+                 h_used=("h_used", "first"), variant_ids=("variant_id", lambda v: ";".join(sorted(set(v)))))
+            .reset_index())
+    for column in ["h_quoted", "median", "h_next", "h_used"]:
+        hits[f"{column}_bp"] = 1e4 * hits.pop(column)
+    hits = hits[["currency", "component", "execution_date", "h_quoted_bp", "median_bp", "h_next_bp", "h_used_bp",
+                 "variant_ids"]]
+    return out, hits
+
+
+def intra_month_strategy_returns(weights, scale_paths, currency_returns, daily_returns_clean, calendar,
+                                 spread_inputs, intra_spreads, exits=None):
+    """Gross returns, D2.1 and D2.2 costs and net returns of a monthly portfolio with intra-month scale changes (D6.7, D6.8, P6.6).
+
+    Gross (realization month t+1):
+      R_{t+1} = sum_i w_{i,t} [ s0_t r_{i,t+1} + sum_{tau in (t,t+1]} (s_{i,tau} - s0_t) r^clean_{i,tau} ]
+    with r_{i,t+1} the monthly return (D1.4, D1.7) and r^clean the D1.5 daily
+    return after D3.2. The first part is computed exactly as
+    strategy_net_returns on the weights s0_t w_t, and the second part is added;
+    it is exactly 0 in a month without an intra-month trade, so monthly rules
+    are reproduced exactly. Days after a D1.7 exit day are not counted.
+
+    D2.1 (at 1x): per held currency |w_{i,t}| [ s0_t h^F_{i,t} + sum_trades |ds| h_{i,e_i}
+    + s_{i,end} h^S_{i,t+1} ], with h_{i,e_i} the screened spot (reduction) or
+    forward (increase) half-spread of the execution day, and h^S_{i,t+1} the
+    month-end spot half-spread on its D0.6 source date (the exit-day value for a
+    D1.7 exit).
+    D2.2 (at 1x): month-end trades as trading_realistic_costs, with the previous
+    position w_{i,t-1} s_{i,end}(t-1) (trading_realistic_costs_held); D1.7 exits
+    close the held position |w| s_end at the exit-day spot half-spread (D2.12);
+    intra-month trades cost |w_{i,t}| |ds| h_{i,e_i}, as under D2.1.
+    Every cost of the holding month is charged to the return dated t+1 (D1.12).
+
+    Inputs: weights (unscaled, formation month-end x currency); scale_paths
+    (output of intra_month_scale_paths); currency_returns (realization month-end
+    x currency); daily_returns_clean (weekday x currency, D1.5 after D3.2);
+    calendar; spread_inputs (spread_inputs_from_panel); intra_spreads (the
+    trades with h_used, from screen_intra_month_spreads); exits (D1.7).
+    Output: DataFrame indexed by realization date with gross_return and, for
+    each scenario s in d21_0.5x, d22_1x, d21_1x, cost_{s}, cost_intra_{s} (the
+    intra-month part of cost_{s}) and net_{s}, so that
+    stats.compare_strategies works unchanged.
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    next_date = pd.Series(calendar[1:], index=calendar[:-1])
+    end_scale = scale_paths["end_scale"]
+    formation = end_scale.index
+    s0 = scale_paths["start_scale"]
+    w = weights.reindex(index=formation).fillna(0.0)
+    scaled = w.mul(s0.reindex(formation), axis=0)
+    base = strategy_net_returns(scaled, currency_returns, calendar, spread_inputs, exits)
+
+    # intra-month gross adjustment: w_i sum_tau (s_{i,tau} - s0) r^clean_{i,tau}
+    paths = scale_paths["paths"].copy()
+    paths["s0"] = s0.reindex(paths["formation_date"]).to_numpy()
+    moved = paths[paths["scale"] != paths["s0"]]
+    exit_of = _exit_dates(exits)
+    adjust = pd.Series(0.0, index=base.index)
+    if len(moved):
+        stacked = daily_returns_clean.stack()
+        r = stacked.reindex(pd.MultiIndex.from_arrays([moved["date"], moved["currency"]])).to_numpy()
+        weight = w.stack().reindex(pd.MultiIndex.from_arrays([moved["formation_date"], moved["currency"]])).to_numpy()
+        keep = np.array([not (exit_of.get((f, c)) is not None and d > exit_of[(f, c)])
+                         for f, c, d in zip(moved["formation_date"], moved["currency"], moved["date"])], dtype=bool)
+        contribution = pd.Series(weight * (moved["scale"].to_numpy() - moved["s0"].to_numpy()) * r)
+        if np.isnan(contribution[keep]).any():
+            raise ValueError("missing clean daily return on a day with a changed scale")
+        realization = next_date.reindex(moved["formation_date"]).to_numpy()
+        by_month = contribution[keep].groupby(realization[keep]).sum()
+        adjust = adjust.add(by_month.reindex(adjust.index).fillna(0.0), fill_value=0.0)
+
+    # intra-month trade costs at 1x: |w_{i,t}| |ds| h_{i,e_i}
+    trades = intra_spreads
+    intra = pd.Series(0.0, index=base.index)
+    if len(trades):
+        weight = w.stack().reindex(pd.MultiIndex.from_arrays([trades["formation_date"], trades["currency"]])).to_numpy()
+        trade_cost = np.abs(weight) * (trades["new_scale"] - trades["old_scale"]).abs().to_numpy() * trades["h_used"].to_numpy()
+        if np.isnan(trade_cost).any():
+            raise ValueError("an intra-month trade has no half-spread on its execution day")
+        realization = next_date.reindex(trades["formation_date"]).to_numpy()
+        intra = intra.add(pd.Series(trade_cost).groupby(realization).sum().reindex(intra.index).fillna(0.0),
+                          fill_value=0.0)
+
+    # D2.1 correction for the closing leg: |w| (s_end - s0) h^S_{t+1} (0 without trades)
+    end = end_scale.reindex(columns=w.columns)
+    paired = pair_weights_with_returns(scaled, currency_returns, calendar)
+    positions, _ = full_round_trip_costs(paired, spread_inputs["h_fwd"], spread_inputs["h_spot"],
+                                         spread_inputs["h_spot_daily"], exits)
+    key = pd.MultiIndex.from_frame(positions[["formation_date", "currency"]])
+    s_end = end.stack().reindex(key).to_numpy()
+    s_start = s0.reindex(positions["formation_date"]).to_numpy()
+    unscaled = w.stack().reindex(key).to_numpy()
+    closing = pd.Series(np.abs(unscaled) * (s_end - s_start) * positions["h_spot_t1"].to_numpy())
+    closing_by_month = closing.groupby(positions["realization_date"].to_numpy()).sum()
+    d21 = base["cost_d21_1x"] + closing_by_month.reindex(base.index).fillna(0.0) + intra
+
+    # D2.2 with the previous position actually held at the end of the previous month
+    previous_held = (w * end.reindex(index=w.index).fillna(0.0)).shift(1)
+    exit_positions = w * end.reindex(index=w.index).fillna(0.0)
+    _, d22_month_end = trading_realistic_costs_held(scaled, previous_held, spread_inputs["h_spot"],
+                                                    spread_inputs["h_points"], spread_inputs["h_fwd"], calendar,
+                                                    h_spot_daily=spread_inputs["h_spot_daily"], exits=exits,
+                                                    exit_positions=exit_positions)
+    d22 = d22_month_end.reindex(base.index) + intra
+
+    out = pd.DataFrame({"gross_return": base["gross_return"] + adjust.reindex(base.index)})
+    model_cost = {"d21": d21, "d22": d22}
+    for scenario, (model, multiplier) in STAGE4_SCENARIOS.items():
+        out[f"cost_{scenario}"] = multiplier * model_cost[model]
+        out[f"cost_intra_{scenario}"] = multiplier * intra
+        out[f"net_{scenario}"] = out["gross_return"] - out[f"cost_{scenario}"]
+    out.index.name = "realization_date"
+    return out
+

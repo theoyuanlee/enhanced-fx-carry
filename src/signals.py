@@ -393,3 +393,77 @@ def momentum_score(currency_returns, valid_membership, window, calendar):
     score = score.reindex(calendar)                    # row t: returns dated up to t, i.e. formation date t
     score.index.name = "formation_date"
     return score
+
+
+# ---------------------------------------------------------------------------
+# Stage 6: daily signals for intra-month risk management (D6.4, D6.5, P6.8)
+# ---------------------------------------------------------------------------
+def vix_daily_z(vix_daily, vix_month_end, calendar, window=60, min_obs=24):
+    """Daily VIX z-score against the month-end window of the last formation date (Rule B, D6.4, P6.8).
+
+    z_d = (VIX_d - m_t) / sd_t for every weekday d with t < d < t+1, where m_t
+    and sd_t (ddof = 1) are the mean and standard deviation of the month-end VIX
+    values in the `window`-month window ending at t (at least `min_obs`), exactly
+    the moments of the monthly z24 (D3.4, rolling_zscore). So the daily check
+    asks the D4.5 question ("is VIX more than one window sd above its window
+    mean?") every day, with the window frozen at the last month-end.
+
+    Inputs: vix_daily (Series by weekday, close-of-day VIX); vix_month_end
+    (Series by month-end, the D0.6 month-end VIX used for vix_z24); calendar.
+    Output: DataFrame indexed by weekday d with formation_date (t), vix,
+    window_mean (m_t), window_sd (sd_t) and z. A missing VIX_d (US holiday)
+    gives z = NaN: no new decision that day.
+    Timing: z_d is known at the close of d (VIX closes at 16:15 New York, after
+    the FX snapshot; the trade is done at the close of d+1, D6.2).
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    monthly = vix_month_end.reindex(calendar)
+    window_mean = monthly.rolling(window, min_periods=min_obs).mean()
+    window_sd = monthly.rolling(window, min_periods=min_obs).std(ddof=1)
+    rows = []
+    for t, t1 in zip(calendar[:-1], calendar[1:]):
+        for d in pd.bdate_range(t, t1)[1:-1]:
+            rows.append((d, t))
+    frame = pd.DataFrame(rows, columns=["date", "formation_date"]).set_index("date")
+    frame["vix"] = vix_daily.reindex(frame.index).to_numpy()
+    frame["window_mean"] = window_mean.reindex(frame["formation_date"]).to_numpy()
+    frame["window_sd"] = window_sd.reindex(frame["formation_date"]).to_numpy()
+    frame["z"] = (frame["vix"] - frame["window_mean"]) / frame["window_sd"]
+    return frame
+
+
+def month_to_date_return(weights, daily_returns_clean, calendar, exits=None):
+    """Month-to-date return of the full-size held portfolio (Rule C signal, D6.5, P6.8).
+
+    R_{t,d} = sum_{tau in (t,d]} sum_i w_{i,t} r^clean_{i,tau} for every weekday d
+    with t < d < t+1, with the unscaled weights w_t and the D1.5 daily returns
+    after D3.2. A currency closed through a D1.7 early exit (optional `exits`:
+    formation_date, currency, exit_date) contributes no return after its exit day.
+    Inputs: weights (formation month-end x currency), daily_returns_clean
+    (weekday x currency), calendar, exits.
+    Output: DataFrame indexed by weekday d with formation_date and mtd_return.
+    Timing: R_{t,d} uses daily returns dated <= d, known at the close of d.
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    exit_of = {} if exits is None else {(r.formation_date, r.currency): r.exit_date for r in exits.itertuples()}
+    frames = []
+    for t, t1 in zip(calendar[:-1], calendar[1:]):
+        if t not in weights.index:
+            continue
+        held = weights.loc[t]
+        held = held[held != 0]
+        days = pd.bdate_range(t, t1)[1:-1]
+        if held.empty or len(days) == 0:
+            continue
+        r = daily_returns_clean.reindex(index=days, columns=held.index)
+        for currency in held.index:
+            exit_day = exit_of.get((t, currency))
+            if exit_day is not None and not pd.isna(exit_day):
+                r.loc[r.index > exit_day, currency] = 0.0
+        if r.isna().to_numpy().any():
+            raise ValueError(f"missing clean daily return of a held currency in the month formed at {t.date()}")
+        daily = (r * held).sum(axis=1)
+        frames.append(pd.DataFrame({"formation_date": t, "mtd_return": daily.cumsum()}, index=days))
+    out = pd.concat(frames)
+    out.index.name = "date"
+    return out
