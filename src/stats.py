@@ -1116,3 +1116,42 @@ def lasso_coordinate_descent(X, y, lam, l1_ratio=1.0, penalty_weights=None, tol=
         if largest_move < tol:
             break
     return w, sweep
+
+
+# ---------------------------------------------------------------------------
+# Stage 5b: shared result files with row ownership (P5.27, D5.15 (a))
+# ---------------------------------------------------------------------------
+
+def replace_own_rows(path, new_rows, id_column, prefix, stage_order):
+    """Write a notebook's rows into a shared table, replacing only the rows it owns, in place (P5.27).
+
+    Inputs: path of the shared CSV (`strategy_tests.csv`, `strategy_verdicts.csv`,
+    `variant_log.csv`); new_rows (DataFrame of this notebook's rows); id_column
+    (`variant_id` or `id`); prefix (the IDs this notebook owns, e.g. "S4-");
+    stage_order (every ID prefix in stage order, e.g. ["S1-", "S4-", "S5-"]).
+    The file is rewritten as: rows of earlier stages, then new_rows, then rows of
+    later stages; each block keeps its existing order. Other stages' rows are
+    read and written back as text, so they stay byte-identical; new_rows are
+    formatted exactly as `DataFrame.to_csv(index=False)` formats them. Columns:
+    the file's columns, followed by any new column of new_rows; missing cells
+    are empty. Raises an error for an ID with an unknown prefix.
+    Output: the combined table (all strings), also written to path.
+    """
+    import io
+    new_text = pd.read_csv(io.StringIO(new_rows.to_csv(index=False)), dtype=str, keep_default_na=False)
+    path = Path(path)
+    if path.exists() and path.stat().st_size > 0:
+        old = pd.read_csv(path, dtype=str, keep_default_na=False)
+    else:
+        old = new_text.iloc[0:0]
+    columns = list(old.columns) + [c for c in new_text.columns if c not in old.columns]
+    rank = {p: i for i, p in enumerate(stage_order)}
+    stage_of = old[id_column].map(lambda v: next((rank[p] for p in stage_order if str(v).startswith(p)), None))
+    if stage_of.isna().any():
+        raise ValueError(f"{path.name}: IDs with a prefix outside {stage_order}: {sorted(old.loc[stage_of.isna(), id_column].unique())[:5]}")
+    if not new_text[id_column].str.startswith(prefix).all():
+        raise ValueError(f"{path.name}: new rows must all start with {prefix}")
+    own = rank[prefix]
+    combined = pd.concat([old[stage_of < own], new_text, old[stage_of > own]], ignore_index=True).reindex(columns=columns).fillna("")
+    combined.to_csv(path, index=False)
+    return combined
