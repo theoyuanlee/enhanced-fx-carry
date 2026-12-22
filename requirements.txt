@@ -12,3 +12,5 @@ holidays==0.111
 statsmodels==0.14.6  # Stage 3: used only to verify src/stats.py in sanity checks (D3.10)
 scipy==1.18.0  # dependency of statsmodels
 patsy==1.0.2  # dependency of statsmodels
+scikit-learn==1.9.0  # Stage 5: LASSO/EN solver, D5.8
+joblib==1.5.3  # dependency of scikit-learn; runs the notebook 10 windows in parallel

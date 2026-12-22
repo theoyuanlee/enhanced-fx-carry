@@ -9,13 +9,15 @@ source date, the variance risk premium, the average forward discount, portfolio
 option aggregates and the HAR regressors (current-weight pseudo-portfolios for
 portfolios). Stage 3b adds the lower-tail indicator and its thresholds (D3.19).
 Stage 4 adds the fixed HAR-style volatility forecast and the macro-trigger
-scale (D4.3, D4.5).
+scale (D4.3, D4.5). Stage 5 adds the cross-sectional momentum score (D5.2).
 
 Daily inputs to the Stage 3 functions are wide tables on a complete weekday
 grid (date x currency): `daily` holds daily returns (NaN where a currency has
 no return at all), `observed` is True where the price of that day was observed
 (not forward-filled, D1.5 / D3.2). Rolling windows count weekday rows.
 """
+
+import math
 
 import numpy as np
 import pandas as pd
@@ -350,3 +352,44 @@ def trigger_scale(z, direction, threshold, reduced_scale):
     else:
         raise ValueError("direction must be 'high' or 'low'")
     return pd.Series(np.where(triggered, reduced_scale, 1.0), index=z.index).where(z.notna())
+
+
+# ---------------------------------------------------------------------------
+# Stage 5: currency momentum (D5.2, P5.2)
+# ---------------------------------------------------------------------------
+def momentum_score(currency_returns, valid_membership, window, calendar):
+    """Cross-sectional momentum score: mean of the last `window` monthly excess returns (D5.2, P5.2).
+
+    Inputs
+    - currency_returns: wide table of monthly log excess returns
+      r_{i,s} = log S_{i,s} - log F_{i,s-1}, indexed by REALIZATION month-end s
+      (D1.7 early-exit returns included, as observed returns);
+    - valid_membership: boolean table indexed by FORMATION month-end (from
+      backtest.universe_membership(calendar, "Combined", metadata)); a return
+      dated s is usable only if the currency was a member at that return's
+      formation date (the calendar month-end before s);
+    - window: f, the number of calendar month-ends in the formation window;
+    - calendar: the month-end calendar.
+    Score at formation month-end t: the mean of the usable returns dated
+    t-f+1, ..., t (the f CALENDAR month-ends ending at t, never "the last f
+    available rows"). Valid only if at least ceil(2f/3) of the f months are
+    usable. No partial windows at the start: the first score is at the first t
+    whose window starts on or after the first return month (calendar[1]).
+    Output: DataFrame (formation month-end t x currency), NaN where invalid.
+    Timing: the score at t uses only returns realized at or before t (known at
+    the close of t, D1.12).
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    realization = calendar[1:]
+    returns = currency_returns.reindex(index=realization)
+    formation_of = calendar[:-1]                       # formation date of each realization month
+    member = valid_membership.reindex(index=formation_of, columns=returns.columns)
+    member = member.fillna(False).astype(bool)
+    member.index = realization
+    usable = returns.where(member)
+    min_obs = math.ceil(2 * window / 3)
+    score = usable.rolling(window, min_periods=min_obs).mean()
+    score.iloc[: window - 1] = np.nan                  # the window must lie inside the return history
+    score = score.reindex(calendar)                    # row t: returns dated up to t, i.e. formation date t
+    score.index.name = "formation_date"
+    return score

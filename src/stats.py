@@ -836,3 +836,283 @@ def claim_verdict(variant_tests, claim, baselines, decision_scenarios=("d21_0.5x
     else:
         row["verdict"] = "not supported"
     return row
+
+
+# ---------------------------------------------------------------------------
+# Stage 5: LASSO and Elastic Net forecasts with unpenalized controls
+# (D5.7, D5.8, D5.9; P5.13 to P5.17). Notebook 10.
+# Timing convention for every function below: `train` holds pairs whose
+# target is realized by the formation date t (predictors dated t-1 or
+# earlier paired with targets dated <= t); `forecast` holds the predictors
+# dated t. Standardization, residualization, the lambda grid and the
+# cross-validation folds use the training rows only.
+# ---------------------------------------------------------------------------
+LASSO_TOL, LASSO_MAX_ITER = 1e-8, 1_000_000   # P5.14
+L1_RATIOS = {"lasso": (1.0,), "enet": (0.1, 0.5, 0.9)}   # D5.8
+N_LAMBDAS, LAMBDA_RATIO, N_FOLDS = 100, 1e-3, 5          # D5.8
+
+
+def standardize_with_training(train, forecast=None, min_sd=1e-12):
+    """Z-score each column with the TRAINING mean and sd (ddof = 0), P5.13 step 1.
+
+    Inputs: train (DataFrame, rows x columns); forecast (DataFrame of rows to
+    transform with the training statistics, optional). Columns whose training
+    sd is <= min_sd are dropped (listed in `dropped`).
+    Output: dict train, forecast (z-scores of the kept columns), mean, sd, dropped.
+    """
+    mean, sd = train.mean(), train.std(ddof=0)
+    kept = [c for c in train.columns if sd[c] > min_sd]
+    dropped = [c for c in train.columns if c not in kept]
+    z_train = (train[kept] - mean[kept]) / sd[kept]
+    z_forecast = None if forecast is None else (forecast[kept] - mean[kept]) / sd[kept]
+    return {"train": z_train, "forecast": z_forecast, "mean": mean, "sd": sd, "dropped": dropped}
+
+
+def standardized_design(train, forecast, controls, penalized):
+    """Standardized design blocks for one fit (P5.13 steps 1 and 2).
+
+    C = [1, standardized controls], X = standardized penalized features, for
+    the training rows and (with the training statistics) the forecast rows.
+    Output: dict C, X, C_forecast, X_forecast (numpy arrays), controls and
+    penalized (kept column names), dropped (zero-sd columns).
+    """
+    z = standardize_with_training(train[controls + penalized], forecast[controls + penalized])
+    kept_c = [c for c in controls if c not in z["dropped"]]
+    kept_x = [c for c in penalized if c not in z["dropped"]]
+    C = np.column_stack([np.ones(len(train)), z["train"][kept_c].to_numpy(dtype=float)])
+    C_forecast = np.column_stack([np.ones(len(forecast)), z["forecast"][kept_c].to_numpy(dtype=float)])
+    return {"C": C, "X": z["train"][kept_x].to_numpy(dtype=float), "C_forecast": C_forecast,
+            "X_forecast": z["forecast"][kept_x].to_numpy(dtype=float), "controls": kept_c, "penalized": kept_x,
+            "dropped": z["dropped"]}
+
+
+def residualize_on_controls(y, X, C):
+    """Frisch-Waugh step (P5.13 step 3): residuals of y and of every column of X on C (OLS).
+
+    Penalizing only X in  (1/2n)||y - C b - X g||^2 + pen(g)  is the same as
+    fitting (1/2n)||y~ - X~ g||^2 + pen(g) with y~ = M_C y, X~ = M_C X, and then
+    b = (C'C)^-1 C'(y - X g) = coef_y - coef_X g.
+    Output: y_tilde, X_tilde, coef_y (k,), coef_X (k, p).
+    """
+    coef_y = np.linalg.lstsq(C, y, rcond=None)[0]
+    coef_X = np.linalg.lstsq(C, X, rcond=None)[0] if X.shape[1] else np.zeros((C.shape[1], 0))
+    return y - C @ coef_y, X - C @ coef_X, coef_y, coef_X
+
+
+def lambda_grid(X_tilde, y_tilde, l1_ratio, n_lambdas=N_LAMBDAS, ratio=LAMBDA_RATIO):
+    """Penalty grid (P5.14): lambda_max = max_j |x~_j' y~| / (n l1_ratio), then n_lambdas log-spaced values down to ratio x lambda_max.
+
+    lambda_max is the smallest penalty at which every penalized coefficient is
+    zero (scikit-learn's convention). Output: decreasing numpy array.
+    """
+    lam_max = np.max(np.abs(X_tilde.T @ y_tilde)) / (len(y_tilde) * l1_ratio)
+    return np.logspace(np.log10(lam_max), np.log10(lam_max * ratio), n_lambdas)
+
+
+def penalized_path(X_tilde, y_tilde, l1_ratio, lambdas):
+    """Coefficients of the penalized fit on residualized data at each lambda (scikit-learn enet_path, no intercept).
+
+    Objective (scikit-learn): (1/2n)||y - Xw||^2 + lam l1_ratio ||w||_1 + 0.5 lam (1 - l1_ratio) ||w||_2^2.
+    Coordinate descent on the precomputed Gram matrix X'X (same solution, faster for
+    n of about 60 to 150 rows and about 40 columns); tol = 1e-8, max_iter = 1e6 (P5.14).
+    Output: (coefs of shape (p, len(lambdas)), number of convergence warnings).
+    """
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+    from sklearn.linear_model import enet_path
+    if X_tilde.shape[1] == 0:
+        return np.zeros((0, len(lambdas))), 0
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ConvergenceWarning)
+        _, coefs, _ = enet_path(np.asfortranarray(X_tilde), y_tilde, l1_ratio=l1_ratio, alphas=np.asarray(lambdas, dtype=float),
+                                tol=LASSO_TOL, max_iter=LASSO_MAX_ITER, precompute=True)
+    n_warnings = sum(issubclass(w.category, ConvergenceWarning) for w in caught)
+    return coefs, n_warnings
+
+
+def time_series_folds(n_obs, n_splits=N_FOLDS):
+    """Forward-chaining folds (scikit-learn TimeSeriesSplit default, D5.8): list of (train_idx, validation_idx), validation always later."""
+    from sklearn.model_selection import TimeSeriesSplit
+    return list(TimeSeriesSplit(n_splits=n_splits).split(np.arange(n_obs)))
+
+
+def penalized_window_forecast(train, forecast, target, controls, penalized, l1_ratios, n_splits=N_FOLDS, fixed=None):
+    """One LASSO / Elastic Net forecast with unpenalized controls (P5.13, P5.14).
+
+    Inputs: train (DataFrame of training pairs, sorted by formation date, with
+    the target, controls and penalized features; no missing values), forecast
+    (one-row DataFrame of predictors dated t), target, controls, penalized,
+    l1_ratios (LASSO (1.0,), Elastic Net (0.1, 0.5, 0.9)); fixed = (lambda,
+    l1_ratio) skips the cross-validation (used in sanity checks).
+    Steps: standardize with the training rows; residualize y and X on
+    C = [1, controls]; lambda grid from the full training window per l1_ratio;
+    5 forward-chaining folds, each redoing standardization and residualization
+    on its own training rows; choose (lambda, l1_ratio) with the lowest mean
+    validation MSE (ties: the larger lambda, then the first l1_ratio); refit on
+    the whole window; forecast y_t = C_t b + X_t g.
+    Output: dict forecast, lam, l1_ratio, n_selected, df (1 + controls +
+    non-zero), resid_var (SSR / (n - df)), n_train, coef (Series, standardized
+    units, incl. const), dropped, n_warnings, cv_mse.
+    """
+    y = train[target].to_numpy(dtype=float)
+    design = standardized_design(train, forecast, controls, penalized)
+    y_t, X_t, coef_y, coef_X = residualize_on_controls(y, design["X"], design["C"])
+    n_warnings = 0
+    if fixed is None:
+        grids = {l1: lambda_grid(X_t, y_t, l1) for l1 in l1_ratios}
+        mse = {l1: np.zeros((n_splits, N_LAMBDAS)) for l1 in l1_ratios}
+        for f, (tr, va) in enumerate(time_series_folds(len(train), n_splits)):
+            fold = standardized_design(train.iloc[tr], train.iloc[va], controls, penalized)
+            fy_t, fX_t, fcoef_y, fcoef_X = residualize_on_controls(y[tr], fold["X"], fold["C"])
+            for l1 in l1_ratios:
+                coefs, warn = penalized_path(fX_t, fy_t, l1, grids[l1])
+                n_warnings += warn
+                prediction = (fold["C_forecast"] @ fcoef_y)[:, None] + (fold["X_forecast"] - fold["C_forecast"] @ fcoef_X) @ coefs
+                mse[l1][f] = np.mean((y[va][:, None] - prediction) ** 2, axis=0)
+        mean_mse = np.array([mse[l1].mean(axis=0) for l1 in l1_ratios])    # (n_l1, n_lambdas)
+        best = np.unravel_index(np.argmin(mean_mse.T), mean_mse.T.shape)     # lambda first, then l1_ratio
+        lam_index, l1 = best[0], l1_ratios[best[1]]
+        lam, cv_mse = grids[l1][lam_index], float(mean_mse[best[1], lam_index])
+        coefs, warn = penalized_path(X_t, y_t, l1, grids[l1][: lam_index + 1])
+        g = coefs[:, -1]
+    else:
+        lam, l1 = fixed
+        cv_mse = np.nan
+        coefs, warn = penalized_path(X_t, y_t, l1, [lam])
+        g = coefs[:, -1]
+    n_warnings += warn
+    b = coef_y - coef_X @ g
+    fitted = design["C"] @ b + design["X"] @ g
+    n_selected = int(np.sum(g != 0))
+    df = design["C"].shape[1] + n_selected
+    resid_var = float(np.sum((y - fitted) ** 2) / (len(y) - df))
+    forecast_value = float((design["C_forecast"] @ b + design["X_forecast"] @ g)[0])
+    coef = pd.Series(np.concatenate([b, g]), index=["const"] + design["controls"] + design["penalized"])
+    return {"forecast": forecast_value, "lam": float(lam), "l1_ratio": float(l1), "n_selected": n_selected, "df": df,
+            "resid_var": resid_var, "n_train": len(y), "coef": coef, "dropped": design["dropped"], "n_warnings": n_warnings,
+            "cv_mse": cv_mse}
+
+
+def ols_window_forecast(train, forecast, target, regressors):
+    """OLS of the target on [1, regressors] over the training rows, forecast at t (control model, P5.17).
+
+    With no regressors this is the historical mean. Output: dict forecast,
+    resid_var (SSR / (n - k)), n_train, coef.
+    """
+    y = train[target].to_numpy(dtype=float)
+    X = np.column_stack([np.ones(len(train))] + [train[c].to_numpy(dtype=float) for c in regressors])
+    x_t = np.concatenate([[1.0], forecast[regressors].to_numpy(dtype=float)[0]]) if regressors else np.array([1.0])
+    beta = np.linalg.lstsq(X, y, rcond=None)[0]
+    resid = y - X @ beta
+    return {"forecast": float(x_t @ beta), "resid_var": float(resid @ resid / (len(y) - X.shape[1])), "n_train": len(y),
+            "coef": pd.Series(beta, index=["const"] + list(regressors))}
+
+
+def best_single_feature_forecast(train, forecast, target, controls, candidates, n_splits=N_FOLDS):
+    """Best single-feature model chosen in real time (D5.9, P5.17).
+
+    For each candidate feature, OLS on [1, controls, feature] (standardized
+    with each fold's training rows; a zero-sd feature leaves the control
+    model) is scored by the mean validation MSE over the same forward-chaining
+    folds as LASSO; the best one is refit on the whole window and forecasts t.
+    Output: dict forecast, chosen_feature, cv_mse, resid_var, n_train.
+    """
+    y = train[target].to_numpy(dtype=float)
+    folds = time_series_folds(len(train), n_splits)
+    scores = {}
+    for feature in candidates:
+        errors = []
+        for tr, va in folds:
+            fold = standardized_design(train.iloc[tr], train.iloc[va], controls, [feature])
+            Z, Z_va = np.column_stack([fold["C"], fold["X"]]), np.column_stack([fold["C_forecast"], fold["X_forecast"]])
+            beta = np.linalg.lstsq(Z, y[tr], rcond=None)[0]
+            errors.append(np.mean((y[va] - Z_va @ beta) ** 2))
+        scores[feature] = float(np.mean(errors))
+    chosen = min(candidates, key=lambda f: (scores[f], candidates.index(f)))
+    design = standardized_design(train, forecast, controls, [chosen])
+    Z, Z_t = np.column_stack([design["C"], design["X"]]), np.column_stack([design["C_forecast"], design["X_forecast"]])
+    beta = np.linalg.lstsq(Z, y, rcond=None)[0]
+    resid = y - Z @ beta
+    return {"forecast": float((Z_t @ beta)[0]), "chosen_feature": chosen, "cv_mse": scores[chosen],
+            "resid_var": float(resid @ resid / (len(y) - Z.shape[1])), "n_train": len(y)}
+
+
+def expanding_lasso_forecasts(pairs, predictors, target, controls, penalized, candidates, formation_dates, min_train=60):
+    """Expanding-window forecasts of every Stage 5 model for one portfolio and target (P5.15).
+
+    Inputs: pairs (training pairs from pair_predictors_with_targets: formation_date,
+    realization_date, predictors, target; missing z-scores already set to 0);
+    predictors (one row per formation date, indexed by formation_date);
+    formation_dates to forecast. At each t: training rows = complete pairs with
+    realization date <= t (a missing target removes only that pair, never the
+    forecast month); fewer than min_train rows -> status short_training; a
+    missing control at t -> status missing_control (no forecast).
+    Models: lasso, enet, control (OLS on controls), hist_mean, best_single.
+    Output: (forecasts DataFrame, coefficients DataFrame of non-zero
+    standardized coefficients of lasso and enet).
+    """
+    complete = pairs.dropna(subset=[target] + controls).sort_values("formation_date")
+    forecast_rows, coefficient_rows = [], []
+    for t in formation_dates:
+        train = complete[complete["realization_date"] <= t]
+        base = {"formation_date": t, "n_train": len(train)}
+        row_t = predictors.loc[[t]] if t in predictors.index else None
+        if len(train) < min_train or row_t is None or row_t[controls].isna().any(axis=None):
+            status = "short_training" if len(train) < min_train else "missing_control"
+            for model in ["lasso", "enet", "control", "hist_mean", "best_single"]:
+                forecast_rows.append({**base, "model": model, "status": status})
+            continue
+        for model in ["lasso", "enet"]:
+            out = penalized_window_forecast(train, row_t, target, controls, penalized, L1_RATIOS[model])
+            forecast_rows.append({**base, "model": model, "status": "ok", "forecast": out["forecast"], "lambda": out["lam"],
+                                  "l1_ratio": out["l1_ratio"], "n_selected": out["n_selected"], "df": out["df"],
+                                  "resid_var": out["resid_var"], "cv_mse": out["cv_mse"], "n_warnings": out["n_warnings"],
+                                  "n_dropped": len(out["dropped"])})
+            coef = out["coef"]
+            for name, value in coef.items():
+                if value != 0:
+                    coefficient_rows.append({"formation_date": t, "model": model, "feature": name, "coefficient": value,
+                                             "penalized": name in penalized})
+        control = ols_window_forecast(train, row_t, target, controls)
+        forecast_rows.append({**base, "model": "control", "status": "ok", "forecast": control["forecast"], "resid_var": control["resid_var"]})
+        mean = ols_window_forecast(train, row_t, target, [])
+        forecast_rows.append({**base, "model": "hist_mean", "status": "ok", "forecast": mean["forecast"], "resid_var": mean["resid_var"]})
+        single = best_single_feature_forecast(train, row_t, target, controls, candidates)
+        forecast_rows.append({**base, "model": "best_single", "status": "ok", "forecast": single["forecast"],
+                              "chosen_feature": single["chosen_feature"], "cv_mse": single["cv_mse"], "resid_var": single["resid_var"]})
+    return pd.DataFrame(forecast_rows), pd.DataFrame(coefficient_rows)
+
+
+def lasso_coordinate_descent(X, y, lam, l1_ratio=1.0, penalty_weights=None, tol=1e-13, max_iter=200_000):
+    """Hand-written cyclic coordinate descent for scikit-learn's elastic-net objective (P5.16; sanity checks only).
+
+    Minimizes (1/2n)||y - Xw||^2 + lam l1_ratio sum_j c_j |w_j| + (1/2) lam (1 - l1_ratio) sum_j c_j w_j^2,
+    with penalty weights c_j (default 1; c_j = 0 leaves w_j unpenalized), no
+    intercept. Update of coordinate j with the partial residual r_j = y - X w + x_j w_j:
+        rho_j = x_j' r_j / n,  w_j = S(rho_j, lam l1_ratio c_j) / (x_j' x_j / n + lam (1 - l1_ratio) c_j),
+    where S(z, a) = sign(z) max(|z| - a, 0) is soft-thresholding. Stops when no
+    coefficient moves by more than `tol` in a full sweep.
+    Output: (w, number of sweeps).
+    """
+    X, y = np.asarray(X, dtype=float), np.asarray(y, dtype=float)
+    n, p = X.shape
+    weights = np.ones(p) if penalty_weights is None else np.asarray(penalty_weights, dtype=float)
+    w = np.zeros(p)
+    residual = y.copy()
+    column_ss = (X**2).sum(axis=0) / n
+    for sweep in range(1, max_iter + 1):
+        largest_move = 0.0
+        for j in range(p):
+            if column_ss[j] == 0:
+                continue
+            rho = X[:, j] @ residual / n + column_ss[j] * w[j]
+            l1_penalty = lam * l1_ratio * weights[j]
+            new = np.sign(rho) * max(abs(rho) - l1_penalty, 0.0) / (column_ss[j] + lam * (1 - l1_ratio) * weights[j])
+            move = new - w[j]
+            if move != 0.0:
+                residual -= X[:, j] * move
+                w[j] = new
+                largest_move = max(largest_move, abs(move))
+        if largest_move < tol:
+            break
+    return w, sweep
