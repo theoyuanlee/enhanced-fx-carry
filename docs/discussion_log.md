@@ -594,3 +594,68 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - the Stage 5 design choices (momentum signal and portfolio, carry-momentum blend, crash analysis, H6 claim rule, LASSO targets and features, real-time design, benchmarks, plugging into strategies, logging);
 - the Stage 5 housekeeping (move the notebook 08 comparison helpers to `src/`);
 - the Stage 6 and Stage 7 reminders.
+
+## Stage 5: Extensions, momentum and LASSO, with revision 5b (2026-12-22)
+
+**Context:**
+- **Reading and design.** In a new chat, Claude cloned the repo (`7d1acfc`) and read `CLAUDE.md`, all of `docs/`, `src/`, notebooks 00 to 08 and the stage summaries. Following the handoff, Claude listed ten design items in Chinese, each with a default, a reason and a note on whether it is standard.
+- **Filtering.** Theo agreed with the items but asked Claude to keep only what is necessary and to build a clear logic chain he can use in interviews. Claude proposed a filtered set around two questions; Theo accepted it.
+- **Entry, then prompt.** Claude wrote D5.1 to D5.11, an outline note and the prompt ([P5.1] to [P5.26]). Theo committed the entry (`dc29345`), then sent the prompt.
+- **Run, review, revision.** Claude Code ran Stage 5 (`3cb1028` to `31e50df`). Claude reviewed it; Theo asked two questions, which led to the Stage 5b revision (D5.15; prompt [P5.27] to [P5.34]; run `86695ba` to `612178d`), reviewed in the same chat (D5.16).
+
+**Questions raised and answers:**
+
+*Design round (before the prompt)*
+- **Facts Claude found while reading, which shaped the design:**
+  1. Momentum needs no z24 warm-up, so MOM12 (first holding return 2008-02) covers the GFC, unlike most Stage 4 variants.
+  2. LASSO features start at different dates (most z24 at 2008-12-31, drawdowns at 2009-09-30; 14 EM option-aggregate months missing, one of them in validation). Requiring complete rows would push the first forecast to about 2014-10.
+  3. HAR's out-of-sample $R^2$ against the mean is only 0.06 to 0.12 outside G10, so LASSO has little room, and only about 54 discovery months are available out of sample.
+- **Claude's first list** had ten items: momentum signal, portfolio, blend (static 50/50, risk parity, composite ranking), crash analysis, H6 claim rule; LASSO targets and features, real-time design, benchmarks, strategy use, logging.
+- **Theo: "only what is necessary, with a clear logic chain for interviews".** Claude rebuilt the stage around two closing questions:
+  - **A:** if crashes cannot be predicted (Stage 4), can they be diversified with momentum?
+  - **B:** is the forecasting null an artefact of one-at-a-time tests?
+  - Each outcome's reading was written down in advance (D5.1).
+  - Cut: the momentum window grid, spot-only momentum, the risk-parity and composite blends, the all-penalized and 1-SE LASSO versions, the DSR in Stage 5.
+  - Three explicit deviations, accepted by Theo: no risk-parity blend (the outline's "e.g."; similar sleeve volatilities and Stage 4's null on volatility estimates); scikit-learn as the LASSO solver with a hand-written check (D3.10's purpose kept); the LASSO strategy step only if a forecast beats its benchmark (D4.1 extended to risk).
+- **Prompt-level details Claude flagged when handing over the prompt** (accepted by Theo): the test-log IDs stay in the global `S3-nnnn` numbering (`write_test_log_rows` is unchanged under the append-only rule), not `S5-nnnn` as first said in chat; the solver check tolerance is 1e-6 rather than 1e-8; the D4.1 condition for returns uses BH within its 8 historical-mean rows; the Stage 4 strategy tables are copied as `__v1` before Stage 5 appends to them.
+
+*Claude's review of the Stage 5 run*
+- **Checks.** Code review of `signals.momentum_score` and the LASSO functions (training rows realized by $t$; standardization and Frisch-Waugh redone in every fold); recomputation from committed CSVs of every momentum and blend Sharpe ratio, the key $\Delta$Sharpe and matched $\Delta$ES95, and all 16 LASSO $R^2_{OOS}$ and Clark-West statistics. No bug and no look-ahead found.
+- **What Claude added to Claude Code's reading:**
+  1. **MOM1 is a one-month timing rule on carry.** Its correlation with carry flips with the sign of last month's carry return (+0.57 / −0.62 in G10), and its crash-month gains come only from crashes that follow a bad carry month. This is the same lagged-reaction pattern as vol targeting and the Stage 4 rules, and it became the main thread of the logic chain and the motivation for Stage 6.
+  2. **Power.** The blends' Sharpe-difference standard errors are 0.22 to 0.27, not the 0.08 recorded in advance from Stage 4.
+  3. **Stage 3 leads do not survive cross-validation.** The real-time best single feature often picks them; LASSO almost never keeps them.
+- **Problems found:** the stage summary described Stage 6 as "event and announcement effects" (H7 is intra-month de-risking); a rerun of notebook 08 alone would delete the Stage 5 rows of the shared tables. Claude first proposed fixing both in Stage 6 housekeeping.
+
+*Theo's questions after the review*
+- **"Why can't MOM12 be reversed? Why is that ex post? Isn't quant about finding patterns in data?"** Claude: finding patterns is the point, but the data used to find a pattern cannot also confirm it (as with a training and a test set). Reversing MOM12 was suggested by its negative discovery result, so a discovery test of the reversal is circular, and it picks the worst of six momentum strategies. In numbers: MOM12's discovery $t$ was only −0.90 to −1.44, and the reversal's net discovery Sharpe 0.01 to 0.14 (negative in validation for EM and Combined). The legitimate route is a written mechanism, a frozen specification, an `ex-post` tag and a test on data not yet seen (the Stage 7 secondary set).
+- **"Then add MOM12 anyway; there is still the out-of-sample test."** Claude agreed, with limits stated: 60 evaluation months give a Sharpe standard error of about 0.45, so the test will likely be inconclusive; the evaluation period is not perfectly unseen (outline 5.1); and pushing every ex-post idea to the evaluation period would weaken it. This led to REV12 (all three universes, frozen, metrics only) and the rule for ex-post candidates (D5.15).
+- **"There are small problems; why not fix them now?"** Claude agreed: deferring would leave a known defect in Stage 5 and mix it into the Stage 6 design prompt. Stage 5b fixed the row ownership and the summary sentence, and, since notebook 09 was rerun anyway, also placed the MOM1 timing diagnostic in the notebook (instead of only in the decision log, Claude's earlier proposal) and added REV12.
+
+*Claude's review of Stage 5b*
+- Confirmed from `git diff --numstat` that the only output changes are pure appends plus the new diagnostic table, and recomputed the REV12 identities (exactly 0), its Sharpe ratios and the validation correlations of the diagnostic.
+- **New information from validation:** the "after a bad carry month" pattern repeats in all three universes (−0.67 to −0.81), the "after a good month" pattern only in G10; MOM1's mean return in validation is negative in both cases.
+- **Note for Stage 6:** notebook 08's `STAGE_ORDER` lacks `"S6-"`, so a rerun after Stage 6 writes rows would stop with an error (loud, not silent).
+
+**Decisions (who proposed):**
+- **D5.1 to D5.11:** Claude proposed; Theo asked for the filtered set and accepted it, including the three deviations.
+- **D5.12 and D5.13:** Claude Code drafted; Claude edited (the MOM1 timing reading, power, Stage 3 leads, the MOM12 numbers); Theo confirmed.
+- **D5.14:** Claude Code's interpretations, checked by Claude, confirmed by Theo.
+- **D5.15:** Stage 5b items (a) and (b) proposed by Claude, made immediate by Theo; item (c) proposed by Claude; REV12 proposed by Theo, specified by Claude; the ex-post rule proposed by Claude.
+- **D5.16:** Claude Code drafted; Claude added the review and the Stage 6 note; Theo confirmed.
+
+**Alternatives considered and rejected:**
+- **Momentum formation grid and spot-only momentum:** do not answer Question A.
+- **Risk-parity and composite-ranking blends:** see D5.4.
+- **All-penalized and 1-SE LASSO versions; DSR in Stage 5:** do not change the answer to Question B; DSR belongs to the Stage 7 freeze.
+- **Running LASSO strategies regardless of forecast quality:** a forecast that does not beat HAR is a noisier S1, already tested.
+- **Dropping incomplete LASSO rows:** delays the first forecast by about ten months.
+- **Treating reversed MOM12 as evidence, or adding a reversal blend:** circular on seen data; a blend would stack a second ex-post choice.
+- **Deferring the small fixes to Stage 6:** rejected by Theo.
+
+*Workflow note.* Theo committed D5.1 to D5.11 before the Stage 5 prompt. D5.12 to D5.15 were committed after the Stage 5b run: Claude Code found them in the working tree, used that text and left the file for Theo to commit (D5.16). At hand-over, Claude should remind Theo to commit the entry first.
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- the Stage 6 design choices (Question C: does a daily, faster reaction escape the one-month lag?), filtered to what is necessary;
+- the Stage 6 housekeeping (`STAGE_ORDER`);
+- the Stage 7 reminders, including REV12 in the secondary set.

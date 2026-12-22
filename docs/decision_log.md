@@ -1444,4 +1444,101 @@ Stage 5 answers only the two questions that Stages 1 to 4 leave open.
 
 - Stage 6 and Stage 7 reminders are unchanged (`docs/handoff_notes.md`).
 
-**Variants added to log:** to be filled after the run (12 expected; at most 20).
+**Variants added to log:** 12 in the Stage 5 run (S5-001 to S5-012; 6 momentum, 6 blends; no conditional LASSO variant, D5.10 not met), plus 3 in Stage 5b (S5-013 to S5-015, REV12, D5.15). Running total 254 after the run, 257 after Stage 5b.
+
+### Stage 5 results and review (2026-12-22)
+
+#### What was done
+
+Stage 5 (commits `3cb1028` to `31e50df`) ran under D5.1 to D5.11:
+- **Housekeeping:** the notebook 08 comparison helpers and the D4.10 verdict logic moved to `src/stats.py`; notebook 08 rerun with byte-identical outputs.
+- **Notebook `09_momentum.ipynb`** (Question A): MOM1 and MOM12 in G10, EM and Combined; the six 50/50 blends B1; H6 tests and verdicts; overlap, crash and rebound months, D1.10 episodes.
+- **Notebook `10_lasso_vol_forecast.ipynb`** (Question B): LASSO and Elastic Net for log RV and returns of the four baselines; benchmarks; selection frequency; the D5.10 condition.
+- Docs and `outputs/stage_5_summary.md`.
+
+**Claude's review (2026-12-22).**
+- Read `signals.momentum_score`, the LASSO section of `src/stats.py` and notebooks 09 and 10.
+- Checked: the momentum window (returns dated $t-f+1$ to $t$, calendar months, membership rule, no partial windows at the start); the LASSO training set (pairs realized by $t$ only); standardization and Frisch-Waugh residualization redone inside every fold; the fold prediction $C b + X g$.
+- Recomputed from committed CSVs, outside the notebooks: B1 gross = 0.5 carry + 0.5 momentum (error about 1e-16); every momentum and B1 Sharpe ratio in the summary; $\Delta$Sharpe of B1-MOM1 G10 (+0.262 / +0.128) and matched $\Delta$ES95 of B1-MOM12 EM (−0.0121 / −0.0124); all 16 LASSO and Elastic Net $R^2_{OOS}$ and Clark-West $t$ statistics.
+- No bug and no look-ahead found.
+
+#### D5.12 Question A (H6) results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+**Verdicts.** All 12 H6 claims (6 Sharpe, 6 tail at matched volatility) are **not supported** under D2.1 at 0.5x and D2.2 at 1x; `h6_full` is False for every blend; none is cost-dependent.
+- **H6-SR:** no $q \le 0.10$ (minimum 0.39 under D2.1 0.5x, 0.25 under D2.2 1x). The only positive difference, B1-MOM1 G10 (+0.26 / +0.13), is not significant and is negative in validation (−0.51 / −0.77).
+- **H6-ES:** the only BH survivor is B1-MOM12 EM, and it is a **worse** tail at matched volatility (−1.2% a month, $q$ 0.044 / 0.047).
+
+**Momentum alone** (net discovery Sharpe, D2.1 0.5x): MOM1 0.23 (G10), −0.15 (EM), −0.34 (Combined), about −1.0 in validation; MOM12 −0.42 to −0.75, negative in validation. Turnover 30 to 33 a year (MOM1) and 9 to 10 (MOM12), against 2.4 to 6.7 for carry.
+
+**Not carry in disguise.** Score-carry Spearman 0.05 to 0.14; long-slot overlap 36% to 40% against about 30% at random.
+
+**Crash and rebound months** (descriptive, D5.5; 14 discovery crash months per universe): carry loses 3.2% to 4.8% a month, MOM1 earns +0.7% to +1.9%, and B1-MOM1 roughly halves the loss. In rebound months MOM1 loses 0.6% to 1.3%.
+
+**Why MOM1 hedges crash months: a lagged reaction (Claude's review; descriptive, ex post, computed from `momentum_returns_monthly.csv`; reproduced in notebook 09 by Stage 5b, D5.15).**
+- The sign of MOM1's exposure to carry flips with last month's carry return. Discovery correlation of MOM1 with carry: after a positive carry month +0.57 (G10), +0.34 (EM), +0.21 (Combined); after a negative one −0.62, −0.68, −0.65.
+- Its crash-month gains come from crashes that follow a bad carry month (10, 6 and 8 of the 14 crash months): MOM1 then earns +3.5%, +2.3% and +2.6% a month on average. In crash months that follow a good carry month it loses (−1.9%, −0.5%, −0.4%).
+- **Mechanism.** MOM1 is long last month's winners. After a bad carry month those are the funding currencies, so MOM1 is effectively short carry for one month. It is a one-month timing rule on carry, not independent diversification.
+- **Link to the earlier stages.** This is the same pattern as vol targeting (Stage 1) and the Stage 4 scaling and trigger rules: they help when a crash persists (the GFC), and fail when a crash starts from calm (2013, 2015-01, 2020-03) or when carry rebounds. Every method in Stages 1 to 5 that helps in crashes is a reaction to the previous month. This motivates Stage 6 (H7): whether a faster, intra-month reaction helps.
+
+**Power (Claude).** The Sharpe-difference standard errors of the blends are 0.22 to 0.27, not the 0.08 recorded in advance in D5.6 from Stage 4: the blends differ much more from carry than the Stage 4 variants did. Only differences of about 0.45 could be detected. The H6 result is "no evidence, with negative validation signs", not "shown to fail".
+
+**MOM12 and reversal (Claude, after Theo's question).**
+- MOM12's negative gross discovery Sharpe is not significant ($t$ −0.90, −1.44, −1.02 in G10, EM, Combined).
+- Reversed (−MOM12), the net discovery Sharpe would be 0.13, 0.14, 0.01 (D2.1 0.5x) and 0.21, 0.22, 0.11 (D2.2 1x); validation 0.03, −0.16, −0.23 (D2.1 0.5x). These numbers were computed before the reversal was registered (D5.15).
+
+#### D5.13 Question B results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+- **Risk (H3TS-LASSO):** $R^2_{OOS}$ against HAR from −4.7% (Elastic Net, Combined) to +0.23% (LASSO, G10). No $p < 0.05$; smallest BH $q$ 0.29; no Holm survivor.
+- **Returns (H2-LASSO):** $R^2_{OOS} \le 0$ against the carry-spread control in every portfolio; every $q$ = 1.00. Against the historical mean the smallest $q$ is 0.51.
+- **Selection.** Cross-validation chooses a penalty at or near $\lambda_{\max}$ in most windows: no penalized feature is kept in 78% to 100% of out-of-sample windows, except Combined risk (55% LASSO, 37% Elastic Net).
+- **Stage 3 leads do not survive cross-validation (Claude).** The real-time best single-feature search often picks the Stage 3 in-sample leads (VRP level for G10 risk 48%, VIX for G10 returns 49%, EM ATM spread for EM returns 73%), but LASSO rarely or never keeps them.
+- **D5.10:** 0 of 16 rows pass; no LASSO strategy was run or logged; the return stop was not triggered.
+- **Reading:** the Stage 3 null for portfolio risk and returns is not an artefact of one-at-a-time testing ("B not supported", D5.1).
+
+#### D5.14 Stage 5 interpretations (LOCKED; Claude Code's interpretations, checked by Claude, confirmed by Theo 2026-12-22)
+
+1. **Penalized features:** 38 for risk (the carry spread plus the 37 Stage 3 features) and 40 for returns (the three HAR terms plus the 37), as D5.7 states; selection frequency is reported for every penalized feature.
+2. **EM and Combined** start one month late (their 2010-09-30 row has no $\log RV^q$): first forecast 2014-01-31, evaluated on 89 months, flagged `starts_late` (as D3.14).
+3. **Numerical zeros:** penalized coefficients with $|g| \le 10^{-12}$ are treated as zero (68 residues of order $10^{-17}$ at $\lambda_{\max}$; the next-smallest is $6.7 \times 10^{-5}$).
+4. **Identical forecasts:** where no penalized feature is selected, the LASSO forecast is set equal to the control forecast in the evaluation (floating-point differences up to $1.9 \times 10^{-14}$ otherwise give arbitrary Clark-West statistics); where a model equals its benchmark in every month (EM returns), $p = 1$ is recorded. Claude's recomputation with the same rule reproduces every row.
+5. **Convergence warnings:** 90, all in inner-fold paths at small $\lambda$, none in a final refit; reported, not removed.
+
+#### D5.15 Stage 5 review decisions and Stage 5b (LOCKED; Claude proposed, Theo decided 2026-12-22)
+
+- **No change to the Stage 5 design or results.** Both gate items are satisfied: momentum results net of costs with crash-period analysis (notebook 09); the LASSO out-of-sample comparison against HAR with a selection frequency table (notebook 10).
+- **Stage 5b, a small revision run** (Theo: fix the known small problems now rather than in Stage 6):
+  - **(a) Row ownership.** Notebook 08 rewrote `strategy_tests.csv`, `strategy_verdicts.csv` and `variant_log.csv` in full, so a rerun of 08 alone deleted the Stage 5 rows. It now replaces only its own rows, in place; rerunning 08 alone must leave all three files byte-identical. The rerun-order note in the README is removed.
+  - **(b) Correction.** `outputs/stage_5_summary.md`, Section 5, describes Stage 6 as "event and announcement effects". H7 is intra-month (daily) de-risking triggers (outline 5.3, Stage 6). Corrected in Stage 5b.
+  - **(c) MOM1 timing diagnostic** (D5.12) added to notebook 09 as a descriptive step, labelled as added after the review and ex post, so that the numbers can be reproduced inside the repo.
+  - **(d) REV12** added to notebook 09 (below).
+- **REV12, an ex-post candidate for the Stage 7 secondary set (Theo proposed; specification by Claude).**
+  - Weights $w^{REV12}_{i,t} = -w^{MOM12}_{i,t}$ (same $k$, same formation dates), in G10, EM and Combined: variants S5-013 to S5-015. No other window, no skip month, no blend with carry.
+  - `origin` = `grid` (found by exploration, not registered before the Stage 5 run), `mechanism` = `ex-post`. Mechanism note: long-horizon reversal, related to the currency value factor (Asness, Moskowitz and Pedersen 2013). A PPP-based value factor cannot be built here (US CPI only), so −MOM12 is the stand-in.
+  - Metrics only: no test, no family, no claim. Its costs equal MOM12's by construction (checked).
+  - **Transparency:** the idea came after seeing the Stage 5 MOM12 results, and its discovery and validation numbers (D5.12) were computed before it was registered.
+  - **Stage 7 commitment:** REV12 (all three universes, this specification) enters the secondary set at the freeze. Expectation recorded in advance: with 60 evaluation months (Sharpe standard error about 0.45) and a net discovery Sharpe of 0.01 to 0.14, it is unlikely to be distinguishable from zero. Its value is the process: an ex-post pattern tested on data not used to find it.
+- **Rule for future ex-post candidates (Claude proposed, Theo agreed):** an idea found after seeing results may enter the Stage 7 secondary set only if (i) its mechanism is written down before it is computed in a notebook, (ii) its specification is frozen without tuning, and (iii) it is run on every universe of the original variant, not only the best one. It is logged with `mechanism` = `ex-post`.
+- **Stage 7 candidates:** Stage 5 adds none to the primary set. B1-MOM1 G10 is the only blend with a positive discovery $\Delta$Sharpe; it is not significant and negative in validation.
+
+#### D5.16 Stage 5b results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+Stage 5b (commits `86695ba` to `612178d`, `outputs/stage_5b_summary.md`) applied D5.15 (a) to (d). No Stage 5 design or result changed.
+- **Row ownership (a).** Notebook 08 replaces only its `S4-` rows in `strategy_tests.csv`, `strategy_verdicts.csv` and `variant_log.csv`, in place, through `stats.replace_own_rows` (earlier stages, then its rows, then later stages; other rows written back as text). Rerun alone with the Stage 5 rows present, it left every output and all three shared files byte-identical. Notebook 09 keeps its explicit-ID helper (S5-001 to S5-015), because the `S5-` prefix is shared with notebook 10. Notebooks 08, 09 and 10 can each be rerun alone.
+- **Correction (b).** `stage_5_summary.md`, Section 5, now states that H7 (Stage 6) tests intra-month daily de-risking triggers. The same wrong description was also corrected in the notebook 09 header, and the notebook 10 text on the variant total.
+- **MOM1 timing diagnostic (c).** Notebook 09, Step 10b reproduces every D5.12 discovery value. In validation, the "after a bad carry month" pattern repeats in all three universes (correlation of MOM1 with carry −0.81 G10, −0.67 EM, −0.69 Combined); the "after a good month" pattern repeats only in G10 (+0.69; EM −0.02, Combined −0.03). MOM1's mean net return in validation is negative after both kinds of month: the hedge repeats, but it does not earn money. Descriptive and ex post.
+- **REV12 (d).** S5-013 to S5-015 logged (`grid`, `ex-post`). Gross return = −MOM12 and cost = MOM12 cost in every month and scenario (difference exactly 0). Net discovery Sharpe 0.13, 0.14, 0.01 (D2.1 0.5x) and 0.21, 0.22, 0.11 (D2.2 1x), s.e. 0.31; validation 0.03, −0.16, −0.23 (D2.1 0.5x). Turnover 9 to 13 a year. Metrics only; Stage 7 secondary set, specification frozen (D5.15).
+- **Notebook 10** rerun byte-identical; check 10 now compares file contents instead of fixed row counts.
+- **Counts.** 257 variants; 2,988 strategy-test rows; 92 verdict rows; 2,240 regression tests.
+
+**Claude's review (2026-12-22).** Read the five commits and `stats.replace_own_rows`. Confirmed from `git diff 31e50df HEAD --numstat` that the only output changes are pure appends (`momentum_returns_monthly.csv`, `momentum_metrics.csv`, three `variant_log.csv` rows) plus the new `momentum_timing_diagnostic.csv`. Recomputed from the committed CSVs the REV12 identities (exactly 0), the REV12 Sharpe ratios and the six validation correlations of Step 10b; all match. No problem found.
+
+**Note for Stage 6.** Notebook 08 sets `STAGE_ORDER = ["S1-", "S4-", "S5-"]`, and `replace_own_rows` raises an error for an unknown prefix. Once Stage 6 writes `S6-` rows, rerunning notebook 08 would stop with that error (a loud failure, not a silent one). Stage 6 housekeeping adds `"S6-"` and `"S7-"`.
+
+**Workflow note.** D5.12 to D5.15 were committed after the Stage 5b run rather than before it. Claude Code found them in the working tree, used that text, and left the file for Theo to commit. The content it used is the committed content.
+
+#### Open issues and things to revisit later
+
+- **Stage 6:** the design should start from D5.12's reading (every crash-helping rule so far is a one-month-lagged reaction) together with D4.17; the open Stage 2 items (costing intra-month trades, extreme off-month-end spreads), FOMC dates and daily mark-to-market remain.
+- **Stage 7:** REV12 in the secondary set (D5.15); the D4.17 reminders.
+- **Stage 6 housekeeping:** `STAGE_ORDER` in notebook 08 gains `"S6-"` and `"S7-"` (D5.16).
+- **Test count:** 257 strategy variants; 2,988 strategy-test rows; 92 verdict rows; 2,240 regression tests.

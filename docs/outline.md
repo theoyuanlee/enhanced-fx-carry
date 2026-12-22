@@ -318,6 +318,10 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - **Design (decision log, Stage 5; D5.1 to D5.11).** Stage 5 answers two questions left by Stages 1 to 4:
   - **A (H6):** if crashes cannot be predicted, can carry's crash risk be diversified with momentum? Signals MOM1 and MOM12 (excess returns, no skip), G10, EM and Combined; one blend only, the static 50/50 (the risk-parity example is dropped, D5.4); claims on net Sharpe and matched-volatility ES95 against the unscaled carry baseline (D5.6).
   - **B (LASSO):** is the Stage 3 forecasting null robust to combining all features? LASSO and Elastic Net with the controls unpenalized, out-of-sample window 2014-01 to 2021-06. A forecast enters vol targeting only if it beats its benchmark out of sample (D5.10); otherwise the strategy step is not run.
+- **Outcome (decision log, Stage 5 and 5b; D5.12 to D5.16).**
+  - **A (H6): not supported.** All 12 claims fail under both cost models. One-month momentum hedges carry's crash months, but only persistent ones: it is a one-month timing rule on carry (it turns short carry after a bad carry month), so it loses in sudden crashes and rebounds, and its turnover (30 a year) costs the rest. This is the same lagged-reaction pattern as vol targeting and the Stage 4 rules.
+  - **B: the null is robust.** LASSO and Elastic Net do not beat HAR or the carry-spread control out of sample (smallest BH q 0.29); cross-validation keeps no feature in most windows; no forecast passes D5.10.
+  - **Stage 5b:** row ownership fixed so every notebook can be rerun alone; REV12 (minus MOM12) logged as an ex-post candidate for the Stage 7 secondary set (D5.15).
 
 **Gate checklist:**
 - Momentum results net of costs, including crash-period analysis.
