@@ -125,7 +125,7 @@ None is "cost-dependent": the two decision scenarios agree on every discovery co
 - **Stage 5.**
   - **Diversifying** carry crashes instead of timing them does not help: one-month momentum hedges crash months but gives the gain back in rebounds and in costs (Question A).
   - Combining the features with regularization does not uncover predictability that one-at-a-time tests missed (Question B).
-- **Where this leaves the project.** Every route tested so far to improve carry, through selection, timing or combination, fails to beat the plain baselines net of costs. Stage 6 (H7, event and announcement effects) tests a different channel, not a variant of these.
+- **Where this leaves the project.** Every route tested so far to improve carry, through selection, timing or combination, fails to beat the plain baselines net of costs. Stage 6 (H7) tests a different channel, not a variant of these: intra-month, daily de-risking triggers against monthly-only rebalancing (outline Section 5.3 and Stage 6) (corrected in Stage 5b, D5.15).
 
 ## 6. Status of [P5.1] to [P5.26]
 

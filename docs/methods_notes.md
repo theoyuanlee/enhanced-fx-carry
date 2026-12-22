@@ -865,3 +865,42 @@ $\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1
 **Why it is used here.** It shows which features the regularized models actually use, and whether they are the same features that led in Stage 3's one-at-a-time tests. A feature that is selected in most windows is a stable signal in-sample; a feature that appears and disappears is not.
 
 **Limitations.** Selection is not significance: a feature can be selected with a tiny coefficient that does not improve forecasts. Among correlated features LASSO picks one somewhat arbitrarily, so the frequency of a group can be split between its members. The windows overlap heavily (expanding window), so the 90 windows are far from independent.
+
+## Lagged reaction: why one-month momentum hedges persistent crashes (Stage 5b, notebook 09, Step 10b, decisions D5.12 and D5.15)
+
+**What it is.** A reading of *when* one-month currency momentum (MOM1) offsets carry losses, based on a conditional-exposure table. The months $t+1$ are split by the sign of carry's return in the previous month, $c_t$. Within each group, the table gives the correlation of MOM1's return with carry's return in the same month. $c_t$ is known at the formation date $t$, so the split itself uses no future information.
+
+**What it shows here.**
+- MOM1 is long last month's winners and short last month's losers. After a good carry month, the winners are the high-yielding currencies, so MOM1 is long carry: the discovery correlation is +0.21 to +0.57. After a bad carry month, the winners are the funding currencies, so MOM1 is short carry for one month: −0.62 to −0.68.
+- Its gains in carry crash months therefore come from crashes that persist into a second month (10, 6 and 8 of the 14 discovery crash months in G10, EM and Combined). It loses in crashes that start from a good month, and when carry rebounds after a bad month.
+
+**Why it matters here.** The negative unconditional correlation of MOM1 with carry (Step 5) looks like diversification. It is in fact an average of two opposite exposures that switch with last month's carry return. MOM1 is a one-month timing rule on carry, the same lagged reaction as vol targeting (Stage 1) and the Stage 4 scaling and trigger rules. Each of these responds only after carry has already fallen, so each helps only when a crash lasts more than a month. This reading motivates the faster, intra-month reaction tested by H7 in Stage 6 (D5.12).
+
+**Assumptions and limitations.**
+- The split was chosen after seeing the Stage 5 results (ex post). It is descriptive: there is no test, and it cannot be confirmed on the same discovery and validation data.
+- Each cell has 4 to 76 discovery months, and Table 2 has only 1 to 3 validation crash months per cell.
+- The split uses net returns under D2.1 at 0.5x. A month with $c_t$ exactly zero would count as "down"; none occurs.
+
+## Ex-post candidates and the held-out test (Stage 5b, notebook 09, Step 10c, decision D5.15)
+
+**What it is.** A rule for ideas that come up *after* results have been seen. An example is REV12, the 12-month reversal ($w^{REV12} = -w^{MOM12}$), proposed because MOM12 lost in every universe.
+
+**Why such a pattern cannot be confirmed on the data that suggested it.**
+- Reversing a strategy that lost in discovery will, by construction, look good in discovery. The pattern was selected because of those numbers.
+- Validation does not help either once its numbers have been looked at. Here the REV12 validation numbers were computed before REV12 was registered (D5.12).
+- Any test on these data would therefore be biased towards finding an effect: the same problem as choosing the best cell of a grid (data snooping).
+- The only clean test is on data that played no part in finding the idea: the evaluation period, 2021-07 to 2026-06, which is still unexamined (Stage 7).
+
+**The D5.15 rule.** An ex-post idea may enter the Stage 7 secondary set only if three conditions hold:
+1. its mechanism is written down before it is computed in a notebook;
+2. its specification is frozen without tuning;
+3. it is run on every universe of the original variant, not only the best one.
+
+It is logged in `variant_log.csv` with `mechanism` = `ex-post`. REV12 also has `origin` = `grid`, because it was found by exploration rather than pre-registered. It gets metrics only: no test, family, verdict or claim before Stage 7.
+
+**The Stage 7 secondary set.** These are candidates evaluated on the held-out period alongside the primary set. They are reported separately, so that an ex-post idea cannot be mixed with the pre-registered hypotheses. D5.15 records the expectation in advance. With about 60 evaluation months (Sharpe standard error about 0.45) and a net discovery Sharpe of 0.01 to 0.14, REV12 is unlikely to be distinguishable from zero. Its value is the process: an ex-post pattern tested on data not used to find it.
+
+**Limitations.**
+- The held-out test has low power over five years.
+- Registering several ex-post ideas would bring back a multiple-testing problem within the secondary set.
+- The rule limits, but cannot remove, the influence of having seen the results: for example, on which ideas are proposed at all.
