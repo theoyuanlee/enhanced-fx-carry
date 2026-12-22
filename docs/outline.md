@@ -283,7 +283,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - Document every processing choice and the reason in the notebook header.
 - **Outcome (decision log, Stage 3 and 3b):**
   - **Design:** fixed by D3.1 to D3.12. The primary portfolio risk target became plain RV in Stage 3b, with two-day RV kept as robustness (D3.17); there are no feature tiers (D3.18); absolute-return and lower-10% tail targets were added as secondary targets (D3.19), together with contemporaneous exposures (D3.20) and the carry-slope diagnostic (D3.21).
-  - **Results (D3.23):** returns are not predictable (H1, H2). Currency-level risk is predictable from ATM and VRP beyond HAR; this is a cross-sectional result. No portfolio-level feature adds to HAR after BH, but HAR beats D1.6 out-of-sample. Nothing predicts tail months; the currency-level tail result is confounded by the dollar factor, and the dollar-neutral check is deferred to Stage 4 (D3.26).
+  - **Results (D3.23):** returns are not predictable (H1, H2). Currency-level risk is predictable from ATM and VRP beyond HAR; this is a cross-sectional result. No portfolio-level feature adds to HAR after BH, but HAR beats D1.6 out-of-sample. Nothing predicts tail months; the currency-level tail result is confounded by the dollar factor, and the dollar-neutral check was deferred to Stage 4 (D3.26), where it left the null unchanged (D4.15).
 
 **Gate checklist:**
 - One summary table covering H1, H2, H3 side by side, with the same metrics for return and risk predictability.
@@ -299,6 +299,10 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - **Scaling channel (H5):** scaling by forecast risk and, if Stage 3 finds return predictability, by forecast return; portfolio-level scaling with forecast vol from Stage 3; currency-level inverse forecast-vol weights; macro-trigger overlays.
 - Compare each variant against both baselines, net of costs, on discovery and validation separately. Costs per D2.10: D2.1 at 0.5x (primary) and D2.2 at 1x for every variant and baseline, D2.1 at 1x as the upper bound; an improvement is claimed only if D2.1 at 0.5x and D2.2 at 1x agree.
 - Sharpe difference tests with BH correction across variants. Log all variants.
+- **Outcome (decision log, Stage 4):**
+  - **Design:** fixed by D4.1 to D4.14. Pre-registered candidates: three rankings (H4); three scaling forecasts, two inverse-vol weightings and five macro triggers (H5); plus a logged trigger grid. Evaluation: matched-volatility tail metrics, Ledoit-Wolf and block-bootstrap tests, BH families, and a claim rule with both cost models, both baselines and the validation sign.
+  - **Results (D4.15):** H4 and H5 are not supported. All 80 verdicts are "not supported", and each channel adds roughly zero net Sharpe. Volatility tilts lower volatility but worsen skewness and matched-vol tails: volatility is predictable, crash risk is not. Scaling and triggers helped in the GFC and COVID only.
+  - **Review (D4.16, D4.17):** no revision. The Stage 7 primary set is frozen later (R1 Combined at most as a weak-prior candidate). The observation that monthly rules react late is carried to the Stage 6 design.
 
 **Gate checklist:**
 - Results reported for every pre-listed variant.

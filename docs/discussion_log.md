@@ -510,3 +510,87 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - the Stage 4 design choices (candidates by channel, real-time estimation, ATM coverage, claim rule and risk metrics, logging, scaling mechanics, the D3.26 definition, the hedging overlay);
 - the Stage 4 housekeeping (dollar-neutral tail, shared cost helper);
 - the Stage 6 and 7 reminders.
+
+## Stage 4: Signal to strategy (2026-12-20 to 2026-12-22)
+
+**Context:**
+- **Reading and design.** In a new chat, Claude cloned the repo (`bc537d9`) and read `CLAUDE.md`, all of `docs/`, `src/`, notebooks 00 to 07 and the stage summaries.
+- **Design round first.** Theo asked for the Stage 4 prompt. Following the handoff ("no pre-agreed design decisions; open decisions before documents"), Claude first listed nine design items in Chinese, each with a default and a reason, saying for each whether it is the literature standard or Claude's own choice. Theo agreed to all of them unchanged.
+- **Entry, then prompt.** Claude then wrote the Stage 4 decision-log entry (D4.1 to D4.14) and the prompt ([P4.1] to [P4.23]). Theo committed the entry first (`9140277`), then sent the prompt.
+- **Run and review.** Claude Code ran Stage 4 (`c708863` to `d46d37f`, `outputs/stage_4_summary.md`). Claude reviewed it in the same chat, explained the notebook to Theo, and updated the documents.
+
+**Questions raised and answers:**
+
+*Design round (before the prompt)*
+- **Four facts Claude found while reading, which shaped the design:**
+  1. The fitted HAR slopes sum to only about 0.6–0.7, so HAR-based scaling is a damped version of D1.6. In the scale $\sigma^*/\hat\sigma$, the forecast's level matters only through the cap; the slopes (the timing) are what count.
+  2. With a 60-month minimum window, the first fitted HAR forecast is at formation 2012-04-30. That leaves about 74 discovery months and no GFC.
+  3. There was no shared cost helper, and the Stage 3 out-of-sample forecasts were not saved as series.
+  4. Forecast levels differ across methods (ATM contains the VRP; D1.6 overstates realized vol by 11–15%). With one $\sigma^*$, average exposures differ, so raw risk metrics would favour whichever variant holds less. This motivated the matched-volatility comparison.
+- **Claude's proposals** (all accepted):
+  - **Candidates.** Risk-adjusted carry (realized and ATM) and skew-penalized ranking (kept as a pre-registered test of the null). Fitted HAR, a fixed HAR-style combination, ATM portfolio vol, inverse-vol leg weights, and five macro triggers plus a logged grid.
+  - **Candidates dropped.** The return-forecast composite and return-based scaling, because Stage 3 found no return predictability.
+  - **Coverage.** ATM-based variants on G10 and Options only, with no hybrid, because of the VRP level bias.
+  - **Evaluation.** Ledoit-Wolf Sharpe tests and paired block-bootstrap ES tests at matched volatility. The claim rule requires discovery significance after BH, both cost models, both baselines for H5, and the validation sign.
+  - **Hedging overlay.** Deferred.
+- **Prompt-level choices flagged by Claude before the run** (accepted by Theo by sending the prompt unchanged):
+  - [P4.7]: a new HAR forecast function, because `expanding_window_forecasts` drops a month whose own future target is missing, which would let the existence of future data decide a position.
+  - [P4.17]: the Bartlett kernel instead of LW's prewhitened QS kernel; $b$ = 6 and $B$ = 4,999; a size check by simulation.
+  - [P4.18]: $\lambda$ recomputed in every bootstrap path; maximum drawdown as information only.
+  - [P4.6] and [P4.14]: currencies without a forecast sit out of the ranking; legs without a forecast fall back to equal weights.
+  - [P4.1]: the D3.26 class mean over all Combined members of the class.
+
+*Claude's review of the Stage 4 run*
+- **Checks.**
+  - Code review of the new `src/` functions: the Ledoit-Wolf gradient derived by hand, the S1 training window, the trigger dating.
+  - Independent recomputation from `strategy_returns_monthly.csv`: the baseline net returns equal Stage 2 exactly, and the key $\Delta$Sharpe values match.
+  - No bug and no look-ahead found. Recommendation: no revision.
+- **Three points Claude added to Claude Code's reading:**
+  1. **Volatility tilts lower volatility but worsen tails.**
+     - R1 Combined: volatility 5.5% against 6.6%, Sharpe 0.27 against 0.18, but skewness −0.75 against −0.39.
+     - W2 Options: skewness −0.82 against −0.32; matched-vol ES95 −5.13% against −4.69%.
+     - Inverse-vol weights concentrate on managed currencies (INR 30%, CNH 24% of the long leg on 2015-12-31).
+     - Together with H3CS-TAIL: volatility is predictable, crash risk is not.
+  2. **R1 Combined is weak evidence.** "Positive in both periods" among 8 null variants would happen with about 90% probability. Its Sharpe gain also comes with worse skewness.
+  3. **The failures have different causes:** R3 cost (turnover 13.6 against 3.9), trigger timing (44–100% false triggers), and forecast gains too small for scaling.
+- **Minor points, no rework needed:**
+  - identical bootstrap paths are counted as exceedances (conservative; at most 4.9% of paths for pre-registered triggers);
+  - the DSR's $SR_0$ depends on mixed start dates (fix at the Stage 7 freeze);
+  - S1 and the triggers do not cover the GFC (known in advance, D4.7).
+
+*Theo's question after the review*
+- **"Explain what this notebook did, how it tries to improve the strategy, and how it performed."** Claude explained in Chinese with the notebook's own numbers:
+  - the two baselines and their net Sharpe ratios;
+  - the four channels, with the G10 and Options worked examples from 2015-12-31;
+  - the evaluation design: costs, identical months, matched volatility, Ledoit-Wolf, BH, claim rule;
+  - the channel results and the causes of each failure;
+  - the conclusion that volatility forecasting works but volatility is not carry's crash risk.
+
+**Decisions (who proposed):**
+- **D4.1 to D4.14:** Claude proposed; Theo agreed to all unchanged, including the trigger grid, the deferral of the hedging overlay and the claim rule.
+- **D4.15:** Claude Code drafted; Claude edited (the review checks, the causes of failure, the volatility-versus-tail finding); Theo confirmed.
+- **D4.16:** Claude Code's interpretations, accepted by Claude, confirmed by Theo.
+- **D4.17:** Claude proposed; Theo confirmed:
+  - no revision;
+  - no primary set now;
+  - the R1 caveat and DSR on a common start for Stage 7;
+  - no crash-month scaling in Stage 5, but a motivation for Stage 6;
+  - the hedging overlay stays deferred.
+
+**Alternatives considered and rejected:**
+- **Ranking on a composite with the Stage 3 return forecast, and return-based scaling:** not run (Stage 3 null; the outline's condition).
+- **A shorter minimum window for the fitted HAR:** it would still exclude the GFC and adds a choice. The fixed HAR-style combination covers the GFC instead.
+- **Hybrid ATM/realized-vol variants for EM and Combined:** the VRP level bias would underweight option currencies for no risk reason.
+- **$1/\sigma^2$ leg weights:** less standard than $1/\sigma$.
+- **z12 trigger versions:** not run; z24 is the D3.4 primary.
+- **Combining channels in one variant:** not in Stage 4, to keep attribution clean.
+- **The hedging overlay in Stage 4:** it needs non-FX instruments and costs outside D2.x; deferred.
+- **Crash-month scaling variants in Stage 5** (suggested in Claude Code's summary): an ex-post idea; its observation goes to the Stage 6 design instead.
+- **Naming a Stage 7 primary set now:** deferred to the freeze before Stage 7 (D4.14).
+
+*Workflow note.* Theo committed the decision-log entry before sending the prompt, so Claude Code found D4.1 to D4.14 and did not need to stop. At the end of the review, Claude listed five pending items with recommendations. Theo replied by asking for all documents to be updated, and Claude took this as acceptance of the five recommendations (D4.17), stating so in chat.
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- the Stage 5 design choices (momentum signal and portfolio, carry-momentum blend, crash analysis, H6 claim rule, LASSO targets and features, real-time design, benchmarks, plugging into strategies, logging);
+- the Stage 5 housekeeping (move the notebook 08 comparison helpers to `src/`);
+- the Stage 6 and Stage 7 reminders.

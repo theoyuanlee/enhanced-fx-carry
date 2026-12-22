@@ -1194,4 +1194,118 @@ As proposed in D3.26: the currency return minus the within-month mean of its cla
 - **Hedging overlay** (D4.6): optional extension after Stage 6.
 - **Stage 6 and Stage 7 reminders** are unchanged (see the Stage 2 and Stage 3 open issues and `docs/handoff_notes.md`).
 
-**Variants added to log:** to be filled after the run (expected 192; running total 242).
+**Variants added to log:** 192 (52 pre-registered, including 8 $k$ = 5/7 robustness rows; 140 grid); running total 242 (D4.15).
+
+### Stage 4 results and review (2026-12-22)
+
+#### What was done
+
+Stage 4 (commits `c708863` to `d46d37f`) ran under D4.1 to D4.14:
+- **H1 housekeeping:** the D3.26 dollar-neutral tail check in notebook 07, Step 3c (27 rows, family `none`);
+- **`src/` additions** (append only), including the shared cost helper `strategy_net_returns`;
+- **notebook `08_signal_to_strategy.ipynb`:** 192 variants, 2,880 rows in `strategy_tests.csv`, 80 verdicts;
+- the docs and `outputs/stage_4_summary.md`.
+
+Every regression and sanity check passed. No pre-existing row of any Stage 1 to 3 table changed; `variant_log.csv` gained 192 rows.
+
+**Claude's review (2026-12-22).**
+- Read the new `src/` code, notebook 08 in full and the notebook 07 changes.
+- Checked the Ledoit-Wolf gradient by hand, the S1 training window (pairs realized by $t$; a missing target at $t+1$ never removes a month) and the dating of the trigger z-scores.
+- Recomputed from `strategy_returns_monthly.csv`, outside the notebook:
+  - the baseline net returns, which equal `net_returns_monthly.csv` exactly;
+  - the discovery and validation $\Delta$Sharpe of R1 Combined, W1 Combined, R3 Options and S2 Combined, which match the summary (differences in the third decimal come from ddof).
+- No bug and no look-ahead found.
+
+#### D4.15 Stage 4 results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+**Counts.**
+- Variants added to the log: 192 (52 pre-registered, including 8 $k$ = 5/7 robustness rows; 140 grid). Running total 242.
+- Strategy tests: 2,880 rows in `strategy_tests.csv`. Regression tests: +27 (D3.26), total 2,196 in `test_log.csv`.
+
+**Verdicts (D4.10).** All 80 claims are **not supported**: 8 H4 Sharpe claims, 36 H5 Sharpe claims and 36 H5 tail-at-equal-volatility claims. None is "discovery only" or "cost-dependent", because no discovery condition holds under either cost model. No test survives BH at $q \le 0.10$ in any family, and there is no Holm survivor.
+- **H4 not supported.** Minimum $q$ 0.858 (D2.1 0.5x) and 0.819 (D2.2 1x).
+- **H5 not supported**, for both claims and against both baselines. The 3 ES tests with $p < 0.05$ (W2 Options, VIX trigger G10, EMBI trigger EM) all point the wrong way.
+
+**How much each channel adds** (discovery net $\Delta$Sharpe against the unscaled baseline, median [range]):
+
+| Channel | D2.1 0.5x | D2.2 1x | vs vol-targeted, D2.1 0.5x |
+|---|---|---|---|
+| Ranking (H4) | −0.038 [−0.26, +0.11] | −0.056 | n/a |
+| Scaling | −0.008 [−0.14, +0.05] | −0.027 | +0.016 |
+| Weighting | +0.001 [−0.05, +0.11] | −0.028 | +0.023 |
+| Triggers | −0.030 [−0.11, +0.02] | −0.047 | +0.011 |
+
+Each channel adds roughly zero. For scale: the median Ledoit-Wolf standard error of a Sharpe difference is 0.079 (range 0.023 to 0.41).
+
+**Individual variants worth recording.**
+- **R1 Combined (S4-003)** is the only variant positive against the unscaled baseline in both periods under both cost models: discovery +0.109 / +0.078, validation +0.187 / +0.204, with $q$ 0.86 / 0.93.
+- **R3 Options (S4-008)** is clearly worse: −0.26 in discovery, −0.49 in validation. Its annual turnover is 13.6, against 3.9 for the baseline.
+
+**Trigger grid.**
+- 160 cells (140 new); 24 never fire.
+- Median $\Delta$SR −0.041. 10% of cells have $\Delta$SR > 0, and 0.6% improve both Sharpe and matched ES95.
+- No stable good region.
+- False-trigger shares in discovery (a triggered month followed by a positive baseline return): VIX 67–78%, JPM FX vol 67–83%, EMBI 44–61%, BFCI 75–100%, MSCI drawdown 50–67%.
+
+**Forecasts versus strategies.**
+- ATM-based forecasts track realized risk best. Portfolio log-correlation with next-month RV, discovery common months: S3 0.58 (G10) and 0.62 (Options), against D1.6 0.51 and 0.49. Currency Spearman: $\sigma^{ATM}$ 0.69 and 0.83, against $\sigma^{RV}$ 0.63 and 0.81.
+- The forecast gains did not become net performance.
+
+**Stress episodes** (D1.10, net D2.1 0.5x, native).
+- **GFC:** 5 of the 6 scaling variants that cover it (S2 ×4, S3 ×2) lost less than the unscaled baseline, median +3.6 pp.
+- **COVID:** median trigger improvement +3.2 pp.
+- Over whole periods these gains are offset by carry lost in normal and recovery months.
+
+**D3.26 (H1).** The H3CS-TAIL null is unchanged on dollar-neutral returns: 1 of 27 tests with $p < 0.05$; median $|t|$ 0.44, against 0.94 for the raw indicator.
+- Pooled months without an event: 15 of 135, against 65 before.
+- The class means correlate −0.945 (G10) and −0.802 (EM) with the DXY return.
+- The Stage 3 null was therefore not an artefact of common dollar moves.
+
+**Why each channel failed (Claude).** The causes differ, so they are recorded separately.
+- **R3: cost.** The skew-penalized ranking changes often, so D2.2 hurts it most.
+- **Triggers: timing.** A z-score level dated $t$ is high after a shock, when carry tends to rebound. This is consistent with D3.20: large same-month exposures to shocks that are not predictable.
+- **Scaling: forecast gains too small.** The forecasts improve, but by too little to offset the carry given up in recoveries. This is consistent with Cederburg, O'Doherty, Wang and Yan (2020).
+
+**Volatility tilts lower volatility but worsen tails (Claude).** The most informative result of Stage 4.
+
+| Discovery, D2.1 0.5x | Ann. vol | Sharpe | Skewness | ES95 at matched vol |
+|---|---|---|---|---|
+| Combined unscaled baseline | 6.55% | 0.18 | −0.39 | −4.32% |
+| R1 Combined (S4-003) | 5.54% | 0.27 | −0.75 | −4.40% |
+| Options unscaled baseline | 7.35% | 0.16 | −0.32 | −4.69% |
+| W2 Options (S4-024) | 6.91% | 0.12 | −0.82 | −5.13% ($p$ = 0.03, $q$ = 0.28) |
+
+- W1 Options behaves the same way (skewness −0.82).
+- **Mechanism.** Tilting towards low-vol currencies concentrates the portfolio in managed currencies whose low volatility hides jump risk. For example, on 2015-12-31 W2 gives INR 30% and CNH 24% of the Options long leg, BRL 7%.
+- **Link to Stage 3.** ATM predicts which currencies will be more volatile next month (H3-CS), but nothing predicts which will crash (H3CS-TAIL, unchanged after D3.26).
+- **Conclusion.** Volatility forecasting works, but volatility is not a measure of carry's crash risk.
+
+#### D4.16 Stage 4 interpretations (LOCKED; Claude Code's interpretations, accepted by Claude, confirmed by Theo 2026-12-22)
+
+1. **Identical bootstrap paths.** A path in which a trigger variant equals its baseline gives se* = 0 (Sharpe) or $\Delta ES^*$ = 0. It is counted as an exceedance, which can only raise $p$ (conservative). The count is stored per test (`n_identical_paths`). For the pre-registered triggers it is at most 4.9% of paths.
+2. **Common sample.** It starts at 2012-06-29 (73 discovery months), set by S1 EM and Combined, one month later than expected (one CNH month is missing, D3.14).
+3. **[P4.22], "append".** It means append, replacing notebook 08's own `S4-` rows on a rerun (commit `0cd6dcf`), so the notebook can be rerun alone.
+4. **Grid stability table.** The best cell is chosen among the cells that trigger. The 24 never-triggered cells equal the baseline and are reported separately.
+5. **Stress-episode table.** The matched-vol rows use the discovery $\lambda$, also for the validation episode (COVID).
+6. **DSR.** Computed on each variant's own months, with $V$ the cross-sectional variance of the 192 Stage 4 discovery Sharpe ratios and $N$ = 242. $SR_0$ is 0.136 monthly, so every DSR is below 0.5. The highest DSRs belong to rarely firing G10 grid cells that start in 2009, which is an effect of the start date, not of the rule.
+
+#### D4.17 Stage 4 review decisions and Stage 7 reminders (LOCKED; Claude proposed, Theo confirmed 2026-12-22)
+
+- **No revision.** Stage 4 is accepted as run; the project proceeds to Stage 5.
+- **The Stage 7 primary set is not fixed now** (D4.14). It is frozen before Stage 7, after Stages 5 and 6.
+- **When it is frozen:**
+  - **R1 Combined** is at most a weak-prior candidate. Being positive in both periods is a weak filter: if none of the 8 H4 variants had a true effect and each had about a 1-in-4 chance of being positive in both periods, the chance that at least one would be is about 90% ($1 - 0.75^8$; rough, since the variants are correlated). Its Sharpe gain also comes with more negative skewness (D4.15). If it is carried forward, skewness and matched-vol ES are reported next to its Sharpe ratio.
+  - **W1 Combined** is cost-dependent (positive under D2.1 0.5x only), so a secondary candidate at most.
+  - **S3** is a candidate only if Stage 7 is meant to test the risk channel directly.
+  - **Triggers and R3** are not recommended.
+- **DSR at the freeze** uses a common start date, or the reference baseline over the same months, not each variant's own months.
+- **No crash-month scaling variants in Stage 5.** The idea came from looking at the Stage 4 results (ex post). The observation behind it is carried to the Stage 6 design as a motivation for H7, where intra-month triggers would be pre-registered: monthly scaling and month-end triggers react only after a crash has started.
+- **Hedging overlay:** stays deferred (D4.6).
+
+#### Open issues and things to revisit later
+
+- **Stage 5 design choices:** listed in `docs/handoff_notes.md`; to be settled before the Stage 5 prompt.
+- **Stage 5 housekeeping:** the comparison helpers of notebook 08 (`compare`, `es95_rows`, `mdd_rows`, the matched-vol factor per bootstrap path) live in the notebook. Stage 5 needs the same tests, so they move to `src/` (append only), with a regression check that reproduces the Stage 4 rows of `strategy_tests.csv`.
+- **Stage 6:** the motivation from D4.17, plus the open Stage 2 items (costing intra-month trades, extreme off-month-end spreads).
+- **Stage 7:** the D4.17 reminders, plus the earlier ones (`docs/handoff_notes.md`).
+- **Test count:** 242 strategy variants; 2,880 strategy-test rows; 2,196 regression tests.

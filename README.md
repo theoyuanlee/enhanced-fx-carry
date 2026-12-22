@@ -2,7 +2,7 @@
 
 This project tests whether options-implied, macro, and price-based signals improve the classic FX carry strategy. A signal can help in two ways: by predicting **returns** (which currencies to hold) or by predicting **risk** (how much exposure to take). The project also checks whether any improvement survives transaction costs and out-of-sample tests. All hypotheses get the same controls and the same standards, and none has an expected outcome. The full plan is in [`docs/outline.md`](docs/outline.md). Decisions and locked parameters are in [`docs/decision_log.md`](docs/decision_log.md).
 
-**Status (2026-12-20):** Stages 0 to 4 are done (data, baselines, transaction costs, regressions with the Stage 3b revision, and signal-to-strategy tests of H4 and H5; `outputs/stage_4_summary.md`). Stage 4 is awaiting Theo's review; Stage 5 has not started. Each stage's results are in `outputs/stage_X_summary.md`.
+**Status (2026-12-22):** Stages 0 to 4 are done and reviewed (data, baselines, transaction costs, regressions with the Stage 3b revision, and signal-to-strategy tests of H4 and H5; `outputs/stage_4_summary.md`, decision log D4.15 to D4.17). H4 and H5 are not supported. Stage 5 (momentum, LASSO) is next and has not started. Each stage's results are in `outputs/stage_X_summary.md`.
 
 ## Folder layout
 

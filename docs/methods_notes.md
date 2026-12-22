@@ -656,6 +656,8 @@ $\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1
 
 **Limitations.** The score can change the selection a lot when vols differ (e.g. JPY moves into the short leg because its vol is low). R2 needs options, so it runs on G10 and Options only (D4.8). The ranking still uses equal weights; it changes which currencies are held, not how much of each.
 
+**Stage 4 evidence (D4.15).** In Combined, R1 lowered volatility (5.5% against 6.6%) and raised the net Sharpe ratio (0.27 against 0.18, not significant), but made skewness more negative (−0.75 against −0.39). At matched volatility its ES95 was slightly worse (−4.40% against −4.32%). Low realized volatility is not low crash risk: managed currencies can stay calm for long periods and then jump.
+
 ## Skew-penalized ranking (Stage 4, notebook 08, decision D4.2: R3)
 
 **What it is.** The score is $z(c)_{i,t} - z(RR25)_{i,t}$: the cross-sectional z-score of carry minus the z-score of the sign-aligned 25-delta risk reversal (higher RR = more expensive protection against the foreign currency's depreciation), with equal weights and clipping at ±3, in one class.
@@ -709,6 +711,8 @@ $\log RV_{t+1}=a+\beta_w\log RV^w_t+\beta_m\log RV^m_t+\beta_q\log RV^q_t+e_{t+1
 **Standard or project choice.** Inverse-vol weighting is common practice. The $1/\sigma^2$ alternative is not used (D4.4).
 
 **Limitations.** Correlations are ignored, so the leg's risk is not exactly equalized across currencies. Moving weight to low-vol currencies within the long leg usually moves it to lower-carry currencies too, which can lower the carry earned.
+
+**Stage 4 evidence (D4.15).** In Options, W2 lowered volatility only slightly (6.9% against 7.4%), but made skewness much more negative (−0.82 against −0.32), and its ES95 at matched volatility was worse (−5.13% against −4.69%, $p$ = 0.03, not significant after BH). W1 behaved the same way. The weights concentrate on currencies whose low volatility hides jump risk: on 2015-12-31, W2 put 30% of the Options long leg in INR and 24% in CNH. Inverse-vol weighting equalizes volatility, not crash exposure.
 
 ## Macro-trigger overlays and false triggers (Stage 4, notebook 08, decision D4.5)
 
