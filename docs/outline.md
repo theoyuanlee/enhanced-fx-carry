@@ -315,6 +315,9 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 **Tasks:**
 - **Momentum (09):** standard cross-sectional currency momentum with conventional formation windows chosen in advance (e.g., 1-month and 12-month). Standalone performance net of costs, correlation with carry, behavior in carry crash periods, combined carry + momentum (e.g., risk-parity blend). Tests H6.
 - **LASSO (10):** LASSO and Elastic Net predicting both next-month portfolio return and next-month log realized vol, with the same feature set and the same procedure for each target. Features: HAR terms, macro features, aggregated option signals. Standardize features within the training window. Choose the penalty by time-series cross-validation inside the training window only. Expanding-window re-estimation. Report feature selection frequency across windows. Compare against HAR and the best single-feature model; plug forecasts into vol targeting and compare net performance.
+- **Design (decision log, Stage 5; D5.1 to D5.11).** Stage 5 answers two questions left by Stages 1 to 4:
+  - **A (H6):** if crashes cannot be predicted, can carry's crash risk be diversified with momentum? Signals MOM1 and MOM12 (excess returns, no skip), G10, EM and Combined; one blend only, the static 50/50 (the risk-parity example is dropped, D5.4); claims on net Sharpe and matched-volatility ES95 against the unscaled carry baseline (D5.6).
+  - **B (LASSO):** is the Stage 3 forecasting null robust to combining all features? LASSO and Elastic Net with the controls unpenalized, out-of-sample window 2014-01 to 2021-06. A forecast enters vol targeting only if it beats its benchmark out of sample (D5.10); otherwise the strategy step is not run.
 
 **Gate checklist:**
 - Momentum results net of costs, including crash-period analysis.

@@ -1309,3 +1309,139 @@ Each channel adds roughly zero. For scale: the median Ledoit-Wolf standard error
 - **Stage 6:** the motivation from D4.17, plus the open Stage 2 items (costing intra-month trades, extreme off-month-end spreads).
 - **Stage 7:** the D4.17 reminders, plus the earlier ones (`docs/handoff_notes.md`).
 - **Test count:** 242 strategy variants; 2,880 strategy-test rows; 2,196 regression tests.
+
+---
+
+## Stage 5: Extensions (momentum, LASSO)
+
+**Date:** design choices D5.1 to D5.11 agreed by Theo on 2026-12-22, before the Stage 5 prompt was written.
+- Claude first listed the open choices from `docs/handoff_notes.md`, each with a default and a reason.
+- Theo asked for a filtered set ("only what is necessary") built around a clear logic chain. Claude proposed the set below; Theo accepted it, including three explicit deviations: no risk-parity blend (D5.4), scikit-learn as the LASSO solver (D5.8), and a conditional strategy step for the forecasts (D5.10).
+
+### Decisions and reasons
+
+#### D5.1 Scope: two closing questions (LOCKED)
+
+Stage 5 answers only the two questions that Stages 1 to 4 leave open.
+- **Question A (momentum, H6): if crashes cannot be predicted, can they be diversified?**
+  - Stage 4 found that volatility is predictable but crash risk is not, and that monthly rules react only after a crash has started (D4.15, D4.17).
+  - Currency momentum is the literature's standard complement to carry. Menkhoff, Sarno, Schmeling and Schrimpf (2012, JFE; MSSS) find momentum and carry returns roughly uncorrelated, slightly positive skewness for momentum against negative skewness for carry, and similar return levels and volatilities for the two long-short portfolios.
+- **Question B (LASSO): is the forecasting null an artefact of testing features one at a time?**
+  - Stage 3 added each feature alone to the control model (D3.9); none survived BH for portfolio risk or returns (D3.23).
+  - LASSO and Elastic Net use all features at once, with regularization against overfitting. If they cannot beat HAR out of sample, the null is robust to how the features are combined.
+- **How each outcome is read (recorded in advance):**
+  - A supported: carry's crash risk is better handled by combination than by timing. A not supported: costs or losses in rebound months offset the diversification.
+  - B not supported: the null is robust. B supported: one-at-a-time tests missed information that only appears in combination.
+- **Cut for focus (Theo):** the momentum formation-window grid, spot-only momentum variants, the risk-parity and composite-ranking blends, the all-penalized and 1-SE LASSO versions, and the DSR in Stage 5. The reasons are given in the decisions below.
+
+#### D5.2 Momentum signal (LOCKED)
+
+- **Score** at formation month-end $t$: the average monthly excess return $r_{i,s} = \log S_{i,s} - \log F_{i,s-1}$ over the $f$ return months ending at $t$ (realization dates $t-f+1, \dots, t$; D1.12). The return dated $t$ is known at the close of $t$.
+- **Pre-registered windows:** $f = 1$ (MOM1) and $f = 12$ (MOM12), with no skip month.
+- **Missing months:** at least $\lceil 2f/3 \rceil$ of the $f$ months must have a return (MOM1: 1; MOM12: 8). An average rather than a sum keeps a missing month from pulling the score towards zero. D1.7 early-exit returns count as observed.
+- **Valid months only:** a return enters a score only if the currency was a member of the Combined universe at that return's formation date (`currency_metadata.csv`). THB's months before 2009-07-31 (class A, D0.11) never enter a score.
+- **Start:** the first score is at the first month-end at which the whole $f$-month window lies inside the return history: MOM1 at 2007-02-28 (first holding return 2007-03), MOM12 at 2008-01-31 (first holding return 2008-02). Momentum therefore covers the GFC.
+- **Standard or not.** Excess-return momentum with 1- and 12-month formation periods and no skip month is the FX standard: MSSS sort on lagged excess returns, and their MOM(1,1) has the highest gross Sharpe ratio (0.95) and the highest turnover. Skipping the latest month is an equity convention that Asness, Moskowitz and Pedersen (2013) apply across asset classes. The $\lceil 2f/3 \rceil$ rule and the membership rule are Claude's choices.
+- **Rejected:** a formation-window grid (3, 6, 9 and 12-1 months), because it adds tests without answering Question A; spot-only variants, because whether momentum is carry in disguise is answered descriptively (D5.5).
+
+#### D5.3 Momentum portfolio (LOCKED)
+
+- Long the top $k$ / short the bottom $k$ by score, equal weights $\pm 1/k$, with the D1.2 $k$ (G10 3, EM 5, Combined 8). Monthly rebalancing at the D1.4 month-end, one-month holding. Ties are broken alphabetically (P1.4). Combined ranks G10 and EM together (one class, as D3.25).
+- **Eligibility at $t$:** member of the universe at $t$, valid carry at $t$ (a tradable 1M forward, D1.7), and a valid score.
+- **Universes:** G10, EM, Combined. Momentum uses no option signal, so the same-universe rule of outline 5.2 does not require an Options run.
+- D1.7 applies; the D1.8 robustness checks are not rerun (as D4.14).
+- **Standard or not.** Top/bottom-$k$ sorts with $k$ about one third of the universe are close to the tercile end of the literature's quantile sorts (MSSS use six portfolios). Using the carry $k$ keeps the two strategies comparable in breadth and cost.
+
+#### D5.4 Carry-momentum blend: static 50/50 only (LOCKED; drops the outline's risk-parity example)
+
+- **B1:** $w^{B1}_{i,t} = \tfrac12 w^{\text{carry}}_{i,t} + \tfrac12 w^{\text{mom}}_{i,t}$, with the unscaled carry baseline and the momentum portfolio of the same universe. Weights are added per currency, so offsetting positions are netted before costs (the trade a real portfolio would make).
+- Run with MOM1 and with MOM12, in G10, EM and Combined: 6 variants.
+- **Reason.** A static split has no estimated parameter, which makes it the cleanest test of diversification. Asness, Moskowitz and Pedersen (2013) combine factors 50/50.
+- **Rejected:**
+  - **Risk parity** (the outline's "e.g."). The two sleeves are built the same way (same $k$, equal-weight long-short), MSSS report similar volatilities for momentum and carry portfolios, so inverse-volatility weights would stay close to 50/50; and Stage 4 found that volatility estimates add nothing (D4.15).
+  - **Ranking on $z(\text{carry}) + z(\text{momentum})$.** It is a ranking change of the H4 type, and the composite ranking R3 raised turnover (D4.15).
+- **Gross exposure.** Netting makes B1's gross exposure at most 2 and often less. Sharpe ratios do not depend on scale; tail comparisons use matched volatility (D4.9).
+
+#### D5.5 Descriptive analyses for Question A (LOCKED)
+
+- **Is momentum carry in disguise?**
+  - correlation of monthly net returns of MOM1 and MOM12 with the carry baseline;
+  - mean monthly Spearman correlation between the momentum score and carry;
+  - position overlap: share of momentum long slots that are also carry long slots, the same for short slots, and the share held in opposite directions.
+- **Carry crash and rebound months.**
+  - Crash months are the D3.19 lower-10% months of the gross unscaled carry baseline (fixed discovery threshold, `tail_discovery`).
+  - Rebound months are the months above the 90th percentile of the same series over discovery.
+  - For each set: mean net return of carry, MOM1, MOM12 and B1, hit rate, and the correlation of momentum with carry inside the set against outside it.
+  - Rebound months are included because momentum tends to crash in rebounds after crises (Daniel and Moskowitz 2016, equity evidence).
+- **D1.10 episodes:** carry, momentum and B1, native and at matched volatility (discovery $\lambda$, as D4.16).
+- These month sets are defined on the full discovery sample. They are descriptions, not trading rules, and are not tested (about 14 events per portfolio). The formal tail test is D5.6 (b).
+
+#### D5.6 H6 claim rule and test families (LOCKED)
+
+- **Two claims for each B1 variant, against the unscaled carry baseline of the same universe, on identical months:**
+  - **(a) Sharpe:** the net Sharpe ratio is higher, with BH $q \le 0.05$ in family **H6-SR** ($q \le 0.10$ also reported);
+  - **(b) Tail:** ES95 at matched volatility is better (less negative), with BH $q \le 0.05$ in family **H6-ES**, and the Sharpe point estimate is not lower than the baseline's.
+- Tests, cost rule, validation sign and verdict labels follow D4.9 and D4.10: Ledoit-Wolf Sharpe test and paired block bootstrap on discovery; every condition under both D2.1 at 0.5x and D2.2 at 1x; "supported", "discovery only", "not supported", and "cost-dependent" where the two cost models disagree.
+- **H6 holds in full** only if (a) and (b) hold for the same variant, because H6 states both.
+- **Baseline.** Only the unscaled carry baseline. B1 is a combination, like the H4 selection channel; D4.10 requires both baselines only for H5 scaling. Comparisons with the vol-targeted baseline are reported as matched-volatility metrics, without tests.
+- **Momentum alone** (MOM1, MOM12) is reported, not claimed: net Sharpe ratio with its standard error, turnover, correlation with carry.
+- **Family sizes per decision scenario:** H6-SR 6, H6-ES 6.
+- **Expectations recorded in advance.**
+  - The median Stage 4 standard error of a Sharpe difference was 0.08, so power is limited.
+  - Momentum turnover is high, and MSSS find that momentum portfolios lean towards high-cost currencies, so D2.2 is decisive.
+  - MSSS's later work reports that FX momentum was not profitable for major currencies in the decade before 2012: a prior against G10 momentum.
+
+#### D5.7 LASSO targets and features (LOCKED)
+
+- **Targets:** the next-month log plain RV (D3.17) and the next-month gross return of the four unscaled baselines (G10, EM, Combined, Options), exactly as in notebook 06, with one procedure for both (outline principle 5).
+- **Features at $t$ (41):** the three portfolio HAR terms ($\log RV^w, \log RV^m, \log RV^q$), the carry spread, the 29 macro z24 features (with the AFD of the portfolio's own universe) and the portfolio's 8 option aggregates (z24): the 37 Stage 3 features plus the 4 controls.
+- **Controls unpenalized.** The HAR terms for the risk target and the carry spread for the return target are not penalized; every other feature is (including the other target's control).
+  - LASSO is then "the control model plus selected features", which matches the Stage 3 question and nests the control model, as the Clark-West test requires.
+  - Claude's choice. The literature does both: some studies penalize every feature, others leave a benchmark model unpenalized.
+- **Standardization** inside each training window: training mean and standard deviation, also applied to the forecast row.
+- **Missing z-scores** are set to 0, the "no information" value of a z-score, and counted. This covers the drawdown features before 2009-09-30, the return features at 2008-12-31, the EM option aggregates in the 14 months below 50% leg coverage (including 2021-03), and any other gap. A missing control at $t$ means no forecast at $t$.
+  - Claude's choice. Dropping incomplete rows would delay the first forecast to about 2014-10 and leave 2021-03 without a forecast.
+
+#### D5.8 LASSO real-time design (LOCKED; scikit-learn deviates from D3.10)
+
+- **Training rows** start at formation 2008-12-31 (the start of most z24 features). Expanding window; only pairs realized by $t$; at least 60 training pairs (D3.8). The first forecast is at formation 2013-12-31, so the out-of-sample window is 2014-01 to 2021-06, identical to the Stage 3 common window (54 discovery and 36 validation months).
+- **Penalty:** time-series cross-validation inside each training window.
+  - Forward chaining with 5 folds: the training rows are split into 6 consecutive blocks; fold $j$ trains on blocks 1 to $j$ and validates on block $j+1$ (scikit-learn's `TimeSeriesSplit` default).
+  - $\lambda$ minimizes the mean validation MSE over the folds. Grid: 100 log-spaced values from $\lambda_{\max}$ to $10^{-3}\lambda_{\max}$.
+  - Standardization and the control adjustment are redone inside every fold.
+- **Models:** LASSO, and Elastic Net with the mixing parameter (l1_ratio) chosen jointly with $\lambda$ from {0.1, 0.5, 0.9} (Zou and Hastie 2005; the `ElasticNetCV` convention).
+- **Selection frequency:** for each penalized feature, the share of out-of-sample windows in which its coefficient is non-zero, by portfolio, target and model (gate item).
+- **Standard or not.** Forward chaining is the literal form of time-series cross-validation; blocked $k$-fold is the main alternative (Bergmeir, Hyndman and Koo 2018). Five folds and the $\lambda$ grid are common defaults chosen by Claude. With 60 training months the first fold trains on 10 months, which pushes the choice towards a larger $\lambda$ (closer to the control model): a conservative bias.
+- **Software.** Nested cross-validation needs about 17,000 regularization paths, too slow in hand-written Python. scikit-learn (pinned) solves them. A short hand-written coordinate-descent LASSO in `src/stats.py` is checked against it on several windows, so that one implementation can be read line by line (the purpose of D3.10).
+
+#### D5.9 Forecast benchmarks and tests (LOCKED)
+
+- **Against the control model** (HAR for risk, carry spread for returns), fitted on the same training rows: Clark-West, one-sided, Newey-West (D3.8), on the out-of-sample window as in Stage 3, with $R^2_{OOS}$ for the full window, the discovery part and validation. The risk target also reports MSE and QLIKE.
+- **Families** in `test_log.csv`: **H3TS-LASSO** and **H2-LASSO**, 8 tests each (2 models × 4 portfolios). BH $q \le 0.05$ is primary ($q \le 0.10$ reported); Holm is the robustness check.
+- **Best single-feature model, chosen in real time:** in each training window, among the 37 "control plus one feature" OLS models, the one with the lowest cross-validated MSE on the same folds. It is compared with LASSO and Elastic Net by $R^2_{OOS}$ (family `none`). Stage 3's out-of-sample results are never used to choose it.
+- **Reference rows (family `none`):** the return forecasts against the historical mean (as D3.8); the control model fitted on the same rows against the S1 HAR fitted from 2007.
+
+#### D5.10 Strategy use of the forecasts: conditional (LOCKED; changes an outline task)
+
+- **Rule, for both targets:** a forecast is traded only if it beats its benchmark out of sample: Clark-West BH $q \le 0.05$ within its comparison set, and $R^2_{OOS} > 0$ in both the discovery part and validation. This extends the D4.1 condition from return forecasts to risk forecasts.
+- **Risk.** For each (model, portfolio) whose log-RV forecast passes against the control model in H3TS-LASSO, a vol-targeting variant is run:
+  - $\hat\sigma_t = \exp(f_t + v_t/2)$, with $v_t$ = training SSR / $(n - df)$ and $df$ = 1 + number of controls + number of non-zero penalized coefficients;
+  - $s_t = \min(\sigma^*/\hat\sigma_t, 2)$ with the D1.6 $\sigma^*$ and the D4.12 mechanics;
+  - compared with the unscaled and vol-targeted baselines under the H5 rule of D4.10, in families **H5L-SR-U, H5L-SR-V, H5L-ES-U, H5L-ES-V** (at most 8 tests each), and with S1 on identical months (tested, family `none`).
+  - At most 8 variants.
+- **Returns.** The comparison set is LASSO and Elastic Net against the historical mean (8 rows, BH within them). If any forecast passes, Claude Code stops and reports; a strategy rule is then designed with Theo and labelled as designed after seeing results. Otherwise nothing is run or logged.
+- **Reason.** A risk forecast that does not beat HAR yields a noisier version of S1, which Stage 4 already tested (D4.15). The outline's "plug forecasts into vol targeting" therefore becomes conditional.
+
+#### D5.11 Logging, counts and housekeeping (LOCKED)
+
+- **Variants:** IDs `S5-nnn` in `variant_log.csv`, net metrics under D2.1 at 0.5x (D2.10). 12 momentum variants (6 standalone, 6 B1; `pre-registered`, `ex-ante`), plus at most 8 conditional LASSO variants. Running total 254 (at most 262).
+- **Tests:** strategy tests in `strategy_tests.csv`, with BH within each family and decision scenario (D4.11); regression tests in `test_log.csv`.
+- **DSR:** not computed in Stage 5. It is computed for the whole candidate list at the Stage 7 freeze, on a common start date (D4.17).
+- **Housekeeping (handoff):** the notebook 08 comparison helpers (`compare`, `es95_rows`, `mdd_rows`, the per-path matched-volatility factor) and the D4.10 verdict logic move to `src/` (append only). Notebook 08 is rerun, and every output must stay byte-identical.
+- Stage 5 does not freeze the Stage 7 primary set (D4.14).
+
+### Open issues / revisit later
+
+- Stage 6 and Stage 7 reminders are unchanged (`docs/handoff_notes.md`).
+
+**Variants added to log:** to be filled after the run (12 expected; at most 20).
