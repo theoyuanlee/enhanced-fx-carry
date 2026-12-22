@@ -340,6 +340,14 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - Data notes: 1W forwards exist only for the G10 file, so any weekly rebalancing of positions is G10-only; daily de-risking can use spot plus carry accrual for all currencies. FOMC dates must be added from the Federal Reserve website.
 - Report drawdown, expected shortfall, number of triggers, false triggers, turnover, and net performance vs monthly-only strategies. Tests H7.
 - **Before running:** fix how intra-month trades are costed under D2.1 at 0.5x and D2.2 at 1x (D2.1 is defined for monthly round trips only), and how extreme off-month-end quoted spreads are treated (decision log, Stage 2 open issues).
+- **Design (decision log, Stage 6; D6.1 to D6.14; changes outline tasks).** Stage 6 answers one question (Question C): every crash-helping rule of Stages 1 to 5 reacts to the previous month (D5.12); does the same reaction, made faster, reduce ES and drawdown at equal volatility, net of costs? The tasks above change as follows:
+  - **Rule A (D6.3):** vol targeting re-estimated weekly, in a 2×2 table of estimator (D1.6 63-day sample, EWMA 0.94) × frequency (monthly, weekly). This is the outline's comparator, extended with the standard fast estimator.
+  - **Rule B (D6.4):** the Stage 4 VIX trigger (D4.5) checked daily, with its parameters unchanged. It replaces the outline's "VIX jump".
+  - **Rule C (D6.5):** a stop-loss on the return since month start (Kaminski and Lo 2014), cut to 0.5 until the next month-end; sensitivity over three thresholds. It is the outline's "drawdown since month start".
+  - **Dropped (D6.6):** the FOMC-day trigger (external data; an event-risk question) and the short-to-long EWMA volatility ratio trigger (a thresholded form of Rule A). No 1W forwards are needed: scale changes adjust the 1M forwards already held.
+  - **Execution (D6.2):** signals at the close of day $d$ trade at the close of $d+1$; a same-close version is reported as a non-tradable diagnostic of the one-day lag.
+  - **Costs and quotes (D6.8, D6.9):** intra-month reductions pay the spot half-spread and increases the 1M forward half-spread of the execution day, under both cost models; extreme quotes that reverse the next day are replaced by the trailing median.
+  - **Universes and claim (D6.11, D6.12):** G10, EM, Combined; both monthly baselines; one tail claim per variant (ES95 at matched volatility, Sharpe not lower), families `H7-...`.
 
 **Gate checklist:**
 - Trigger timing verified (no same-day execution).
@@ -395,7 +403,7 @@ Keep `docs/decision_log.md` in this format:
 - `FX_extra_data.xlsx` was described as the raw source of five of the parquet files (`usd_riskfree`, `fx_carry_benchmarks`, `g10_rates_gaps`, `em_onshore_rates`, `em_risk`). **Stage 0 finding:** the workbook was **not delivered** to `data/raw/`, so the statement that its values match could not be re-checked. Two metadata CSVs were delivered instead (`ticker_manifest.csv`, the requested tickers and fields, and `download_coverage_summary.csv`, requested versus fetched counts per group); notebook 00 uses the manifest to list tickers that were requested but not delivered. The parquet files are the only data source.
 - **Stage 0 finding, PHP forwards:** PHP has **two forward families**: `PHP{tenor}` (complete, tracks the local PHIREF rate; the primary family) and the NDF family `PPN{tenor}` (coverage collapses after 2016; reference only, excluded as `PHP_PPN`). See decision D0.5.
 - **Stage 0 finding, NDF prefixes:** the KRW and IDR NDFs use the non-standard prefixes **KWO** and **IHO** (not KWN and IHN). The mapping was verified in notebook 01 (decision D0.7 and `docs/data_dictionary.md`).
-- **No event data** (FOMC dates, policy surprise measures). FOMC dates can be added from the Fed website if needed in Stage 6.
+- **No event data** (FOMC dates, policy surprise measures). FOMC dates can be added from the Fed website if needed in Stage 6. *Not used: Stage 6 drops the FOMC trigger (D6.6).*
 
 ### 8.2 Still to resolve in Stage 0
 
@@ -406,6 +414,6 @@ Status after Stage 0 and Revision 1 (decision numbers refer to `docs/decision_lo
 - Release lags for low-frequency macro (CPI, M2, GDP): series are stamped at period end but published weeks later and GDP is revised. Lag them by their publication delay before use. **Resolved (D0.9).**
 - Forward point scaling per currency, verified against policy-rate differentials. **Resolved (D0.7).**
 - Inclusion rules for HKD, DKK, CNY, CNH, SGD and any currency with regime breaks or capital controls. **Resolved (D0.5, D0.11):** including the THB start date and machine-readable membership in `outputs/tables/currency_metadata.csv`.
-- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). For Stage 1 volatility estimation, daily returns are spot log returns plus daily carry accrual (D1.5). Daily mark-to-market of the held forward is **still open** for Stage 6. Stage 2 does not need it, because its cost model is monthly (D2.1).
-- Is any event data (FOMC dates, policy surprise measures) available? **Resolved: no.** FOMC dates must be collected externally for Stage 6 (decision log, open issues).
+- Whether to use 1M forwards for monthly returns and how to compute daily forward returns (daily mark-to-market of the held forward vs. spot return plus carry accrual). **Partly resolved:** 1M forwards for monthly returns (CLAUDE.md data conventions). For Stage 1 volatility estimation, daily returns are spot log returns plus daily carry accrual (D1.5). Daily mark-to-market of the held forward is **still open** for Stage 6. Stage 2 does not need it, because its cost model is monthly (D2.1). **Resolved for Stage 6 (D6.7):** D1.5 daily returns only; daily mark-to-market is not used.
+- Is any event data (FOMC dates, policy surprise measures) available? **Resolved: no.** FOMC dates must be collected externally for Stage 6 (decision log, open issues). *Stage 6 does not use them (D6.6).*
 - Baseline specification choices (k, weighting, rebalancing day), fixed before Stage 1 runs. **Resolved (D1.1 to D1.12):** fixed before Stage 1, including k per universe, the k grid, month-end mid prices, the vol-targeting method, the missing-data rule and the dating convention.

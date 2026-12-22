@@ -1542,3 +1542,153 @@ Stage 5b (commits `86695ba` to `612178d`, `outputs/stage_5b_summary.md`) applied
 - **Stage 7:** REV12 in the secondary set (D5.15); the D4.17 reminders.
 - **Stage 6 housekeeping:** `STAGE_ORDER` in notebook 08 gains `"S6-"` and `"S7-"` (D5.16).
 - **Test count:** 257 strategy variants; 2,988 strategy-test rows; 92 verdict rows; 2,240 regression tests.
+
+---
+
+## Stage 6: Intra-month risk management (daily)
+
+**Date:** design choices D6.1 to D6.14 agreed by Theo on 2026-12-22, before the Stage 6 prompt was written.
+- Claude first listed the open choices from `docs/handoff_notes.md`, each with a default, a reason and a note on whether it is standard.
+- Theo then set two principles for the design: (1) prefer the more mainstream choice with clearer logical support; (2) do the research that is necessary, with the resume and interviews as the main purpose and learning as a secondary one.
+- Claude rebuilt the stage around one question: speed up the rules that already failed at monthly frequency, and add the standard intra-period rule of the literature, a stop-loss. Theo accepted the structure, the 2×2 vol-targeting table (D6.3) and the same-close diagnostic (D6.2), and set the stop-loss reduction to 0.5, as in Stage 4 (D6.5).
+
+### Decisions and reasons
+
+#### D6.1 Scope: Question C and how each outcome is read (LOCKED)
+
+- **Question C.** Every rule in Stages 1 to 5 that helps in crashes reacts to the previous month: vol targeting (Stage 1), the Stage 4 scaling and trigger rules, and one-month momentum (D5.12). They help when a crash persists and fail when it starts from calm or when carry rebounds. Does the same kind of reaction, made faster (inside the month, decided at the close of day $d$ and executed at $d+1$), reduce expected shortfall and drawdown at equal volatility, net of costs, relative to monthly-only rebalancing?
+- **Design logic.** Take rules that already failed at monthly frequency and change only their frequency (Rule A, vol targeting, D6.3; Rule B, the Stage 4 VIX trigger, D6.4), and add the standard intra-period rule studied in the literature, a stop-loss (Rule C, D6.5). Each Stage 6 variant changes one thing relative to a monthly rule that was already tested.
+- **Readings recorded in advance.**
+  - **Supported:** the lag was the problem; intra-month risk control is an effective channel, distinct from selection, month-end timing and combination.
+  - **Not supported**, with two possible causes, separated by the crash-month table (D6.13): (a) the signals are late even within the month (most of the loss is realized before the execution day, or carry rebounds after the cut); (b) the signals are timely, but the extra trades cost more than they save under D2.2.
+- **Known limit.** A one-day jump from calm (2015-01-15, SNB) cannot be caught by any rule that trades at $d+1$. The test concerns crashes that unfold over days or weeks. At daily frequency several crashes that were sudden at monthly frequency did unfold that way (2013-05 to 2013-06; 2020-02 to 2020-03).
+- **Priors recorded in advance.**
+  - Kaminski and Lo (2014): a stop-loss raises the expected return only if returns are positively autocorrelated; under a random walk it lowers it. The carry portfolios' variance ratios of daily-based to monthly volatility are 0.66 to 0.77 in discovery (the mean-reversion direction, not significant; notebook 03, Step 6b). This is a mild prior against Rule C.
+  - Stage 4's month-end triggers: the 3 ES tests with $p < 0.05$ all pointed the wrong way (D4.15). Monthly vol targeting did not beat the unscaled baseline (Stage 1).
+  - Power: a rule that changes exposure on few days gives a difference series that is mostly zero, so small effects will not be detectable.
+
+#### D6.2 Execution timing (LOCKED; clarifies D0.2)
+
+- **Rule.** A signal computed from data at the close of day $d$ is executed at the close of the next weekday $d+1$, at the prices and spreads of $d+1$. The new exposure earns from the return dated $d+2$; the return dated $d+1$ is earned at the old exposure.
+- **Month-end rebalancing is unchanged.** Monthly weights and their month-start scale are formed and traded at the month-end snapshot $t$, as in every earlier stage (D1.4, outline 5.6). Only intra-month changes follow the $d+1$ rule.
+- **Same-close diagnostic (`-SC`).** Each pre-registered variant is also run with its intra-month trades executed at the close of the signal day $d$ (earning from $d+1$).
+  - It is **not tradable**: for the stop-loss the signal is the closing price itself, and eight EM currencies are recorded hours before the New York close (data dictionary, "Close times"), so their price of day $d$ cannot be traded after the New York close of $d$ is seen.
+  - It measures what one day of lag costs, and it serves as the gate's timing check (outline Stage 6: "trigger timing verified").
+- **Clarification of D0.2 (what changed, why, what was looked at).** D0.2's bullet "a position decided at the close of day $t$ earns the return of day $t+1$" describes execution at the signal's own close. From Stage 6 on, that sentence describes only the `-SC` diagnostic; tradable rules follow `CLAUDE.md` ("trades triggered by daily signals execute at t+1"). D0.2's text is not edited. Why: the two readings differ by one day, which is exactly what Stage 6 measures, so the convention must be explicit. Information looked at: none; the clarification was made before any Stage 6 computation.
+- **Standard or not.** At least one day of implementation lag is the usual conservative convention for daily rules. The diagnostic is Claude's choice.
+
+#### D6.3 Rule A: faster volatility targeting, a 2×2 table (LOCKED)
+
+- **Estimator × frequency:**
+
+  | | Monthly | Weekly |
+  |---|---|---|
+  | 63-day sample covariance (D1.6) | the vol-targeted baseline | `VTW-63` (pre-registered) |
+  | EWMA, $\lambda = 0.94$ | `VTM-EW` (reference) | `VTW-EW` (pre-registered) |
+
+- **Weekly rule.** On the last weekday of each calendar week inside a holding month, $\hat\sigma$ is re-estimated for the current month's weights with the same estimator and the same inputs as its monthly counterpart, and $s = \min(\sigma^*/\hat\sigma, 2)$ with the D1.6 $\sigma^*$ of the universe. The change is executed under D6.2. The month-end scale is the monthly rule's scale, so at every month-end the weekly variant holds exactly what its monthly counterpart holds. The ranking is unchanged.
+- **Why two estimators.** The 63-day window moves slowly, so re-estimating it more often changes little. EWMA is the standard fast estimator. The table separates the effect of the estimator from the effect of the frequency.
+- **`VTM-EW`** is the Stage 1 variant S1-037 to S1-039 (`ewma094_cap2`, a D1.6 exploration). Stage 6 recomputes its net returns under D2.10 and uses it as the reference; it is not logged again.
+- **No 1W forwards.** Changing the scale adjusts the 1M forwards already held (costs in D6.8). 1W forwards would only be needed to re-open the positions every week.
+- **Standard or not.** Vol targeting is standard (Moreira and Muir 2017, at monthly frequency). EWMA with $\lambda = 0.94$ is the RiskMetrics standard. Weekly or daily re-estimation is common in practice (Harvey et al. 2018 study vol targeting across asset classes). The outline names weekly re-estimation as the comparator.
+
+#### D6.4 Rule B: the Stage 4 VIX trigger, checked daily (LOCKED)
+
+- **Rule.** The D4.5 VIX trigger (S4-025 to S4-027: scale 0.5 when the VIX z-score is above 1, otherwise 1), with only its frequency changed.
+  - At month-end $t$ the scale is set exactly as in Stage 4, from z24 at $t$.
+  - On each weekday $d$ inside the month, $z_d = (\text{VIX}_d - m_t)/sd_t$, where $m_t$ and $sd_t$ are the rolling 60-month mean and standard deviation of month-end VIX that define z24 at $t$ (known at $t$; at $d = t$ the formula gives z24 itself).
+  - The scale target is 0.5 if $z_d > 1$ and 1 otherwise, executed under D6.2, so the scale can go down and back up within the month.
+- **Mechanism (ex ante).** Carry losses coincide with rising VIX (Brunnermeier, Nagel and Pedersen 2008; D3.20: same-month ΔVIX $t = -8.1$ for G10). The question is whether the first part of a VIX rise anticipates the rest of the month's loss.
+- The comparison with S4-025 to S4-027 isolates the effect of the frequency (reference rows, D6.11).
+- **Start.** z24 exists from 2008-12-31, so Rule B covers only the end of the GFC, as in Stage 4.
+
+#### D6.5 Rule C: intra-month stop-loss (LOCKED)
+
+- **Rule.** On the unscaled baseline. Let $R_{t,d} = \sum_{\tau \in (t,d]} \sum_i w_{i,t}\, r_{i,\tau}$ be the cumulative daily return since month-end $t$ of the held weights at full size. If $R_{t,d} \le -c\,\hat\sigma_t/\sqrt{12}$, where $\hat\sigma_t$ is the D1.6 forecast of the same weights at $t$, the scale is cut to 0.5 (executed under D6.2). It stays at 0.5 until the next month-end, where it returns to 1 with the new ranking. At most one cut per month.
+- **Pre-registered:** $c = 1$ (one forecast monthly standard deviation).
+- **Reduction 0.5, not a full exit (Theo).** The same reduction as Rule B and the Stage 4 triggers, so that differences between the rules come from when they trigger, not from how much they cut. Kaminski and Lo define a stop-loss as a full exit. Partial stops are common in practice, and their result (a stop-loss helps only with positive autocorrelation) applies in the same direction, scaled by the size of the cut.
+- **Sensitivity (logged as `grid`):** $c \in \{0.5, 1.5\}$, scale 0.5, in all three universes. The three thresholds are reported together.
+- **No path dependence.** The signal is computed on the full-size baseline holdings, not on the overlay's own position.
+- **Standard or not.** Stop-loss rules are the standard intra-period rule in the literature (Kaminski and Lo 2014). A threshold in units of forecast volatility is common practice. The value of $c$ and the 0.5 reduction are choices.
+
+#### D6.6 Not run (LOCKED)
+
+- **FOMC-day trigger.** It needs data outside the Bloomberg set, and it is an event-risk rule, which answers a different question from reacting faster to an unfolding crash. Of the D1.10 episodes only 2013 relates to the Fed, and its key day (2013-05-22) was congressional testimony, not a meeting.
+- **Short-to-long EWMA volatility ratio trigger.** A discrete, thresholded form of vol targeting; its mainstream continuous form is Rule A.
+- **Threshold grids for Rules A and B.** They inherit their parameters from D1.6 and D4.5, and Stage 4 already ran the trigger grid. Only Rule C has a new parameter (D6.5).
+- **Also not run:** an alternative re-entry rule for Rule C; vol targeting combined with a trigger (two changes; "faster vol targeting" is Rule A); the Options universe (no option signal is used, as D5.3); daily mark-to-market of the held forward (D6.7).
+
+#### D6.7 Daily returns (LOCKED; closes the Stage 0 open item on daily forward returns)
+
+- D1.5 daily returns: spot log return plus the carry accrual $c_{i,t}/N_{t+1}$. A position reduced inside the month earns only the elapsed part of the carry, not the full-month carry of the D1.7 exit rule.
+- The D3.2 bad-print rule is applied to the daily returns used for intra-month P&L and for the Rule C signal (a data-validity rule, as D0.12 and D3.2). The estimators of Rule A use exactly the inputs of their monthly counterparts, so that the month-end scales reproduce Stage 1. D3.2 hits that fall in held positions are counted.
+- **Daily mark-to-market of the held forward: not done.** Its difference from D1.5 is the change in the 1M carry within the month times the remaining fraction of the month (a 1 pp change in the rate differential is about 0.08% times that fraction), about an order of magnitude smaller than daily spot moves. Stage 0's suggestion of a G10 check is withdrawn as not necessary.
+
+#### D6.8 Costs of intra-month trades (LOCKED; closes the Stage 2 open item)
+
+- **Both cost models, with the D2.10 multipliers** (D2.1 at 0.5x primary, D2.2 at 1x, D2.1 at 1x as the upper bound):
+  - an intra-month reduction of $|\Delta w|$ pays the spot half-spread $h^S$ of the execution day (the D1.7 and D2.12 early-exit rule);
+  - an intra-month increase (Rules A and B) pays the 1M outright forward half-spread $h^F$ of the execution day (a new forward).
+- **Month-end, D2.1:** the position opened at $t$ pays $h^F_t$; the position still held at $t+1$ pays $h^S_{t+1}$, so a reduced position closes only what is left.
+- **Month-end, D2.2:** the roll rule uses the position actually held at the end of the month, after intra-month changes, as the previous position.
+- All costs of a holding month are charged to the return dated $t+1$ (D1.12).
+- **Why D2.2 decides here.** Under D2.1 an intra-month reduction only moves part of the closing trade from $t+1$ to the execution day, so the D2.1 cost barely changes. Under D2.2 a position that could have been rolled cheaply must be closed and later reopened. This is the turnover blindness of D2.1 that D2.10 anticipated for H7.
+- **Standard or not.** No literature standard. A direct extension of D2.1, D2.2 and the D1.7 precedent (Claude's choice).
+
+#### D6.9 Extreme quotes on intra-month trade days (LOCKED; closes the Stage 2 open item)
+
+- **Rule.** On an intra-month execution day $e$, an effective half-spread (after D2.4) is a suspected bad quote if it exceeds 10 times the median of the positive values over the 63 weekdays ending at $e-1$, and the value of the next weekday is back within 2 times that median. It is then replaced by that median. Otherwise it is used as quoted: crisis widening is about 2 to 4 times the median and lasts for days (Stage 2).
+- It uses day $e+1$, so it is a data-validity rule (as D3.2), not a trading rule. Month-end trade days are not screened (no extreme quote fell on one, Stage 2), so the baselines are unchanged. Every hit is reported with its effect on costs.
+- **Known cases (Stage 2):** PHP forward 11,649 bp (2010-02-11), PEN spot 762 bp (2011-01-14), CLP spot 722 bp (2008-11-06), THB forward 774 bp (2019-04-25).
+- **Standard or not.** No standard; the logic of D3.2 (extreme and reversed the next day). Claude's choice.
+
+#### D6.10 Asynchronous snapshots (LOCKED)
+
+- Signals use every currency's data as recorded, without an adjustment.
+  - For the eight EM currencies recorded before the New York close, the earlier snapshot holds less information, not more, so it is not a look-ahead risk. Their trade at $d+1$ is at their $d+1$ snapshot, which comes after the New York close of $d$.
+  - Rule C uses a cumulative sum, in which asynchrony only shifts part of a day's move to the next day. Rule A uses the Stage 1 estimators. Rule B uses no FX data.
+- No two-day measure: D3.17 rejected it as non-standard, with two-day to plain variance ratios of 0.98 to 0.99.
+
+#### D6.11 Universes, baselines and comparisons (LOCKED)
+
+- **Universes:** G10, EM, Combined, with the D1.2 $k$.
+- Rules B and C overlay the unscaled baseline (one change per variant, D4.1). Rule A changes the frequency of the vol-targeted baseline and of its EWMA version.
+- Every variant is compared with **both monthly baselines** (unscaled and vol-targeted, same universe) on identical realization months, with ES and drawdown at matched volatility (D4.9), and native numbers as well.
+- **Reference comparisons that isolate the frequency** (tested, family `none`): `VTW-EW` against `VTM-EW`; `VIX-D` against the Stage 4 VIX trigger of the same universe. `VTW-63` against the vol-targeted baseline is already in the H7 families.
+
+#### D6.12 H7 claim rule, families and logging (LOCKED)
+
+- **Claim.** H7 is stated in terms of drawdown and expected shortfall, so each variant has one claim: ES95 at matched volatility is better (less negative) with BH $q \le 0.05$, and the Sharpe point estimate is not lower, against both baselines, under both D2.1 at 0.5x and D2.2 at 1x, with the validation signs agreeing. Verdict labels as D4.10: supported, discovery only, cost-dependent, not supported.
+  - Sharpe-difference tests are run and reported, but are not part of the verdict.
+  - Maximum drawdown at matched volatility is reported with its interval, as information (D4.9).
+- **Tests:** the Ledoit-Wolf Sharpe test and the paired block bootstrap on discovery (D4.9, `stats.compare_strategies`); validation point estimates and signs.
+- **Families, per decision scenario:**
+  - `H7-SR-U`, `H7-SR-V`, `H7-ES-U`, `H7-ES-V`: 12 tests each (VTW-63, VTW-EW, VIX-D, SL-1.0 × 3 universes);
+  - `H7-SL-SR`, `H7-SL-ES`: 9 tests each (SL-0.5, SL-1.0, SL-1.5 × 3 universes, against the unscaled baseline, discovery only). Reported, not part of the verdict.
+- **Reported for every variant:** turnover including intra-month trades; cost by component (month-end and intra-month); scale changes per year; the share of days at reduced scale; for Rules B and C the share of false triggers (a cut is false if the baseline's cumulative return over the days spent at the reduced scale is $\ge 0$).
+- **Variants:** IDs `S6-nnn`. 12 pre-registered; 6 Rule C sensitivity cells (`grid`); 12 `-SC` diagnostics (`pre-registered`, mechanism `none`, not tradable). 30 new variants, running total 287. Logged net metrics use D2.1 at 0.5x (D2.10).
+- **Deflated Sharpe ratio:** not computed in Stage 6 (as D5.11); it is computed at the Stage 7 freeze.
+- **Stage 7:** Stage 6 does not freeze the primary set (D4.14).
+
+#### D6.13 Crash-month analysis (LOCKED; descriptive)
+
+- **Months:** the D5.5 crash months (the lower 10% of the gross unscaled baseline over discovery, 14 per universe) and the D1.10 episode months, including 2020-03 in validation.
+- **For each month and universe:**
+  - the baseline's loss;
+  - the sign of the previous month's baseline return (the D5.12 reading);
+  - the share of the month's loss on its worst day (the daily speed of the crash);
+  - for each pre-registered rule: the execution day of its first intra-month change, the baseline's loss after that day, and the rule's return minus the baseline's, net under both decision cost models.
+- Summaries by the previous month's sign and by the worst-day share. Descriptive only, not tested.
+
+#### D6.14 Housekeeping (LOCKED)
+
+- `STAGE_ORDER` in notebook 08 gains `"S6-"` and `"S7-"` (D5.16). Notebook 08 rerun alone must leave every output byte-identical.
+- **Notebook 09's own row helper (found while preparing Stage 6).** It writes its rows after every row that does not start with `S5-` and before the later `S5-` rows. Once Stage 6 rows exist, a rerun of notebook 09 alone would move the Stage 5 rows after the Stage 6 rows (content unchanged, order changed). Fix: rows of later stages (`S6-`, `S7-`) are placed after the Stage 5 rows. Rerun alone, notebook 09 must leave the shared files byte-identical.
+- Notebook 11 writes the shared tables with `stats.replace_own_rows` (prefix `S6-`).
+
+### Open issues / revisit later
+
+- **Stage 7:** unchanged (`docs/handoff_notes.md`).
+- **Hedging overlay** (D4.6): optional extension after Stage 6.
+
+**Variants added to log:** expected 30 (S6-001 to S6-030); running total 287.
