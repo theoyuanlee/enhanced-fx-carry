@@ -352,7 +352,8 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
   - **H7: not supported** (0 of 12 verdicts, under both cost models). Reacting inside the month does not reduce ES95 at matched volatility against both monthly baselines.
   - **Why:** mainly timing, not costs. The stop-loss acts after most of a crash month's loss; the fastest crashes are one- or two-day jumps; the daily VIX trigger cuts before rebounds and is worse than its month-end version; weekly vol targeting improves the tail only when both the estimator and the frequency are fast, and only slightly. One day of execution lag costs little.
   - **One hint:** the stop-loss in EM improves the tail significantly against the unscaled baseline only (possible Stage 7 candidate, carried with all three universes, D6.18).
-  - **Stage 6b (D6.18, D6.19):** text corrections, and the daily versions of the other four Stage 4 triggers (JPM FX vol, EMBI, financial conditions, MSCI World drawdown), added after the results and tested in their own families.
+  - **Stage 6b (D6.18 to D6.21):** text corrections, and the daily versions of the other four Stage 4 triggers (JPM FX vol, EMBI, financial conditions, MSCI World drawdown), added after the results and tested in their own families (`H7X`). None is supported; each is worse than its month-end version in discovery (Sharpe lower in all 12 cells), as for VIX. Their COVID gains come from the trigger already being on at the end of 2020-02, not from checking daily.
+  - **Stage 6 adds no strong candidate.** Two weak hints for Stage 7: the stop-loss (all three universes as one block, EM stated in advance) and weekly EWMA vol targeting (secondary set). The hedging overlay (D4.6) is not pursued (D6.21).
 
 **Gate checklist:**
 - Trigger timing verified (no same-day execution).

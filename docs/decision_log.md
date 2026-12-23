@@ -1733,6 +1733,7 @@ Stage 6 (commits `c8577de` to `31e73e8`, `outputs/stage_6_summary.md`) ran under
 - The effect is small (0.2 to 1.2 pp) and not significant against the vol-targeted baseline (VTW-EW $q$ 0.10 to 0.35). The one significant reference test, VTW-EW against VTM-EW in G10 (ES95 +0.007, $p$ 0.012 / 0.010), is a **frequency** effect given EWMA.
 - Weekly re-estimation does not raise the Sharpe ratio, and weekly EWMA roughly doubles turnover (G10 5.7 → 12.3 a year).
 - **Correction.** Notebook 11 and `stage_6_summary.md` state that the gain comes "mostly through the estimator". That holds for Combined in discovery only; in G10 the frequency step given EWMA is the larger one.
+- **Correction of the table (Stage 6b review, D6.21; Claude's error).** The G10 values are +0.37 (frequency only) and +1.05 (both), not +0.38 and +1.06: Claude rounded the base cell to −0.065 before subtracting. Exact values from `daily_rm_vt_2x2.csv`, G10 / EM / Combined: estimator only +0.325 / −0.122 / +0.328; frequency only +0.371 / +0.020 / +0.044; both +1.052 / +0.236 / +0.469. The reading does not change.
 
 **Rule B is worse daily than at month-ends.** Against the Stage 4 trigger of the same universe (D2.1 0.5x / D2.2 1x): Combined Sharpe −0.12 / −0.15 ($p$ 0.032 / 0.022) and ES95 −0.004 / −0.005 ($p$ 0.022 / 0.009); G10 and EM Sharpe −0.09 to −0.13 ($p$ 0.035 to 0.10).
 - 75% of its 24 discovery cuts are false; the unscaled baseline earns +15 to +21 bp a day on its half-size days, against +0.3 to +0.9 bp on other days.
@@ -1793,3 +1794,46 @@ Stage 6 (commits `c8577de` to `31e73e8`, `outputs/stage_6_summary.md`) ran under
 - **Tests.** As Rule B: against both monthly baselines, in their own families `H7X-SR-U`, `H7X-SR-V`, `H7X-ES-U`, `H7X-ES-V` (12 tests each per decision scenario), plus reference rows against each Stage 4 counterpart (family `none`). The D6.12 claim rule is applied and recorded with `hypothesis` = `H7X` (exploratory). **The H7 families, $q$ values and verdicts of D6.15 do not change.**
 - **Expectation recorded in advance.** The Stage 4 versions had 44% to 100% false triggers (D4.15), and the daily VIX trigger was worse than its monthly version (D6.15). No improvement is expected.
 - **Counts:** 12 new variants; running total 299.
+
+### Stage 6b results and review (2026-12-22)
+
+#### What was done
+
+Stage 6b (commits `6b9f0db` to `eb8f521`, `outputs/stage_6b_summary.md`) applied D6.18 and D6.19:
+- **(a) Text corrections:** the `signals.vix_daily_z` docstring (VIX closes before the FX snapshot; the function serves any daily level feature) and the 2×2 reading in notebook 11 and `stage_6_summary.md` (marked "corrected in Stage 6b, D6.18").
+- **(b)** `signals.daily_drawdown` (append only) and the four daily triggers `FXV-D`, `EMBI-D`, `FCI-D`, `MDD-D` (S6-031 to S6-042) in notebook 11, Step 6b, with tests in the `H7X-...` families and exploratory verdicts.
+- **(c)** `daily_rm_cuts_by_year.csv` and the figure `11_daily_triggers_extension.png`.
+- 19 of 19 sanity checks pass. Every Stage 6 row, figure, family and verdict is byte-identical to its copy (`__v1_20261222`, `__v3_20261222`); every table only gained rows.
+
+**Claude's review (2026-12-22).**
+- Recomputed from the committed CSVs: all 48 discovery tests of the new variants against both baselines (largest gap $1.5 \times 10^{-15}$); the BH $q$ of all eight `H7X` family × scenario sets; the gross identity with the Stage 4 counterparts in every month without an intra-month trade (difference exactly 0); execution lags of the 456 new decisions (exactly one weekday); the `H7-` rows of `strategy_tests.csv` identical to the `__v3` copy.
+- No bug and no look-ahead found.
+- **Found in review:** (i) a rounding error by Claude in D6.15 (corrected there); (ii) two statements in Claude Code's draft of D6.20, edited below: the COVID gain of the daily FCI and MDD triggers is not a daily effect (their month-end versions do as well), and the stop-loss in EM is a second weak hint besides weekly EWMA vol targeting.
+
+#### D6.20 Stage 6b results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+- **Text corrections (D6.18)** applied; no number changed.
+- **The four daily triggers (D6.19), S6-031 to S6-042, exploratory (`H7X`): 0 of 12 supported.**
+  - Against the unscaled baseline the matched ES95 is worse in 11 of 12 (D2.1 0.5x) and 12 of 12 (D2.2 1x) cells (median −0.21 pp); the two lowest $q$ are both unfavourable (EMBI-D EM 0.079 / 0.055, FXV-D EM 0.079 / 0.073). The Sharpe difference is negative in all 12 cells (median −0.11 / −0.13).
+  - Against the vol-targeted baseline: 8 of 12 ES95 differences favourable, smallest $q$ 0.61 / 0.62.
+  - **Against their Stage 4 month-end versions** (reference rows): the Sharpe ratio is lower in all 12 discovery cells (−0.025 to −0.124; smallest $p$ 0.047, FCI-D EM under D2.2), and the matched tail does not improve (−0.004 to +0.0001). Turnover rises from 2.6 to 7.1 a year to 4.7 to 9.4.
+  - The expectation recorded in advance (no improvement) holds.
+- **Descriptive.**
+  - Discovery false-trigger shares are 62% to 100%, and the half-size days are the baseline's best days (+2.4 to +24.2 bp a day, against −0.3 to +1.3 bp), as for VIX-D (D6.15).
+  - Cuts cluster in 2016 (every trigger) and 2018 (FCI-D, MDD-D).
+  - In validation the cuts precede losses more often, on 2 to 10 cuts per universe; seen after registration, descriptive only.
+  - **COVID (matched, D2.1 0.5x):** FCI-D and MDD-D roughly halve the loss (G10 −3.7% / −3.9%, Combined −3.2% / −3.8%, against −7.1% and −6.5% unscaled). Their Stage 4 month-end versions do as well (FCI G10 −3.7%, MDD Combined −3.3%). The gain comes from the trigger already being on at the end of 2020-02, not from checking daily.
+  - **2015-08:** MDD-D and FCI-D cut at or after the worst day and lose 1.1 to 1.5 pp more than the baseline.
+- **H7.** The answer of D6.15 is unchanged: checking the macro triggers daily does not help either; it is worse than checking them at month-end, as for VIX. Within Stage 6 a faster reaction shows only two weak hints, each holding in part of the comparisons: weekly EWMA vol targeting (consistent but small and not significant against the vol-targeted baseline) and the stop-loss in EM (significant against the unscaled baseline only).
+- **Counts.** 12 variants (running total 299); `strategy_tests.csv` +648 rows (4,905); `strategy_verdicts.csv` +12 rows (116).
+
+#### D6.21 Stage 6b review decisions and the end of Stage 6 (LOCKED; Claude proposed, Theo decided 2026-12-22)
+
+- **Stage 6 is complete** (with Stage 6b). No further revision. The gate item "trigger timing verified" is satisfied (notebook 11, checks 4 and 17); "Theo can explain whether the improvement, if any, survives costs and why" is deferred to the end-of-project review (D1.16).
+- **D6.15 rounding:** corrected in D6.15 with a marked note (Claude's error); the reading does not change.
+- **Repeated keys in `daily_rm_spread_screen.csv`** (three Stage 6b hits on days already screened in Stage 6): kept as they are; merging them would break the byte-identity of the Stage 6 rows for no change in any result.
+- **Stage 7 candidates (not a freeze, D4.14):** none of S6-031 to S6-042. The list of D6.18 is unchanged: SL-1.0 in all three universes as one block (EM stated in advance), VTW-EW in the secondary set.
+- **The validation pattern** of the daily triggers is recorded as descriptive only; any rule built on it would fall under D5.15.
+- **Hedging overlay (D4.6): not pursued.** It was recorded as an optional extension after Stage 6. It needs returns and costs of non-FX instruments outside the D2.x cost model and a rolling hedge-ratio estimate, and it does not answer the project's question (which methods improve the carry strategy within FX). Recorded as considered and not done (Theo's principle: only what is necessary).
+
+**Variants added to log (Stage 6 total):** 42 (S6-001 to S6-042); running total 299.

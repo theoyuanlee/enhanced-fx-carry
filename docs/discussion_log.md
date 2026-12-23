@@ -659,3 +659,70 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - the Stage 6 design choices (Question C: does a daily, faster reaction escape the one-month lag?), filtered to what is necessary;
 - the Stage 6 housekeeping (`STAGE_ORDER`);
 - the Stage 7 reminders, including REV12 in the secondary set.
+
+## Stage 6: Intra-month risk management, with revision 6b (2026-12-22)
+
+**Context:**
+- **Reading and design.** In a new chat, Claude cloned the repo (`4040f95`) and read `CLAUDE.md`, all of `docs/`, `src/`, notebooks 00 to 10 and the stage summaries. Following the handoff, Claude listed 13 design items in Chinese with defaults.
+- **Redesign under two principles.** Theo set two principles: prefer mainstream, logically supported choices; do only the necessary research, with the resume and interviews as the main purpose and learning as a secondary one. Claude rebuilt the stage; Theo accepted it with one change (stop-loss cut 0.5) and confirmed six follow-up items.
+- **Entry, then prompt.** Claude wrote D6.1 to D6.14, an outline note and the prompt ([P6.1] to [P6.19]). Theo committed the entry (`9547e03`), then sent the prompt.
+- **Run, review, revision.** Claude Code ran Stage 6 (`c8577de` to `31e73e8`). Claude reviewed it (D6.15 to D6.18); Theo asked for plain-language explanations and questioned the narrow signal set, which led to Stage 6b (D6.19; prompt [P6.20] to [P6.29]; run `6b9f0db` to `eb8f521`), reviewed in the same chat (D6.20, D6.21).
+
+**Questions raised and answers:**
+
+*Design round (before the prompt)*
+- **Facts Claude found while reading, which shaped the design:**
+  1. The documents were ambiguous on execution timing: D0.2 describes execution at the signal's own close, `CLAUDE.md` and the outline say "execute at t+1". The difference is one day, which is what the stage measures (D6.2).
+  2. D2.1 is turnover-blind: an intra-month exit only moves part of the closing trade. D2.2 decides for H7, with the D1.7 / D2.12 early-exit rule as the precedent for costing intra-month exits.
+  3. Extreme quotes had never fallen on a month-end trade day, but intra-month trades can hit them (PHP forward 11,649 bp).
+  4. Crashes that are sudden at monthly frequency (2013 taper, 2020-03) unfold over days or weeks at daily frequency; only 2015-01-15 is a true one-day jump.
+  5. Kaminski and Lo (2014): a stop-loss helps only with positive autocorrelation; the portfolios' variance ratios point the other way (a prior recorded in advance).
+- **Claude's first list** (13 items) used several constructions of its own: triggers measured "relative to month-end", a threshold grid for every trigger, an alternative re-entry rule, a FOMC trigger considered.
+- **Theo: "use the more mainstream, logically supported choices; do only what is necessary; the resume and interviews are the main purpose."** Claude rebuilt the stage around one question: speed up the rules that already failed monthly (weekly vol targeting, Rule A; the Stage 4 VIX trigger checked daily, Rule B) and add the standard intra-period rule (a stop-loss, Rule C). Dropped: the FOMC trigger, the EWMA ratio trigger (a thresholded form of Rule A), grids for Rules A and B, the alternative re-entry, daily mark-to-market. Kept: the same-close diagnostic (the value of one day of lag).
+- **Theo's choices:** the 2×2 table of estimator × frequency for Rule A; stop-loss cut 0.5, as in Stage 4 (Claude had proposed a full exit as the Kaminski-Lo definition and agreed that a common cut isolates timing).
+- **Follow-up items confirmed by Theo:** the new labels; the D0.2 clarification; the outline change; the families of the reference comparisons; the SL sensitivity family; the variant count.
+- **Prompt-level details Claude flagged at hand-over:** VTM-EW is the existing Stage 1 variant (S1-037 to S1-039), so 30 variants rather than 33; a VIX-D against S4 VIX reference comparison; notebook 09's row helper had to be fixed (found while preparing); per-currency execution on the next observed day.
+
+*Claude's review of the Stage 6 run*
+- **Checks.** Code review of the timing engine, the intra-month costs and the daily signals; recomputation from the committed CSVs of all 72 ES95 and Sharpe differences of the verdict table, one family's BH $q$, the gross identity in months without trades, and the execution lag of all 8,874 decisions. No bug and no look-ahead found.
+- **Problems found:** the 2×2 reading ("mostly through the estimator") contradicted the table (only the both-fast corner is consistent; the one significant reference test is a frequency effect); a docstring said VIX closes after the FX snapshot.
+- **Evaluation of Claude Code's items:** SL-1.0 EM as a candidate, but only together with the other two universes (D5.15 (iii)); the VIX-rebound pattern as a descriptive finding, with a second source (the 60-month window in calm periods).
+
+*Theo's questions after the review*
+- **"In plain words, what did this stage do and find?"** Claude explained the question (can a faster reaction escape the lag?), the three rules, the answer (no; timing, not costs), the two weak hints, and the completed logic chain of the project.
+- **"Which variables were tested?"** Claude listed the three Stage 6 signals and the variables of the whole project (29 macro features, the option signals, the Stage 4 rules, momentum, LASSO).
+- **"Why only three signals? To avoid chance? BH would handle more. What if we miss something; copper looked informative before."** Claude answered in three parts:
+  1. Copper was tested in Stage 3 and Stage 5: no return information; for EM risk a lead ($p$ 0.005, rank 3 of 37) that does not survive BH ($q$ 0.14), out-of-sample tests or LASSO. The earlier impression probably came from an unadjusted, in-sample test, the pattern seen throughout the project.
+  2. BH is not free: each added test raises the bar for every test (12 tests: smallest $p$ ≤ 0.0042; 120 tests: ≤ 0.00042), and BH does not count the hidden choices (direction, window, threshold) of each new trigger. Stage 3 tested features broadly; Stage 6 tested a mechanism (speed), which needs a narrow design.
+  3. But a real gap existed: only VIX had been checked daily. The other four Stage 4 triggers could be tested daily with their parameters unchanged.
+- **Theo asked for the four triggers in Stage 6b, together with the text corrections; copper was not added.**
+
+*Claude's review of Stage 6b*
+- Recomputed the 48 new tests, the BH $q$ of the eight `H7X` sets, the identity with the Stage 4 counterparts and the execution lags; confirmed that every Stage 6 row stayed byte-identical. No problem in the run.
+- **Corrections:** a rounding error by Claude in D6.15 (G10 +0.37 and +1.05, not +0.38 and +1.06); in Claude Code's draft D6.20, the COVID gain of FCI-D and MDD-D was attributed to daily checking, but their month-end versions do as well; and the stop-loss in EM is a second weak hint besides weekly EWMA.
+
+**Decisions (who proposed):**
+- **D6.1 to D6.14:** Claude proposed under Theo's two principles; Theo chose the 2×2 table and the 0.5 stop-loss cut.
+- **D6.15 to D6.17:** Claude Code drafted; Claude edited (the 2×2 reading, SL-1.0 EM details, VIX-D clustering); Theo confirmed.
+- **D6.18:** Stage 6b (a) and (c) proposed by Claude; (b), the four daily triggers, asked for by Theo after Claude's answer on the narrow design; the candidate handling (SL-1.0 as a block, VTW-EW secondary) proposed by Claude; Theo accepted by asking for the documents (stated in chat).
+- **D6.19:** Theo asked; specification by Claude.
+- **D6.20:** Claude Code drafted; Claude edited (COVID attribution, the two hints).
+- **D6.21:** Claude proposed (end of Stage 6, D6.15 correction, screen keys kept, hedging overlay not pursued); Theo agreed.
+
+**Alternatives considered and rejected:**
+- **Triggers measured relative to month-end, a trigger grid, an alternative re-entry rule:** Claude's own constructions, replaced by the mainstream "same rule, faster" design.
+- **FOMC-day trigger:** external data and a different question (event risk).
+- **Short-to-long EWMA ratio trigger:** a thresholded form of weekly vol targeting.
+- **Full-exit stop-loss:** the Kaminski-Lo definition, replaced by the 0.5 cut for a clean comparison with the other rules.
+- **Weekly rebalancing with 1W forwards; daily mark-to-market of the held forward:** not needed for the question.
+- **Testing many daily signals at once under BH:** loses power and hides the per-trigger choices; replaced by the daily versions of the existing Stage 4 triggers (Stage 6b).
+- **A daily copper trigger:** not a Stage 4 rule; would need new choices; its evidence is about volatility, not crashes; not requested by Theo.
+- **Carrying SL-1.0 EM alone to Stage 7:** a universe chosen after seeing results (D5.15 (iii)).
+- **Hedging overlay (D4.6):** outside the FX cost model and not necessary for the project's question.
+
+*Workflow notes.* Theo committed D6.1 to D6.14 before the Stage 6 prompt and D6.15 to D6.19 before the Stage 6b prompt. For Stage 6b the uploaded Claude Code message was the earlier Stage 6 message; Claude reviewed the repository directly.
+
+**Open items carried forward:** see `handoff_notes.md`. In short:
+- the Stage 7 design choices (primary and secondary sets, tests, evaluation-period data checks, code path for evaluation data, stress episodes, the write-up), filtered under Theo's two principles;
+- the Stage 7 freeze committed before any evaluation-period computation;
+- after Stage 7: the final summary, resume update and memorization sheet; the end-of-project review (D1.16).
