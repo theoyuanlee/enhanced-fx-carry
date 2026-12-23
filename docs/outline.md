@@ -155,7 +155,7 @@ The constraint is statistical, not computational: the more variants tested, the 
   - Nothing is excluded for lacking a mechanism. The tags make it possible to report, for example, whether pre-registered ideas with an ex-ante mechanism hold up better than grid finds.
 - **Two tiers in Stage 7:**
   - **Primary set** (small, target ~5, frozen in the decision log before Stage 7): the headline candidates. Fewer tests means more power after multiple-testing correction, which matters because 5 years of evaluation data gives low power.
-  - **Secondary set** (any number): every other variant that passed validation. Run on the evaluation period, reported in full, with multiple-testing correction across the secondary set, and labeled exploratory.
+  - **Secondary set** (any number): every other variant that passed validation. Run on the evaluation period, reported in full, with multiple-testing correction across the secondary set, and labeled exploratory. *(Stage 7 reading of "passed validation": named as a candidate in a stage review before the evaluation, D7.4.)*
   - Conclusions in the final summary rest on the primary set; interesting secondary results are reported as findings that need further confirmation.
 
 ### 5.6 Timing: what a dated observation means
@@ -361,7 +361,7 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 
 ### Stage 7: Final evaluation and write-up
 
-**Notebooks:** `12_final_evaluation.ipynb`, `13_summary.ipynb`
+**Notebooks:** `12_evaluation_checks.ipynb`, `13_final_evaluation.ipynb`, `14_summary.ipynb` (three notebooks since D7.2; the original plan was `12_final_evaluation.ipynb` and `13_summary.ipynb`)
 
 **Tasks:**
 - Freeze the primary set (target ~5 plus both baselines) and the secondary set in the decision log before running (Section 5.5).
@@ -369,6 +369,13 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
 - Sharpe difference tests and bootstrap confidence intervals.
 - Summary notebook: key tables and figures across all stages, hypothesis-by-hypothesis conclusions.
 - Update README with findings.
+- **Design and freeze (decision log, Stage 7; D7.1 to D7.13; committed before any evaluation-period computation; changes outline tasks).** Stage 7 answers two questions on the 60 evaluation months:
+  - **A (strategies):** do the weak candidates of Stages 4 to 6 still beat their baselines? **B (forecasts):** does the project's only positive finding, that volatility is predictable, hold? The power and the reading of each outcome are recorded in advance (D7.1): with a Sharpe standard error of about 0.45, the evaluation can detect failure and overfitting, not prove a small improvement.
+  - **Two steps (D7.2):** Stage 7a (notebook 12) records the freeze, computes the deflated Sharpe ratios on pre-evaluation data and runs the evaluation-period data checks of D0.12 and D7.8, with no evaluation-period return; Theo approves every CIP episode class; then Stage 7b runs notebook 13 once and notebook 14 summarizes.
+  - **Primary set (D7.3):** R1 Combined (S4-003; H4 Sharpe claim) and SL-1.0 in G10, EM and Combined as one block (S6-010 to S6-012; H7 tail claim, EM stated in advance), with both baselines in all four universes. **Secondary set (D7.4), exploratory:** REV12 (S5-013 to S5-015) and VTW-EW (S6-004 to S6-006); "passed validation" is read as "named as a candidate in a stage review before the evaluation".
+  - **Forecast replication (D7.5), family `EVAL-H3`:** HAR against the historical mean for the four portfolios; ATM and VRP beyond HAR in the three cross-sections.
+  - **Tests and verdicts (D7.6):** the D4.9 tests; families `EVAL-PRIMARY` (7 tests), `EVAL-SECONDARY` (9), `EVAL-H3` (10), BH and Holm per family and decision cost model; labels confirmed, cost-dependent, not confirmed, plus the direction relative to discovery.
+  - **Also fixed in advance:** the DSR inputs (D7.7), the code path and separate `evaluation_...` tables with no new variants (D7.9), the stress episodes 2022, 2024-08 and 2025-04 (D7.10), and the handling of any deviation after unblinding (D7.11).
 
 **After Stage 7 (in chat with Claude):** final project summary, resume update based on this project's results, and a memorization sheet of key numbers, methods, and likely follow-up questions. **End-of-project review (D1.16):** Theo returns to each stage's chat for the deferred gate quiz and his own explanation of that stage's notebooks.
 

@@ -1837,3 +1837,177 @@ Stage 6b (commits `6b9f0db` to `eb8f521`, `outputs/stage_6b_summary.md`) applied
 - **Hedging overlay (D4.6): not pursued.** It was recorded as an optional extension after Stage 6. It needs returns and costs of non-FX instruments outside the D2.x cost model and a rolling hedge-ratio estimate, and it does not answer the project's question (which methods improve the carry strategy within FX). Recorded as considered and not done (Theo's principle: only what is necessary).
 
 **Variants added to log (Stage 6 total):** 42 (S6-001 to S6-042); running total 299.
+
+---
+
+## Stage 7: Final evaluation and write-up
+
+**Date:** design choices D7.1 to D7.13 proposed by Claude and agreed by Theo on 2026-12-23, before the Stage 7 prompt was written and before any evaluation-period computation. **This entry is the freeze of outline Section 5.5.** It is committed before Stage 7a runs; notebook 12 records the commit.
+- Claude listed the open choices from `docs/handoff_notes.md`, filtered under Theo's two principles (the more mainstream choice with clearer logical support; only the research that is necessary), each with a default, a reason and a note on whether it is standard.
+- Theo accepted every default, including the three optional ones: the risk-forecast replication is run (D7.5), W1 Combined is not in the secondary set (D7.4), and 2025-04 is added to the stress episodes (D7.10).
+- Theo then accepted the eight details Claude listed before writing this entry (the DSR inputs, the EVAL-H3 specification, the stop after 7a, the CIP tenors and rates, no same-close diagnostics, unchanged bootstrap settings, the benchmark check, the 2022 window); they are recorded in D7.2 and D7.5 to D7.10.
+
+### Decisions and reasons
+
+#### D7.1 Scope: two questions and how each outcome is read (LOCKED)
+
+- **Question A (strategies).** Do the few weak candidates left by Stages 4 to 6 (0 of 116 verdicts supported) still beat their baselines on 60 months that played no part in choosing them?
+- **Question B (forecasts).** Does the project's only positive finding, that volatility is predictable (logic chain step 3: HAR beats the historical mean and the D1.6 forecast; ATM and VRP predict which currencies will be more volatile, D3.23), hold on the same months?
+- **Data.** Evaluation period 2021-07 to 2026-06 (D0.1): 60 monthly returns, the first the July 2021 return formed at 2021-06-30 (D0.2, D1.12). Run once.
+- **Power, recorded in advance.**
+  - The standard error of an annualized Sharpe ratio over 60 months is about 0.45.
+  - Scaled from discovery (standard error × $\sqrt{T_{disc}/60}$): R1 Combined's Sharpe difference against its baseline has a standard error of about 0.21 (discovery estimate +0.11). SL-1.0 EM's matched ES95 difference has a standard error of about 0.25 pp against the unscaled baseline and 0.4 pp against the vol-targeted baseline (discovery estimates +0.50 and +0.68 pp).
+  - The evaluation can detect failure and overfitting; it cannot prove a small improvement. SL-1.0 EM is the only candidate with real power if its discovery effect is true (roughly an even chance before correction; less after BH, with both baselines required, and given the usual shrinkage of a selected effect).
+- **Readings, recorded in advance.**
+  - **A confirmed** for a candidate: the effect replicates on held-out data. It is reported with its interval as one test among few, not as proof.
+  - **A not confirmed, same sign as discovery:** consistent with a small effect that 60 months cannot detect; no claim.
+  - **A not confirmed, reversed sign:** the discovery (and validation) result was noise.
+  - **B confirmed:** volatility predictability holds out of sample; step 3 of the logic chain ("volatility is predictable, crashes are not") is strengthened.
+  - **B not confirmed:** the forecasting result was specific to 2007–2021; step 3 is qualified in the write-up.
+- **Expectation, recorded in advance.** Question A: "not confirmed" for every candidate is the most likely outcome. Question B: the currency-level ATM and VRP tests (discovery $t$ 4.6 to 17.3) are expected to replicate, HAR against the historical mean probably as well.
+
+#### D7.2 Run structure: Stage 7a and 7b, three notebooks (LOCKED; changes the outline)
+
+- **Stage 7a, notebook `12_evaluation_checks.ipynb`:** the freeze record (D7.3 to D7.6 as tables, with the commit of this entry), the deflated Sharpe ratios (D7.7, pre-evaluation data only) and the evaluation-period data checks (D7.8). **No evaluation-period return of any currency, portfolio or strategy is computed.** Claude Code stops after Stage 7a, whatever the checks show.
+- **Review between 7a and 7b.** Theo approves the class of every evaluation-period CIP episode (D0.12) and decides on anything else the checks flag. The decisions are recorded in the decision log before the Stage 7b prompt.
+- **Stage 7b:** notebook `13_final_evaluation.ipynb` (the single evaluation run, D7.3 to D7.6, D7.9, D7.10) and notebook `14_summary.ipynb` (D7.12).
+- **What changed and why.** The outline planned two notebooks (`12_final_evaluation`, `13_summary`). The D0.12 pre-commitment requires Theo's approval before any evaluation-period return is computed, so the run needs a stop point. A separate notebook keeps "each notebook does one thing" and makes the order checkable in the commit history. Decided before any evaluation-period computation.
+- **Standard or not.** Claude's choice.
+
+#### D7.3 Primary set (LOCKED)
+
+| Candidate | IDs | Baselines (same universe, D1.2 $k$) | Claim (the rule of its stage) | Stated in advance |
+|---|---|---|---|---|
+| R1 Combined: carry-to-realized-risk ranking | S4-003 | unscaled Combined | H4 (D4.10): net Sharpe higher | weak prior (D4.17): positive in both periods under both cost models but $q$ 0.86 / 0.93; more negative skewness than the baseline (discovery −0.75 against −0.39) |
+| SL-1.0: intra-month stop-loss, $c$ = 1, cut to 0.5 | S6-010 (G10), S6-011 (EM), S6-012 (Combined) | unscaled and vol-targeted | H7 (D6.12): ES95 at matched volatility better against both baselines, Sharpe point estimate not lower | one block of three universes (D5.15 (iii), D6.18). EM is the case with discovery support (ES95 against the unscaled baseline $q$ 0.005 / 0.020; against the vol-targeted baseline $q$ 0.104 / 0.105). G10 and Combined are expected not to be confirmed |
+
+- **Baselines.** The unscaled and vol-targeted carry baselines (D1.2, D1.6; $\sigma^*$ the discovery value; cap 2) are run in all four universes (G10, EM, Combined, Options) and reported descriptively: gross, net under the three cost scenarios, break-even multiplier (D2.3), stress episodes (D7.10). Tests use only the baselines each candidate needs.
+- **Specifications are frozen as run** in Stages 4 and 6 (the `src/` code and notebooks 08 and 11). Skewness and matched-vol ES are reported next to R1's Sharpe ratio (D4.17).
+- **Not in the primary set: S3** (ATM portfolio vol targeting; D4.17 made it a candidate only for a direct test of the risk channel). The risk channel is tested where it worked, at the forecast level (D7.5); at the strategy level S3 had no Sharpe or tail gain (discovery net Sharpe −0.06 in G10, 0.11 in Options).
+- **Four candidates, fewer than the outline's target of about five,** on purpose: fewer tests keep power after correction (outline 5.5).
+- **Standard or not.** A small pre-registered confirmatory set is standard practice. The candidates follow D4.17, D6.18 and D6.21.
+
+#### D7.4 Secondary set (LOCKED; interprets outline 5.5)
+
+- **The rule.** Outline 5.5 defines the secondary set as "every other variant that passed validation". Read mechanically, the set is empty or degenerate:
+  - no variant has the verdict "supported" or "discovery only" (116 verdict rows);
+  - "net Sharpe difference against the unscaled baseline positive in discovery and validation under both decision cost models" passes 1 of 94 compared variants, R1 Combined, which is primary (computed in chat from `strategy_tests.csv`);
+  - against the vol-targeted baseline the same filter passes 28 of 72, which reflects the weakness of that baseline (Stage 1 open issues) rather than the variants.
+- **"Passed validation" is therefore read as: named as a candidate in a stage review before any evaluation data were seen** (D4.17, D5.15, D6.18, D6.21).
+- **The set:**
+  - **REV12** (S5-013 to S5-015; `grid`, `ex-post`): committed by D5.15 with its specification frozen; all three universes.
+  - **VTW-EW** (S6-004 to S6-006): weekly EWMA vol targeting (D6.18); all three universes.
+- **Not in the set:**
+  - **W1 Combined** (S4-021): cost-dependent already in discovery (negative under D2.2 at 1x), so not an improvement under D2.10; and the same mechanism as R1 (a tilt towards low-volatility currencies), which is primary. Offered as an alternative and not chosen.
+  - S3 (D7.3); the triggers, R3, the blends, VIX-D, the `-SC` diagnostics, the SL grid cells and S6-031 to S6-042 (D4.17, D5.15, D6.18, D6.21).
+- **Labelling.** Every secondary result is labelled exploratory. Conclusions rest on the primary set (outline 5.5).
+- **Standard or not.** The interpretation is Claude's, recorded openly here.
+
+#### D7.5 Risk-forecast replication, family EVAL-H3 (LOCKED; not in the outline)
+
+- **Portfolio level (4 tests):** HAR (D3.3, plain RV, D3.17) against the historical mean of log RV, for the four unscaled baselines.
+  - HAR is re-estimated on an expanding window from the first training pair in 2007, with only the pairs realized by $t$, across the split (real time, as D3.8). The forecasts formed at 2021-06-30 to 2026-05-29 are evaluated against the realized log RV of 2021-07 to 2026-06.
+  - Test: Clark-West, one-sided, Newey-West standard error with the D3.7 lag rule. Reported with $R^2_{OOS}$.
+  - Reported, not tested: MSE and QLIKE of HAR against the D1.6 63-day forecast (the non-nested comparison of D3.23).
+- **Currency level (6 tests):** Fama-MacBeth of next-month log RV on the signal plus the HAR terms, specification (a) of D3.6, for 1M ATM and 1M VRP, in G10, EM-options and Pooled.
+  - Monthly cross-sections on the 60 evaluation months only; within-month, within-class z-scores clipped at ±3 (D3.6); at least 8 currencies a month; options on the FX source date with the D3.5 fallback; Newey-West on the coefficient series (D3.7).
+  - Claim direction: positive coefficient. All six were positive in Stage 3 ($t$ 4.6 to 17.3).
+- **Why.** Step 3 of the logic chain is the project's only positive finding and rests on 2007–2021 (D3.23). This block is also the direct test of the risk channel that D4.17 reserved for S3.
+- **Standard or not.** All methods are the Stage 3 methods. Adding the block is Claude's proposal.
+
+#### D7.6 Tests, families, claim rules and verdicts in the evaluation period (LOCKED)
+
+- **Tests (D4.9, unchanged):** the Ledoit-Wolf studentized circular block bootstrap for Sharpe differences; the paired circular block bootstrap for differences of ES95 at matched volatility ($\lambda$ computed on the evaluation months, a reporting device); block length 6, 4,999 paths, seed 20261220; two-sided $p$-values; 90% intervals. REV12 is a stand-alone strategy, so its claim is tested with a Newey-West $t$ test of its mean net monthly return (Sharpe ratio above zero).
+- **Families.** BH (primary, $q \le 0.05$; $q \le 0.10$ also reported) and Holm (robustness) within each family and each decision cost scenario: D2.1 at 0.5x and D2.2 at 1x; D2.1 at 1x is reported as the upper bound without $q$ (D2.10).
+
+  | Family | Tests per scenario |
+  |---|---|
+  | `EVAL-PRIMARY` | 7: R1 Combined, Sharpe against the unscaled baseline; SL-1.0 × 3 universes × ES95 against the unscaled and against the vol-targeted baseline |
+  | `EVAL-SECONDARY` | 9: REV12 × 3 universes, mean above zero; VTW-EW × 3 universes × ES95 against the unscaled and against the vol-targeted baseline |
+  | `EVAL-H3` | 10, no cost scenario (D7.5) |
+
+- **Reported outside the families** (family `none`): the Sharpe differences of SL-1.0 and VTW-EW against both baselines (needed for "Sharpe not lower", as D6.12); matched MDD differences with their intervals (D4.9); ES90 at matched volatility.
+- **Evaluation verdict labels (new):**
+  - **confirmed:** the claim holds in the evaluation period ($q \le 0.05$ in the stated direction, and the Sharpe point estimate not lower for ES claims, against every required baseline) under both D2.1 at 0.5x and D2.2 at 1x;
+  - **cost-dependent:** it holds under one of the two decision cost models only;
+  - **not confirmed:** otherwise.
+  - There is no validation-sign condition: the evaluation period is the last block.
+  - Every test also carries a **direction** label, "same sign as discovery" or "reversed", for the readings of D7.1.
+- **ES95 stays the claim** although with 60 months it is the mean of the worst 3 months. The bootstrap interval reports that uncertainty; switching the claim to ES90 now would add a choice made after the discovery results. ES90 and matched MDD are reported as information.
+- **Standard or not.** The tests are standard (D4.9). The family structure and the labels are Claude's.
+
+#### D7.7 Deflated Sharpe ratio at the freeze (LOCKED; information only)
+
+- Computed in notebook 12 from the committed pre-evaluation return tables, for the 10 primary and secondary series and, as reference rows, the unscaled and vol-targeted baselines of G10, EM and Combined.
+- **Common months:** return months 2008-02 to 2021-06 (the latest first month among the candidates is REV12's, 2008-02), net under D2.1 at 0.5x (D2.10).
+- **Inputs to `stats.deflated_sharpe_ratio`:**
+  - $N$ = 299, the running total of `variant_log.csv`;
+  - $V$ = the cross-sectional variance (ddof 1) of the monthly discovery net Sharpe ratios (D2.1 at 0.5x, own months) of every tradable Stage 4 to 6 variant: S4-001 to S4-192, S5-001 to S5-015 and the S6 variants without the 12 `-SC` diagnostics, 237 values. Stage 1 variants are left out because their logged metrics are gross.
+- **Use: information, not a selection gate.** The candidates were chosen by documented reasoning. Expected in advance: every DSR below 0.5 (Stage 4's $SR_0$ was 0.136 monthly, about 0.47 annualized, against candidate net Sharpe ratios of at most 0.27). The write-up states it plainly: by DSR no candidate beats the expected best of 299 trials of noise; they are carried to test weak priors, not as established effects.
+- **Standard or not.** The DSR is standard (Bailey and López de Prado 2014); the common start follows D4.17; the population of $V$ is Claude's choice.
+
+#### D7.8 Evaluation-period data checks before any return (LOCKED; applies the D0.12 pre-commitment)
+
+Run in Stage 7a on 2021-07 to 2026-06; look-back windows may read earlier dates, but pre-evaluation results are not changed.
+- **FX availability and quotes:** coverage per series; month-end fallbacks and missing months (D0.6); crossed quotes (D0.8); the share of days with PX_LAST inside the bid-ask range.
+- **Stale runs:** 5 or more identical PX_LAST values (`data.stale_runs`) on spot and on the 1M and 3M forward points, compared with the pre-evaluation shares.
+- **Forward-point scale consistency:** implied 1M and 3M differentials at every evaluation month-end with the D0.7 scales; the notebook 01 level-break and joint-break screen; the 1M–3M correlation.
+- **Jumps:** the D3.2 bad-print rule on daily spot. A hit on a month-end source date is a blocking item (as D3.2).
+- **Zero spreads:** the D2.4 diagnosis with the same five categories and the 80% rule, on the evaluation days. A currency-component that fails is reported and decided by Theo before Stage 7b (as D2.7). For pre-evaluation days the Stage 2 verdicts stay in force.
+- **CIP gap screen (D0.12):**
+  - fixed thresholds: an episode is 3 or more consecutive months with $|d_m| > 1.5$ pp at 3M; re-entry needs $G'$ below 1.0 pp for 3 months; the normal level $c$ is the currency's median monthly gap over the evaluation period;
+  - USD rate: USD SOFR OIS 3M (`USOSFRC`), and 1M (`USOSFRA`) for the 1M information rows;
+  - local rate: the notebook 01 Step D rate where it runs through the whole evaluation period; otherwise the currency's OIS of the same tenor, for the whole evaluation period with no switch inside it: CAD CORRA OIS (CDOR stops in 2024-06), CHF SARON OIS (CHF LIBOR stops in 2021-12), GBP SONIA OIS (GBP LIBOR stops in 2024-03), JPY TONA OIS (JPY LIBOR stops in 2022-12);
+  - where no substitute exists the currency is screened while its rate exists and is reported as "not screenable" after: PHP (PHIREF stops in 2023-06) at both tenors, IDR at 1M (JIBOR 1M stops in 2025-12). Such a currency stays in the universe, because the screen changes nothing without an approved class-A episode;
+  - every episode gets a proposed class (A, B or C, as D0.12) with a cause. **Theo approves each class before any evaluation-period return is computed.** An approved class-A episode is excluded with the D0.12 treatment, and Stage 7b reports the excluded version as the main result plus a diagnostic version without the exclusion.
+- **Options (inputs of EVAL-H3):** 1M ATM coverage at evaluation month-ends on the FX source dates (D3.5 fallback); stale runs in daily 1M ATM.
+- **Availability only:** whether DBHVG10U and DBHVBUSI are still frozen and FXCTEM8 is live (D1.14); whether the 2016-09-21 composite spot-quote pattern continues (D2.9; median half-spreads, evaluation against validation); universe membership and valid-carry counts per month-end (`currency_metadata.csv`).
+- **Standard or not.** The screens and thresholds are the LOCKED Stage 0 to 3 rules. The OIS substitutions and the "not screenable" handling are Claude's choices.
+
+#### D7.9 How evaluation data enter the code (LOCKED)
+
+- Only notebooks 12 and 13 call `load_processed(..., include_evaluation=True)`. Notebook 12 computes no return.
+- **Rebuild, not rerun.** Notebook 13 rebuilds every baseline and candidate from the processed panels with the `src/` functions and the frozen specifications: the Stage 1 baselines; D2.1 and D2.2 costs with D2.4; R1; the Stage 5 momentum score for REV12; the Stage 6 engine with D6.8 and D6.9 for SL-1.0 and VTW-EW. Earlier notebooks are not rerun.
+- **Regression check.** For every return month up to 2021-06, the rebuilt gross, cost and net returns must equal the committed tables (`net_returns_monthly.csv`, `strategy_returns_monthly.csv`, `momentum_returns_monthly.csv`, `daily_rm_returns_monthly.csv`) within $10^{-12}$. Any difference stops the run and is reported (for example a D3.2 or D6.9 decision on 2021-06-30 that can now see the next day).
+- **Real-time estimators continue across the split** with no new fitting choice: the D1.6 63-day covariance, R1's 63-day RV, the EWMA ($\lambda$ 0.94), the D2.4 backward windows, MOM12's 12-month window, the HAR expanding window (D7.5). $\sigma^*$ stays the D1.6 discovery value of each universe; the cap stays 2.
+- **Outputs go into new tables** (`evaluation_...`), not into `strategy_tests.csv`, `strategy_verdicts.csv`, `variant_log.csv` or `test_log.csv`:
+  - `stats.replace_own_rows` assigns rows by ID prefix, so evaluation rows keyed by `S4-`, `S5-` or `S6-` IDs would be deleted by a later rerun of notebook 08, 09 or 11;
+  - the pre-evaluation tables then stay byte-identical, which makes "nothing changed after the freeze" checkable.
+- **No new variants.** Running a frozen variant on new data is not a new trial; `variant_log.csv` stays at 299 rows. The `S7-` prefix reserved in D6.14 is not used (this supersedes the housekeeping note in `docs/handoff_notes.md`).
+- **`src/` additions are append only,** for example an evaluation-aware version of `data.assign_period` (the existing function raises an error for dates after 2021-06-30 and stays unchanged).
+- **Standard or not.** Claude's choices.
+
+#### D7.10 Stress episodes in the evaluation period (LOCKED; fixed before looking)
+
+By realization month (D1.12, P1.12); native and at matched volatility (evaluation $\lambda$); descriptive only.
+- **2022-01 to 2022-12:** the 2022 Fed hiking cycle and the war in Ukraine. The calendar year is used so that no market outcome (such as the date of the dollar peak) enters the window.
+- **2024-08:** the yen carry unwind (2024-08-05).
+- **2025-04:** the US tariff announcement (2025-04-02). Not in the outline; added by event date before any evaluation-period data were looked at.
+
+#### D7.11 Deviations after unblinding (LOCKED)
+
+- No parameter, threshold, universe, specification, claim or family changes after evaluation-period returns are seen.
+- If a bug is found after the evaluation results are seen, it is fixed and both versions (before and after the fix) are reported, with the reason for the fix stated independently of the results.
+- The decisions of the Stage 7a review (episode classes, any D2.4 failure) are data-validity decisions taken before any evaluation-period return, and are recorded before Stage 7b.
+- **Standard or not.** Reporting deviations from a pre-registered plan is standard practice; the wording is Claude's.
+
+#### D7.12 Summary and write-up (LOCKED)
+
+- `14_summary.ipynb` reads committed outputs only and contains:
+  - one table per hypothesis, H1 to H7: what was tested, the discovery and validation verdicts, and the evaluation result where Stage 7 tests it;
+  - the project's logic chain (steps 1 to 7, `docs/handoff_notes.md`) updated with the evaluation results;
+  - the evaluation-period baseline table (four universes: gross and net Sharpe ratios, break-even multiplier, stress episodes);
+  - a few key figures.
+- **README:** a findings section. Secondary results are labelled exploratory; conclusions rest on the primary set.
+- **After Stage 7, in chat:** the final project summary, the resume update and the memorization sheet (outline Stage 7); then the end-of-project review (D1.16).
+
+#### D7.13 Housekeeping (LOCKED)
+
+- Before Stage 7 writes anything: notebooks 08, 09, 10 and 11, each rerun alone, must leave every output byte-identical.
+- README: the status line still says that Stage 6b "awaits review"; it is updated.
+
+### Open issues / revisit later
+
+- **Stage 7a review:** Theo's class decisions on the evaluation-period CIP episodes and any other flagged item, recorded before the Stage 7b prompt.
+
+**Variants added to log:** 0 (D7.9); running total 299.
