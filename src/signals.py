@@ -413,8 +413,12 @@ def vix_daily_z(vix_daily, vix_month_end, calendar, window=60, min_obs=24):
     Output: DataFrame indexed by weekday d with formation_date (t), vix,
     window_mean (m_t), window_sd (sd_t) and z. A missing VIX_d (US holiday)
     gives z = NaN: no new decision that day.
-    Timing: z_d is known at the close of d (VIX closes at 16:15 New York, after
-    the FX snapshot; the trade is done at the close of d+1, D6.2).
+    The function applies to any daily level feature with a month-end z24 (pass
+    the feature's daily levels and its month-end raw values); it is used this
+    way for the D6.19 triggers (FX vol, EMBI, FCI, MSCI World drawdown).
+    Timing: z_d is known at the close of d. VIX closes at 16:15 New York, before
+    the 17:00 FX snapshot (data dictionary, close times); the trade is done at
+    the close of d+1 (D6.2).
     """
     calendar = pd.DatetimeIndex(calendar)
     monthly = vix_month_end.reindex(calendar)

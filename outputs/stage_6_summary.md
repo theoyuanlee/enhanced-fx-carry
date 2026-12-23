@@ -90,8 +90,8 @@ VIX-D starts with the return dated 2009-01-30 (z24 exists from 2008-12-31), so i
 
 **Reading.**
 - Weekly re-estimation does not raise the Sharpe ratio.
-- The weekly EWMA corner has the least negative matched ES95 in every universe and period, but by only 0.3 to 1.2 percentage points of a monthly return. Most of the gain comes from the estimator (EWMA), not from the frequency.
-- The frequency reference test (VTW-EW against VTM-EW) is significant only in G10: ES95 +0.007, $p$ = 0.012 and 0.010; Sharpe unchanged ($p$ > 0.8).
+- (corrected in Stage 6b, D6.18) Only the corner where both the estimator and the frequency are fast (weekly EWMA) improves matched ES95 consistently: it has the least negative value in all 6 universe × period cells, under both cost models. Neither speed-up alone is consistent. Improvements against the monthly 63-day cell, discovery, D2.1 0.5x (G10 / EM / Combined): estimator only +0.33 / −0.12 / +0.33 pp, frequency only +0.37 / +0.02 / +0.04 pp, both +1.05 / +0.24 / +0.47 pp (D6.15 quotes +0.38 and +1.06 for G10, from the base cell rounded to −0.065). The effect is small and not significant against the vol-targeted baseline.
+- The frequency reference test (VTW-EW against VTM-EW) is significant only in G10: ES95 +0.007, $p$ = 0.012 and 0.010; Sharpe unchanged ($p$ > 0.8). (corrected in Stage 6b, D6.18) This is the one significant reference test, and it is a frequency effect given EWMA.
 - Weekly EWMA roughly doubles turnover; its intra-month D2.2 cost is 0.25% (G10), 0.56% (EM) and 0.43% (Combined) a year.
 
 ### 3.4 The value of one day of lag (Step 8; `-SC` minus tradable, diagnostic, not tradable)
@@ -221,13 +221,15 @@ VIX-D starts with the return dated 2009-01-30 (z24 exists from 2008-12-31), so i
 
 ## 8. Proposed decision-log text (PROPOSED, for Theo to edit)
 
+Superseded by D6.15 to D6.18 as committed in `docs/decision_log.md`.
+
 #### D6.15 Stage 6 results (PROPOSED)
 - **H7 is not supported:** 0 of 12 verdicts (`strategy_verdicts.csv`, S6-001 to S6-012).
 - **Only two ES tests pass BH $q \le 0.05$ under both cost models**, both against the unscaled baseline:
   - SL-1.0 EM: ES95 +0.0050 / +0.0043, $q$ = 0.005 / 0.020; validation agrees. It fails against the vol-targeted baseline ($q$ = 0.104 / 0.105) and on the D2.2 Sharpe point estimate (−0.04).
   - VIX-D Combined, in the wrong direction: −0.0058 / −0.0067, $q$ = 0.034 / 0.012.
 - **No Sharpe test passes.** Most Sharpe differences are negative.
-- **Rule A (2×2):** weekly re-estimation lowers matched ES95 slightly, mostly through the EWMA estimator (G10 −0.065 to −0.054). It does not raise Sharpe and roughly doubles turnover.
+- **Rule A (2×2):** weekly re-estimation lowers matched ES95 slightly, but only when the estimator and the frequency are both fast: the weekly EWMA corner improves in all 6 universe × period cells, neither speed-up alone is consistent, and the one significant reference test (VTW-EW against VTM-EW, G10) is a frequency effect given EWMA (corrected in Stage 6b, D6.18). It does not raise Sharpe and roughly doubles turnover.
 - **Rule B is worse daily than at month-ends:** against S4-027, Sharpe −0.12 ($p$ = 0.032) and ES95 −0.004 ($p$ = 0.022). 75% of its discovery cuts are false, and the baseline earns +15 to +21 bp a day on its half-size days.
 - **One day of lag** changes discovery Sharpe by −0.04 to +0.05 and ES95 by at most ±0.003.
 
