@@ -1,0 +1,4 @@
+column,ticker,eval_weekdays_with_value,eval_distinct_values,last_change_date,first_eval_date,last_eval_date,status
+bench_db_g10_harvest,DBHVG10U Index,1304,1,2020-03-24,2021-07-01,2026-06-30,frozen
+bench_db_balanced_harvest,DBHVBUSI Index,1304,1,2020-03-24,2021-07-01,2026-06-30,frozen
+bench_bbg_em8_carry,FXCTEM8 Index,1304,1304,2026-06-30,2021-07-01,2026-06-30,live

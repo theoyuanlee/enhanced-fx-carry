@@ -1,0 +1,12 @@
+currency,component,eval_days_with_quotes,zero_spread_days,share_holiday,share_repeated_quote,share_stale_run,share_bid_ask_last_equal,share_isolated,share_any_category,only_holiday,only_repeated_quote,only_stale_run,only_bid_ask_last_equal,only_isolated,share_any_excluding_bid_ask_last_equal,verdict
+CLP,spot,1265,7,0.14285714285714285,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+COP,spot,1226,2,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+IDR,points,1199,1,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+IDR,spot,1200,2,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+ILS,spot,1304,23,0.0,0.0,0.0,1.0,0.6521739130434783,1.0,0,0,0,8,0,0.6521739130434783,artifact: all zero spreads treated as missing
+KRW,spot,1222,6,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+MYR,spot,1222,1,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+PEN,spot,1247,2,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+PHP,points,1211,1,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+PHP,spot,1215,1,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
+THB,points,1206,2,0.0,0.0,0.0,1.0,1.0,1.0,0,0,0,0,0,1.0,artifact: all zero spreads treated as missing
