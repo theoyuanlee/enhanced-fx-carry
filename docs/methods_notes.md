@@ -904,3 +904,93 @@ It is logged in `variant_log.csv` with `mechanism` = `ex-post`. REV12 also has `
 - The held-out test has low power over five years.
 - Registering several ex-post ideas would bring back a multiple-testing problem within the secondary set.
 - The rule limits, but cannot remove, the influence of having seen the results: for example, on which ideas are proposed at all.
+
+## Stop-loss rules and the Kaminski and Lo (2014) result (Stage 6, notebook 11, Step 7, decision D6.5)
+
+**What it is.** A stop-loss cuts a position once its loss since a reference point passes a threshold. Here (Rule C) the reference point is the last month-end $t$. The loss is the month-to-date return of the full-size carry baseline, $R_{t,d} = \sum_{\tau \in (t,d]} \sum_i w_{i,t}\, r_{i,\tau}$. The threshold is $-c\,\hat\sigma_t/\sqrt{12}$, i.e. $c$ forecast monthly standard deviations. Once it is crossed, exposure is halved for the rest of the month and restored at the next month-end.
+
+**What theory says.** Kaminski and Lo (2014, "When do stop-loss rules stop losses?") show what a stop-loss does to expected return:
+- if returns follow a random walk, it can only lower the expected return, because it cuts exposure without changing what the remaining exposure earns;
+- it raises the expected return only if returns are positively autocorrelated (momentum), so that a loss today predicts further losses.
+
+A stop-loss can still lower volatility and tail risk. That is the H7 question, which is asked at matched volatility.
+
+**Why it is used here.** It is the standard intra-period rule in the literature, and the only one of the three Stage 6 rules that has no monthly counterpart already tested.
+
+**Assumptions and limitations.**
+- The prior recorded in advance (D6.1) is mildly against Rule C. The carry portfolios' daily-to-monthly variance ratios are below 1 (notebook 03, Step 6b), which is the mean-reversion direction, although not significant.
+- The 0.5 reduction (not a full exit) is a project choice that makes Rules B and C comparable. Kaminski and Lo's result applies in the same direction, scaled by the size of the cut.
+- With at most one cut a month and a re-entry only at the month-end, a cut just before a rebound costs the whole rebound.
+- The threshold $c$ is a free parameter. Three values are reported together (grid, D6.5).
+
+## Weekly EWMA vol targeting, and why estimator and frequency are separated (Stage 6, notebook 11, Step 5, decision D6.3)
+
+**What it is.** Vol targeting scales a portfolio by $s = \min(\sigma^*/\hat\sigma, 2)$. Rule A re-estimates $\hat\sigma$ every Friday inside the holding month, instead of only at the month-end, for the weights chosen at $t$. Two estimators are used:
+- the 63-day sample covariance of D1.6;
+- the RiskMetrics EWMA covariance, $\hat\Sigma_d = \lambda \hat\Sigma_{d-1} + (1-\lambda) r_d r_d^\top$ with $\lambda = 0.94$. Its half-life is about 11 days, so it reacts to a volatility spike within days.
+
+**Why two estimators and two frequencies (a 2×2 table).**
+- Re-estimating a slow estimator more often changes little: a 63-day window moves by about 5 of 63 rows a week.
+- A faster response can therefore come from the estimator, from the frequency, or from both.
+- The 2×2 table (monthly or weekly × sample or EWMA) gives each effect separately: frequency for a given estimator, and estimator for a given frequency.
+
+**Standard or not.** Vol targeting is standard (Moreira and Muir 2017, at monthly frequency). EWMA with $\lambda = 0.94$ is the RiskMetrics standard. Weekly re-estimation is common in practice (Harvey et al. 2018). The 2×2 design is this project's choice.
+
+**Assumptions and limitations.**
+- The month-end scale is the monthly rule's scale, so the weekly variant can only add trades inside the month.
+- Each weekly change costs a spot (reduction) or forward (increase) half-spread on its execution day (D6.8). A noisy estimator therefore pays for trades that do not change risk much.
+- At $\lambda = 0.94$ the EWMA forecast is noisier than the 63-day one, so the comparison is between responsiveness and noise.
+
+## Implementation lag and the same-close diagnostic (Stage 6, notebook 11, Steps 4 and 8, decision D6.2)
+
+**What it is.** A daily signal computed from the close of day $d$ cannot be traded at that same close: by the time the close is known, the market has moved on. The tradable convention (CLAUDE.md, D6.2) is therefore:
+- trade at the close of the next weekday $d+1$;
+- the new exposure first earns the return dated $d+2$;
+- the return dated $d+1$ is still earned at the old exposure.
+
+**The `-SC` diagnostic.** Each rule is also run with execution at the signal's own close (new exposure from $d+1$). It is not tradable:
+- the stop-loss signal *is* the closing price;
+- eight EM currencies are recorded hours before the New York close, so their day-$d$ price is stale by the time the New York close is known.
+
+The difference between the tradable and the `-SC` version measures what one day of lag costs.
+
+**Why it matters here.** H7 asks whether reacting faster helps. If even the same-close version does not help, the lag is not the explanation. If only the same-close version helps, a one-day delay is enough to destroy the effect, and the effect cannot be traded.
+
+**Limitations.**
+- The diagnostic removes only the one-day lag. It does not remove the delay built into each signal itself (a stop-loss fires only after a loss).
+- It also assumes that the close-to-close daily return is earned in full, with no intraday path.
+- Look-ahead and same-day execution of the tradable rules are excluded by construction (sanity check 4, the gate item).
+
+## The intra-month cost extension of D2.1 and D2.2, and why D2.2 decides for H7 (Stage 6, notebook 11, Step 4, decision D6.8)
+
+**What it is.** The Stage 2 cost models price only month-end trades. D6.8 extends both to trades inside the month:
+- a reduction of $|\Delta w|$ pays the spot half-spread of its execution day, the same rule as a D1.7 early exit;
+- an increase pays the 1M outright forward half-spread, as for a new forward;
+- at the month-end, D2.1 closes only what is still held at $t+1$, at $h^S_{t+1}$;
+- D2.2 rolls from the position actually held at the end of the month: `trading_realistic_costs_held` is the D2.2 function with an explicit previous position.
+
+**Why D2.2 decides for H7.** Under D2.1 every position is closed at the month-end anyway. An intra-month reduction only moves part of that closing trade to an earlier day, so the D2.1 cost hardly changes (it changes by the difference between the two days' spot spreads). D2.2 is different: a position that could have been rolled cheaply through an FX swap at the month-end must be partly closed inside the month and reopened as a new forward at the next month-end. D2.2 therefore charges the extra turnover that D2.1 ignores. This is the turnover blindness of D2.1 that D2.10 anticipated.
+
+**Standard or not.** No literature standard. It is a direct extension of D2.1, D2.2 and the D1.7 precedent (project choice).
+
+**Limitations.**
+- It assumes that a scale change is executed by trading the held 1M forward (reduction) or a new 1M forward (increase) at that day's composite quotes, without market impact.
+- Partial reductions of NDFs are assumed to cost the spot half-spread, as for deliverable currencies.
+
+## The extreme-quote screen on intra-month trade days (Stage 6, notebook 11, Step 4, decision D6.9)
+
+**What it is.** Composite quotes occasionally show an isolated, absurd spread, for example a PHP forward half-spread of 11,649 bp on 2010-02-11. Month-end trades never fell on such a day (Stage 2). Intra-month trades happen on many more days, so one bad quote could dominate a variant's cost.
+
+**The rule.** On an intra-month execution day $e$, an effective half-spread $h$ is replaced by the median $m$ of the positive values of the previous 63 weekdays (at least 20 of them) if both hold:
+- $h > 10m$;
+- the next weekday's value is back within $2m$.
+
+**Why this rule.**
+- Genuine crisis widening is about 2 to 4 times the median and lasts for days (Stage 2), so it is never replaced.
+- An isolated spike that reverses the next day is a quote error.
+
+The rule uses day $e+1$, so it is a data-validity rule, like the D3.2 bad-print rule, not a trading rule. Every hit is reported with its effect on costs, and month-end spreads are never screened, so the baselines are unchanged.
+
+**Limitations.**
+- The thresholds 10 and 2 are choices.
+- A genuine one-day spread spike that reverses would be replaced as well. Such a spike would hardly be tradable at that quote anyway, so this matters little.

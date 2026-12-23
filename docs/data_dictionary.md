@@ -797,3 +797,63 @@ Portfolios: the four unscaled baselines (G10, EM, Combined, Options). Targets: `
 | `test_log.csv` | 44 rows of notebook 10 (`notebook` = `10_lasso_vol_forecast`): H3TS-LASSO 8, H2-LASSO 8 (Clark-West against the control model, BH and Holm within family), 28 reference rows (family `none`). `test_id` keeps the `S3-nnnn` numbering of `stats.write_test_log_rows`. 2,240 rows in total | — |
 
 **Families and counts (D5.9).** H3TS-LASSO 8, H2-LASSO 8. The conditional families H5L-SR-U, H5L-SR-V, H5L-ES-U, H5L-ES-V are empty: no forecast passed D5.10, so no LASSO strategy was run and no variant was logged.
+
+## 14. Stage 6 panels and tables (notebook 11)
+
+Stage 6 asks Question C (D6.1): does the reaction of the monthly crash rules, made faster (decided at the close of day $d$, executed at the close of $d+1$, D6.2), reduce ES95 and drawdown at matched volatility, net of costs? Universes G10, EM, Combined (D6.11).
+
+**Date conventions.**
+- Monthly weights and month-start scales are dated by the formation month-end $t$ (`formation_date`).
+- An intra-month decision has a `signal_date` $d$ (the close whose data trigger it, $t < d < t+1$) and a `portfolio_execution_date` $e$ (the next weekday, or $d$ itself for the `-SC` diagnostics).
+- A currency trade has its own `execution_date` $e_i \ge e$: the first weekday on which the currency's price is observed.
+- An in-force scale is dated by the **return day** $\tau$ it earns. A trade at the close of $e_i$ first affects the return dated the weekday after $e_i$.
+- Monthly returns and every cost of a holding month are dated by the realization month-end $t+1$ (`realization_date`, D1.12).
+- Nothing after 2021-06-30 is loaded or produced. The weights formed at 2021-06-30 are never paired with a return.
+
+**Variant IDs.**
+
+| IDs | Rule | Universes | Origin | Mechanism |
+|---|---|---|---|---|
+| `S6-001` to `S6-003` | `VTW-63`: weekly vol targeting, 63-day sample covariance (D6.3) | G10, EM, Combined | pre-registered | ex-ante |
+| `S6-004` to `S6-006` | `VTW-EW`: weekly vol targeting, EWMA $\lambda = 0.94$ | G10, EM, Combined | pre-registered | ex-ante |
+| `S6-007` to `S6-009` | `VIX-D`: the Stage 4 VIX trigger checked daily (D6.4) | G10, EM, Combined | pre-registered | ex-ante |
+| `S6-010` to `S6-012` | `SL-1.0`: intra-month stop-loss, $c = 1$ (D6.5) | G10, EM, Combined | pre-registered | ex-ante |
+| `S6-013` to `S6-015` | `SL-0.5` (discovery only) | G10, EM, Combined | grid | ex-ante |
+| `S6-016` to `S6-018` | `SL-1.5` (discovery only) | G10, EM, Combined | grid | ex-ante |
+| `S6-019` to `S6-030` | `-SC` same-close diagnostics of S6-001 to S6-012, same order; not tradable | G10, EM, Combined | pre-registered | none |
+
+**Baselines and references.**
+- Baselines keep their Stage 4 names: `baseline_{U}_unscaled`, `baseline_{U}_vol_targeted`.
+- `S1-037` to `S1-039`: `VTM-EW`, the Stage 1 monthly EWMA vol targeting, recomputed net under D2.10; its validation months are computed for the first time in Stage 6.
+- `S4-025` to `S4-027`: the Stage 4 monthly VIX trigger.
+
+**Scenarios:** `gross`, `d21_0.5x` (primary), `d22_1x`, `d21_1x` (upper bound), with the intra-month costs of D6.8. **Periods:** `discovery` (realizations to 2018-06-29) and `validation` (2018-07-31 to 2021-06-30).
+
+### 14.1 Processed panels (`data/processed/`, local only)
+
+| Panel | Rows | Columns | Date convention |
+|---|---|---|---|
+| `daily_rm_scale_paths.parquet` | 1,104,960 | `date`, `variant_id` (S6-001 to S6-030), `formation_date`, `currency`, `scale` (in-force scale of the held currency on that return day; the position is `weight` × `scale`) | `date` = return day $\tau$ (so the load guard applies) |
+| `daily_rm_trades.parquet` | 92,803 | `date` (= `execution_date`), `variant_id`, `formation_date`, `currency`, `signal_date`, `portfolio_execution_date`, `old_scale`, `new_scale`, `delayed` (True if the currency traded after $e$), `component` (`spot` for a reduction, `forward` for an increase), `h_quoted`, `median_63` (63-weekday median of positive values, D6.9), `h_next`, `screened`, `h_used` (log half-spread charged) | `date` = execution day $e_i$ |
+
+### 14.2 Tables (`outputs/tables/`)
+
+| Table | Content | Date convention |
+|---|---|---|
+| `daily_rm_returns_monthly.csv` | Long: `realization_date`, `variant_id` (the 30 S6 variants, the 6 baselines, the references S1-037 to S1-039 and S4-025 to S4-027), `scenario`, `gross_return`, `cost` (total), `cost_intra` (the part paid on intra-month trades), `net_return`; monthly log units. 27,012 rows | `realization_date` = $t+1$ |
+| `daily_rm_decisions.csv` | Portfolio-level decisions: `variant_id`, `formation_date`, `signal_date`, `portfolio_execution_date`, `old_scale`, `new_scale` (decided scales), `void` (True if the execution day is on or after the month-end, so the month-end rebalance supersedes it). 8,874 rows | signal and execution days |
+| `daily_rm_metrics.csv` | As `strategy_metrics.csv` (Section 12.2), per `variant_id` × `scenario` × `period` × `sample` (`own`; `common` from the return dated 2009-01-30, the first VIX-D month) × `basis` (`native`, `matched_vs_unscaled`, `matched_vs_vol_targeted`), with `compared_with`, `lambda` (from gross returns on the compared months), plus `mean_cost_intra_annual`, `turnover_annual` (all intra-month trades plus the month-end change from the held end-of-month position, two-way), `mean_gross_exposure`, `mean_scale` ($|w|$-weighted in-force scale over return days). `dsr` is empty (D6.12). 1,632 rows | periods by realization date |
+| `daily_rm_vt_2x2.csv` | The D6.3 2×2 table: per `universe` × `period` × `scenario` (`d21_0.5x`, `d22_1x`) × `estimator` (`63-day sample`, `EWMA 0.94`) × `frequency` (`monthly`, `weekly`): `variant_id`, `n_months` (common months of the four corners), `sharpe`, `ann_vol`, `es95`, `es95_matched` and `max_drawdown_matched` (matched to the unscaled baseline), `lambda`, `skew`, `turnover_annual`, the cost columns (total, intra-month, month-end), `mean_scale`, `weekly_decisions_per_year`. 72 rows | realization months |
+| `daily_rm_trigger_stats.csv` | Per variant × `period`: `decisions_per_year`, `void_decisions`, `currency_trades_per_year`, `delayed_trades`, `median_delay_weekdays`, `screened_trades`, `screen_cost_effect_annual_1x` (cost saved by D6.9, log units a year), and for Rules B and C `share_days_reduced`, `intra_month_cuts`, `false_trigger_share` (a cut is false if the unscaled baseline's cumulative daily return over the days earned at the reduced scale is ≥ 0, D6.12), `mean_baseline_daily_return_cut_days_bp`, `mean_baseline_daily_return_other_days_bp`. 54 rows | periods by realization date |
+| `daily_rm_spread_screen.csv` | D6.9 hits, one row per `currency` × `component` × `execution_date`: `h_quoted_bp`, `median_bp`, `h_next_bp`, `h_used_bp`, `variant_ids` (`;`-separated). 101 rows | execution days |
+| `daily_rm_lag_diagnostic.csv` | Per pre-registered variant × `period` × decision `scenario`: `sc_variant_id`, `n_months`, `sharpe_tradable`, `sharpe_same_close`, `delta_sharpe_sc_minus_tradable`, `delta_es95_matched_sc_minus_tradable` (matched to the unscaled baseline), `status` (`diagnostic, not tradable`). 48 rows | realization months |
+| `daily_rm_crash_months.csv` | One row per `universe` × month × pre-registered rule, for the D5.5 discovery crash months and every D1.10 episode month: `period`, `episode`, `crash_month`, `baseline_gross_return`, `previous_month_gross_return`, `previous_month_sign`, `worst_daily_return`, `worst_day`, `worst_day_share_of_month_loss`, `variant_id`, `rule`, `compared_with` (vol-targeted baseline for Rule A, unscaled for B and C), `first_execution_date`, `comparison_return_after_first_execution`, `comparison_return_before_first_execution` (comparison baseline's daily returns summed after and up to that day), `diff_d21_0.5x`, `diff_d22_1x` (net return minus the comparison's, native). 276 rows | `realization_date` = $t+1$; days within the holding month |
+| `daily_rm_crash_summary.csv` | Discovery crash months only. Per `universe` × `rule` × `split` (`previous month`, `worst-day share`, `all`) × `group`: `months`, `median_worst_day_share`, mean differences and hit rates under both decision scenarios, `months_with_intra_change`, mean comparison returns after and before the first execution. 60 rows | realization months |
+| `daily_rm_stress_episodes.csv` | As `strategy_stress_episodes.csv`: per series × `universe` × `basis` (`native`, `matched_vs_unscaled (discovery lambda)`) × D1.10 `episode`, net `d21_0.5x`: `lambda`, `episode_months`, `fully_covered`, `n_months`, `cumulative`, `worst_month`, `worst_month_date`, `max_drawdown` (blank if not fully covered). 288 rows | episodes by realization month |
+| `stage6_variant_metrics.csv` | As `stage4_variant_metrics.csv`: the native, own-sample rows of `daily_rm_metrics.csv` for the 30 S6 variants, `variant_id` renamed `id`. 216 rows | periods by realization date |
+| `strategy_tests.csv` | 1,269 `S6-` rows after the Stage 5 rows (4,257 in total): families `H7-SR-U`, `H7-SR-V`, `H7-ES-U`, `H7-ES-V` (12 tests each), `H7-SL-SR`, `H7-SL-ES` (9 each; the SL-1.0 rows there have `sample` = `own (grid cell)`) per decision scenario; `none` (matched-vol MDD and the reference rows, with baseline labels `vtm_ew (k=…)`, `s4_vix_trigger (k=…)`, `tradable (S6-0nn)`); `validation (descriptive)`. Reference rows carry the S6 variant's ID | months by realization date |
+| `strategy_verdicts.csv` | 12 `S6-` rows (104 in total): `hypothesis` = `H7`, `channel` = `vol_targeting`, `trigger` or `stop_loss`, tail claim at matched volatility against both baselines (D6.12) | summary |
+| `variant_log.csv` | 30 rows `S6-001` to `S6-030`, `stage` = 6, description tags `[H7-vt]`, `[H7-trigger]`, `[H7-stop]`, `[H7-stop grid]`, `[H7-diagnostic SC]`; key metrics net D2.1 0.5x with the D2.2 1x Sharpe. Running total 287 | — |
+| `strategy_tests__v2_20261222.csv`, `strategy_verdicts__v2_20261222.csv`, `variant_log__v2_20261222.csv` | The Stage 5b versions (2,988, 92 and 257 rows), kept before notebook 11 first wrote ([P6.3]) | — |
+
+**Families and counts (D6.12).** Per decision scenario (`d21_0.5x`, `d22_1x`): H7-SR-U 12, H7-SR-V 12, H7-ES-U 12, H7-ES-V 12, H7-SL-SR 9, H7-SL-ES 9. `d21_1x` rows are information (no $q$).
