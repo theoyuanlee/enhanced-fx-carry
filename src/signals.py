@@ -471,3 +471,20 @@ def month_to_date_return(weights, daily_returns_clean, calendar, exits=None):
     out = pd.concat(frames)
     out.index.name = "date"
     return out
+
+
+def daily_drawdown(series, window=252, min_obs=200):
+    """Daily drawdown of a price level from its rolling high (D6.19, P6.22; MDD-D trigger).
+
+    x_d = log X_d - log max(X over the `window` rows ending at d), with at least
+    `min_obs` non-missing values in the window; 0 or negative. This is the daily
+    form of the notebook 05 month-end drawdown feature (msci_world_dd): on a
+    month-end whose value comes from that same day the two are equal.
+
+    Inputs: series (Series by weekday, close-of-day level, e.g. msci_world from
+    macro_daily; one row per weekday, so that `window` rows = 252 weekdays).
+    Output: Series by weekday. A missing X_d gives NaN (no new decision that day).
+    Timing: x_d is known at the close of d (it uses levels dated <= d only).
+    """
+    rolling_max = series.rolling(window, min_periods=min_obs).max()
+    return np.log(series) - np.log(rolling_max)
