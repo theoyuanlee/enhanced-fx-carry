@@ -1691,4 +1691,105 @@ Stage 5b (commits `86695ba` to `612178d`, `outputs/stage_5b_summary.md`) applied
 - **Stage 7:** unchanged (`docs/handoff_notes.md`).
 - **Hedging overlay** (D4.6): optional extension after Stage 6.
 
-**Variants added to log:** expected 30 (S6-001 to S6-030); running total 287.
+**Variants added to log:** 30 in the Stage 6 run (S6-001 to S6-030), running total 287; 12 planned in Stage 6b (S6-031 to S6-042, D6.19), running total 299.
+
+### Stage 6 results and review (2026-12-22)
+
+#### What was done
+
+Stage 6 (commits `c8577de` to `31e73e8`, `outputs/stage_6_summary.md`) ran under D6.1 to D6.14:
+- **Housekeeping (D6.14):** notebook 08 `STAGE_ORDER` gains `S6-` and `S7-`; notebook 09 writes its shared rows in stage order (its check 10 was made stage-aware as well). Both rerun alone with byte-identical outputs.
+- **`src/` additions** (append only): the timing engine `backtest.intra_month_scale_paths`, `intra_month_strategy_returns`, `trading_realistic_costs_held`, `screen_intra_month_spreads`; `signals.vix_daily_z`, `signals.month_to_date_return`.
+- **Notebook `11_daily_risk_management.ipynb`:** Rules A, B and C, the same-close diagnostics, tests, verdicts, trigger statistics, crash months and episodes; 13 of 13 sanity checks pass.
+- Docs (methods notes, data dictionary Section 14, artifact registry, README) and the stage summary.
+
+**Claude's review (2026-12-22).**
+- Read the new `src/` code and notebook 11. Checked: signal days strictly inside the holding month; execution at the next weekday, void at or after the month-end; per-currency delay on days without an observed price; in-force scale from the return day after the execution close; D2.1 closing leg on the position left at the month-end; D2.2 roll on the position actually held; the daily VIX z with window moments frozen at $t$; the month-to-date return from returns dated $\le d$.
+- Recomputed from the committed CSVs, outside the notebook: all 72 discovery ES95 differences at matched volatility of the 12 pre-registered variants against both baselines (largest gap $1.2 \times 10^{-16}$) and their Sharpe differences (third decimal, ddof); the BH $q$ of one family; the gross identity in every month without an intra-month trade (Rule C against the unscaled baseline and Rule B against S4-025 to S4-027: difference exactly 0); execution lags of all 8,874 portfolio decisions (exactly one weekday for tradable variants, zero for `-SC`); at most one Rule C cut a month; no output date after 2021-06-30.
+- No bug and no look-ahead found.
+- **Two problems found.** (i) The reading of the 2×2 table in notebook 11 and the summary ("the tail improves mostly through the estimator, not the frequency") does not match the table's own numbers (D6.15). (ii) The docstring of `signals.vix_daily_z` says VIX closes at 16:15 New York "after the FX snapshot"; 16:15 is before the 17:00 FX snapshot (data dictionary). Neither changes a number. Both are corrected in Stage 6b (D6.18).
+
+#### D6.15 Stage 6 results (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+**Counts.** 30 variants (S6-001 to S6-030), running total 287; `strategy_tests.csv` +1,269 rows (4,257); `strategy_verdicts.csv` +12 rows (104).
+
+**Verdicts (D6.12).** All 12 pre-registered claims are **not supported**, under both decision cost models; none is "discovery only" or "cost-dependent".
+- `H7-ES-U`: two tests at $q \le 0.05$ under both cost models: **SL-1.0 EM** (ES95 at matched volatility +0.0050 / +0.0043, $q$ 0.005 / 0.020; validation agrees) and **VIX-D Combined** in the wrong direction (−0.0058 / −0.0067, $q$ 0.034 / 0.012).
+- `H7-ES-V`: none at $q \le 0.10$ (smallest 0.104 / 0.105), although 11 and 10 of 12 estimates are positive.
+- `H7-SR-U`, `H7-SR-V`: none at $q \le 0.05$; against the unscaled baseline 10 and 11 of 12 Sharpe differences are negative.
+- `H7-SL-ES`: SL-0.5 EM and SL-1.0 EM (and SL-0.5 Combined under D2.1 0.5x) at $q \le 0.05$, all positive.
+
+**SL-1.0 EM, the closest case.** It fails against the vol-targeted baseline ($q$ 0.104 / 0.105), and its D2.2 Sharpe point estimate is 0.04 below the unscaled baseline's. Discovery, gross: skewness −0.15 (unscaled baseline) → +0.08, ES95 −4.1% → −3.5%, volatility almost unchanged (7.0% → 6.9%). Turnover rises from 6.7 to 11.2 a year, so D2.2 lowers its net Sharpe from 0.25 to 0.19.
+
+**Rule A, the 2×2 table (corrected reading; discovery, 134 common months, D2.1 0.5x).** Improvement of matched ES95 against the monthly 63-day cell, in percentage points of a monthly return:
+
+| | estimator only (monthly, EWMA) | frequency only (weekly, 63-day) | both (weekly, EWMA) |
+|---|---|---|---|
+| G10 | +0.33 | +0.38 | +1.06 |
+| EM | −0.12 | +0.02 | +0.24 |
+| Combined | +0.33 | +0.04 | +0.47 |
+
+- Only the corner where both are fast improves the tail consistently: it has the least negative matched ES95 in all 6 universe × period cells, under both cost models. Neither speed-up alone is consistent.
+- The effect is small (0.2 to 1.2 pp) and not significant against the vol-targeted baseline (VTW-EW $q$ 0.10 to 0.35). The one significant reference test, VTW-EW against VTM-EW in G10 (ES95 +0.007, $p$ 0.012 / 0.010), is a **frequency** effect given EWMA.
+- Weekly re-estimation does not raise the Sharpe ratio, and weekly EWMA roughly doubles turnover (G10 5.7 → 12.3 a year).
+- **Correction.** Notebook 11 and `stage_6_summary.md` state that the gain comes "mostly through the estimator". That holds for Combined in discovery only; in G10 the frequency step given EWMA is the larger one.
+
+**Rule B is worse daily than at month-ends.** Against the Stage 4 trigger of the same universe (D2.1 0.5x / D2.2 1x): Combined Sharpe −0.12 / −0.15 ($p$ 0.032 / 0.022) and ES95 −0.004 / −0.005 ($p$ 0.022 / 0.009); G10 and EM Sharpe −0.09 to −0.13 ($p$ 0.035 to 0.10).
+- 75% of its 24 discovery cuts are false; the unscaled baseline earns +15 to +21 bp a day on its half-size days, against +0.3 to +0.9 bp on other days.
+- The cuts cluster in a few episodes (discovery: 7 in 2011, 6 in 2016, 4 in 2015). In validation (25 cuts, 13 of them in 2019) the 60-month window spans a calm period, so modest VIX rises give $z > 1$ (32% of validation days at half size).
+
+**One day of lag.** Same-close minus tradable: discovery Sharpe −0.04 to +0.05, matched ES95 within ±0.003.
+
+**Crash months (descriptive).** SL-1.0 cuts after most of the month's loss: of the mean crash-month loss in months where it acts, 89% (G10), 64% (EM) and 71% (Combined) comes before its execution day. No rule moves before 2015-01-15.
+
+#### D6.16 Reading of Question C (LOCKED; drafted by Claude Code, edited by Claude, confirmed by Theo 2026-12-22)
+
+- **H7 is not supported.** Reacting inside the month does not reduce expected shortfall at matched volatility against both monthly baselines, net of costs.
+- **Mainly cause (a) of D6.1, timing:** the stop-loss acts after most of a crash month's loss; the fastest crashes (2015-01, 2015-08) are one- or two-day jumps; VIX spikes are followed by carry rebounds; weekly vol targeting acts early but changes exposure by little.
+- **Not mainly cause (b), costs:** the two decision cost models agree on every verdict, and the rules are not ahead before costs either. D2.2 widens the gap for the high-turnover rules.
+- Low power adds to this (the largest tail effects are 0.5 to 1 pp of monthly ES95).
+- **The logic chain, completed:** carry crashes can be neither predicted (Stages 3 to 5) nor escaped by reacting faster (Stage 6). The one hint is the stop-loss in EM, significant against the unscaled baseline only.
+
+#### D6.17 Stage 6 interpretations (LOCKED; Claude Code's interpretations, checked by Claude, confirmed by Theo 2026-12-22)
+
+1. A trade on a D1.7 exit day itself is allowed (none matters; 9 exits in the sample).
+2. Turnover ignores the D1.7 exit zeroing, as `backtest.turnover` in Stages 1 to 5.
+3. The crash-month summaries use the discovery crash months; the month table also lists the episode months, including 2020-03.
+4. The SL-1.0 rows in `H7-SL-SR` and `H7-SL-ES` carry `sample` = `own (grid cell)`, so that `claim_verdict` does not read them twice.
+5. Notebook 09's check 10 was made stage-aware as part of D6.14; its outputs are unchanged.
+6. VTM-EW (S1-037 to S1-039) is reproduced against Stage 1 on discovery only; its validation months are computed for the first time in Stage 6, with the Stage 1 code.
+7. A currency may trade on a market holiday on which its price is observed (for example 2016-01-01). The D6.9 screen handles the extreme quotes; the effect on tradable variants is at most 2 bp a year. Kept.
+
+#### D6.18 Stage 6 review decisions and Stage 6b (LOCKED; Claude proposed, Theo decided 2026-12-22)
+
+- **No change to the Stage 6 design or results.** The gate item "trigger timing verified" is satisfied (notebook 11, check 4).
+- **Stage 6b, a small revision run** (Theo: fix the known small problems now):
+  - **(a) Text corrections:** the 2×2 reading (D6.15) in notebook 11 and `stage_6_summary.md`; the docstring of `signals.vix_daily_z`. No number changes.
+  - **(b) Daily versions of the other four Stage 4 triggers** (D6.19). Theo asked for them after seeing the Stage 6 results, because only the VIX trigger had been tested at daily frequency.
+  - **(c)** A descriptive table of trigger cuts by calendar year (D6.15, Rule B), so that the clustering can be read in the notebook.
+- **Copper was discussed and not added.** Theo asked whether copper, which an earlier analysis had found informative, was missed. Claude's evaluation: copper's 1M return was tested in Stage 3 and Stage 5. It has no information about returns (smallest $q$ 0.56). For EM portfolio risk it is a lead in sample ($t$ −2.82, $p$ 0.005, rank 3 of 37) that does not survive BH ($q$ 0.14) or out of sample ($q$ 0.28), and LASSO never keeps it for risk. It was not a Stage 4 trigger, so a daily copper rule would need new choices (direction, transformation, threshold). Theo asked for the four Stage 4 triggers only.
+- **Possible Stage 7 candidates (not a freeze, D4.14):**
+  - **SL-1.0 in all three universes as one block** (S6-010 to S6-012), with EM stated in advance as the case with discovery support. Carrying EM alone would select a universe after seeing results, which the D5.15 rule (iii) excludes. Primary or secondary set is decided at the freeze.
+  - **VTW-EW** (S6-004 to S6-006), secondary set: consistent direction in all six cells, mainstream mechanism, but no significant test and twice the turnover.
+  - **Not candidates:** VIX-D (worse than its monthly version), the `-SC` diagnostics (not tradable), the SL grid cells (discovery-only grid). The D6.19 triggers are judged after Stage 6b.
+- **The VIX-rebound pattern** (Rule B's half-size days are the baseline's best days) is recorded as a descriptive finding, found ex post, with two sources: rebounds after VIX spikes, and a 60-month window that makes modest VIX rises look large in calm periods. It does not become a rule; any rule built on it would fall under D5.15.
+
+#### D6.19 Stage 6b: daily versions of the other four Stage 4 triggers (LOCKED; Theo asked, specification by Claude)
+
+- **Rules.** The four Stage 4 month-end triggers other than VIX (D4.5, threshold 1, scale 0.5), with only their frequency changed, exactly as Rule B (D6.4):
+
+  | Tag | Feature (D3.4) | Stress direction | Stage 4 counterpart (G10, EM, Combined) |
+  |---|---|---|---|
+  | `FXV-D` | JPM Global FX volatility (level) | high | S4-029 to S4-031 |
+  | `EMBI-D` | EMBI Global spread (level) | high | S4-033 to S4-035 |
+  | `FCI-D` | Bloomberg US Financial Conditions Index (level) | low | S4-037 to S4-039 |
+  | `MDD-D` | MSCI World drawdown from its 252-weekday high (log points) | low | S4-041 to S4-043 |
+
+  - At month-end $t$ the scale is the Stage 4 scale (from z24 at $t$).
+  - On each weekday $d$ inside the month, $z_d = (x_d - m_t)/sd_t$, with $m_t$ and $sd_t$ the rolling 60-month mean and standard deviation of the month-end feature that define its z24 at $t$. For `MDD-D`, $x_d = \log X_d - \log \max(X \text{ over the 252 weekdays ending at } d)$ (at least 200 observations), the daily form of the notebook 05 definition.
+  - Target 0.5 if $z_d$ is beyond 1 in the stress direction, otherwise 1; execution, costs, the spread screen and the engine as in D6.2 to D6.9. A missing $x_d$ gives no new decision.
+- **Universes:** G10, EM, Combined. 12 variants, S6-031 to S6-042. No same-close diagnostics.
+- **Labels.** `origin` = `grid` (not registered before the Stage 6 run); `mechanism` = `ex-ante` (the D4.5 mechanism, written before Stage 4), with the note that the daily versions were added after the Stage 6 results.
+- **Tests.** As Rule B: against both monthly baselines, in their own families `H7X-SR-U`, `H7X-SR-V`, `H7X-ES-U`, `H7X-ES-V` (12 tests each per decision scenario), plus reference rows against each Stage 4 counterpart (family `none`). The D6.12 claim rule is applied and recorded with `hypothesis` = `H7X` (exploratory). **The H7 families, $q$ values and verdicts of D6.15 do not change.**
+- **Expectation recorded in advance.** The Stage 4 versions had 44% to 100% false triggers (D4.15), and the daily VIX trigger was worse than its monthly version (D6.15). No improvement is expected.
+- **Counts:** 12 new variants; running total 299.

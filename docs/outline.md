@@ -348,6 +348,11 @@ So the February 2015 return is stored on 2015-02-27, and the return row dated 20
   - **Execution (D6.2):** signals at the close of day $d$ trade at the close of $d+1$; a same-close version is reported as a non-tradable diagnostic of the one-day lag.
   - **Costs and quotes (D6.8, D6.9):** intra-month reductions pay the spot half-spread and increases the 1M forward half-spread of the execution day, under both cost models; extreme quotes that reverse the next day are replaced by the trailing median.
   - **Universes and claim (D6.11, D6.12):** G10, EM, Combined; both monthly baselines; one tail claim per variant (ES95 at matched volatility, Sharpe not lower), families `H7-...`.
+- **Outcome (decision log, Stage 6; D6.15 to D6.19).**
+  - **H7: not supported** (0 of 12 verdicts, under both cost models). Reacting inside the month does not reduce ES95 at matched volatility against both monthly baselines.
+  - **Why:** mainly timing, not costs. The stop-loss acts after most of a crash month's loss; the fastest crashes are one- or two-day jumps; the daily VIX trigger cuts before rebounds and is worse than its month-end version; weekly vol targeting improves the tail only when both the estimator and the frequency are fast, and only slightly. One day of execution lag costs little.
+  - **One hint:** the stop-loss in EM improves the tail significantly against the unscaled baseline only (possible Stage 7 candidate, carried with all three universes, D6.18).
+  - **Stage 6b (D6.18, D6.19):** text corrections, and the daily versions of the other four Stage 4 triggers (JPM FX vol, EMBI, financial conditions, MSCI World drawdown), added after the results and tested in their own families.
 
 **Gate checklist:**
 - Trigger timing verified (no same-day execution).
