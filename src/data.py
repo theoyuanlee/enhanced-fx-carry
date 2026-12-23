@@ -529,3 +529,153 @@ def neutralize_bad_prints(daily_returns, sigma_window=63, min_obs=42, threshold=
     corrected = pd.concat(frames, ignore_index=True)
     hits = pd.DataFrame(hits, columns=["currency", "date", "next_date", "r_d", "r_next", "sigma_hat", "ratio"])
     return corrected, hits
+
+
+# ---------------------------------------------------------------------------
+# Stage 7a: Stage 0 screen helpers moved from notebook 01 (append only, P7.3)
+# The logic is unchanged; notebook 01 keeps its own copy and is not rerun.
+# Notebook 12 proves the equivalence on pre-evaluation data (its checks 4 to 7).
+# ---------------------------------------------------------------------------
+def raw_points_from_outright(spot_last, fwd_last, scale, raw_quote_direction):
+    """Rebuild raw Bloomberg forward points from converted outright prices (P7.3).
+
+    Inputs
+    - spot_last, fwd_last: PX_LAST of spot and of the outright forward of one
+      tenor, in USD per foreign currency (as stored in fx_daily, D0.8);
+      Series or arrays aligned on the same dates.
+    - scale: the LOCKED forward-point scale of the currency (D0.7).
+    - raw_quote_direction: "USD_PER_FOREIGN" or "FOREIGN_PER_USD" (the
+      direction of the raw Bloomberg tickers, currency_metadata.csv).
+
+    Output: raw points in the ticker's own direction and units,
+    P = (F - S) x scale for USD_PER_FOREIGN quotes and
+    P = (1/F - 1/S) x scale for FOREIGN_PER_USD quotes (the inversion is
+    undone first), rounded to 6 decimals so that floating-point noise from
+    the inversion cannot break an exact equality (as D2.12 and notebook 04).
+    Timing: each value describes the close of its own date.
+    """
+    if raw_quote_direction == "USD_PER_FOREIGN":
+        points = (fwd_last - spot_last) * scale
+    elif raw_quote_direction == "FOREIGN_PER_USD":
+        points = (1.0 / fwd_last - 1.0 / spot_last) * scale
+    else:
+        raise ValueError(f"unknown quote direction {raw_quote_direction!r}")
+    return np.round(points, 6)
+
+
+def implied_differential_pp(spot, fwd, tenor_months):
+    """Annualized forward-implied rate differential in percentage points (P7.3).
+
+    (12 / m) x (log S - log F) x 100, with S and F in USD per foreign
+    currency and m the tenor in months: approximately i_foreign - i_usd for
+    the tenor (simple annualization, as notebook 01 Steps B to D2).
+    Output has the same shape as the inputs. Timing: known at the close of
+    the date of S and F.
+    """
+    return (12.0 / tenor_months) * (np.log(spot) - np.log(fwd)) * 100.0
+
+
+def level_breaks(series, factor=5.0, min_level=2.0):
+    """Months where |x| jumps (or falls) by more than `factor` and stays there (notebook 01, Step C).
+
+    Input: Series of a monthly implied differential (pp) indexed by month-end.
+    A month t is a break if |x_t| > factor |x_{t-1}| and |x_t| > min_level and
+    the next two months also stay above factor |x_{t-1}| (or the mirror case
+    for a fall by the factor that persists). Output: list of "YYYY-MM" strings.
+    Data-quality screen: it uses the two months after t, so it is never a
+    trading rule.
+    """
+    x = series.abs()
+    prev = x.shift(1)
+    up = (x > factor * prev) & (x > min_level) & (x.shift(-1) > factor * prev) & (x.shift(-2) > factor * prev)
+    down = (x < prev / factor) & (prev > min_level) & (x.shift(-1) < prev / factor) & (x.shift(-2) < prev / factor)
+    return list(series.index[up | down].strftime("%Y-%m"))
+
+
+def joint_breaks(breaks_a, breaks_b):
+    """Months flagged in both lists within one month of each other (notebook 01, Step C).
+
+    Inputs: two lists of "YYYY-MM" strings (e.g. the 1M and 3M level breaks).
+    Output: the months of `breaks_a` that have a month of `breaks_b` at most one
+    month away. A quoting-convention change would hit every tenor at once.
+    """
+    months_b = pd.PeriodIndex(breaks_b, freq="M") if breaks_b else pd.PeriodIndex([], freq="M")
+    return [m for m in breaks_a if any(abs((pd.Period(m, "M") - mb).n) <= 1 for mb in months_b)]
+
+
+def find_cip_episodes(monthly_frame, d_col, threshold=1.5, min_months=3):
+    """Runs of consecutive calendar months with |d_m| above a threshold (D0.12; notebook 01, Step D2).
+
+    Inputs
+    - monthly_frame: one currency's monthly CIP gap table with a "month"
+      column ("YYYY-MM" or Period) and the deviation column `d_col` (pp).
+    - threshold, min_months: the LOCKED D0.12 values (1.5 pp, 3 months).
+    A missing month breaks a run. Output: list of dicts start, end ("YYYY-MM"),
+    n_months, peak_abs_d_pp (rounded to 2 decimals) and peak_sign ("+" or "-").
+    Data-quality screen on monthly medians; report-only.
+    """
+    flagged_d = monthly_frame.set_index(pd.PeriodIndex(monthly_frame["month"], freq="M"))[d_col].dropna()
+    flagged_d = flagged_d[flagged_d.abs() > threshold]
+    d_runs, current_run = [], []
+    for month in flagged_d.index:
+        if current_run and month != current_run[-1] + 1:
+            d_runs.append(current_run)
+            current_run = []
+        current_run.append(month)
+    if current_run:
+        d_runs.append(current_run)
+    out = []
+    for run in d_runs:
+        if len(run) >= min_months:
+            values = flagged_d.loc[run]
+            peak = values.loc[values.abs().idxmax()]
+            out.append({"start": str(run[0]), "end": str(run[-1]), "n_months": len(run),
+                        "peak_abs_d_pp": round(abs(peak), 2), "peak_sign": "+" if peak > 0 else "-"})
+    return out
+
+
+def cip_reentry_month(monthly_abs_dev, after_month, threshold=1.0, months=3):
+    """Re-entry month-end after a class-A episode (D0.12 treatment, LOCKED).
+
+    Inputs
+    - monthly_abs_dev: Series of G'_m indexed by monthly Period, where G'_m is
+      the median over the weekdays of month m of |g_d - c| (c = the
+      currency's normal level).
+    - after_month: the last month of the episode (Period or "YYYY-MM").
+    - threshold, months: the LOCKED values (1.0 pp, 3 months).
+    Rule: the first month t after `after_month` at which G'_t, G'_{t-1}, ...,
+    G'_{t-months+1} are all below the threshold, on consecutive calendar
+    months (a missing month counts as not below). Output: the month-end date
+    of t (last weekday of the month, D0.6) as a Timestamp, or None if the
+    condition is never met in the data. Timing: known at the month-end of t.
+    """
+    after_month = pd.Period(after_month, "M")
+    series = monthly_abs_dev.dropna()
+    if series.empty:
+        return None
+    full = series.reindex(pd.period_range(series.index.min(), series.index.max(), freq="M"))
+    below = full < threshold
+    condition = below.copy()
+    for lag in range(1, months):
+        condition &= below.shift(lag, fill_value=False)
+    eligible = condition[(condition.index > after_month) & condition]
+    if eligible.empty:
+        return None
+    return last_weekday_of_month(eligible.index[0].to_timestamp(how="end").normalize())
+
+
+def assign_period_with_evaluation(dates):
+    """Map realization dates to discovery, validation or evaluation (D0.2; Stage 7, P7.3).
+
+    As `assign_period`, but dates from EVALUATION_START (2021-07-01) to
+    SAMPLE_END (2026-06-30) are labelled "evaluation" instead of raising.
+    `assign_period` itself is unchanged and still raises for those dates.
+    Raises ValueError for dates before SAMPLE_START or after SAMPLE_END.
+    For monthly returns the input must be REALIZATION dates (t+1).
+    """
+    dates = pd.DatetimeIndex(pd.to_datetime(dates))
+    if (dates > SAMPLE_END).any():
+        raise ValueError(f"dates after SAMPLE_END ({SAMPLE_END.date()}) found")
+    if (dates < SAMPLE_START).any():
+        raise ValueError("dates before SAMPLE_START found")
+    return np.where(dates <= DISCOVERY_END, "discovery", np.where(dates <= VALIDATION_END, "validation", "evaluation"))
