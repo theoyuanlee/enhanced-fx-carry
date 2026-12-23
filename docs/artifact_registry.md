@@ -44,8 +44,8 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `data/processed/strategy_grid_returns_monthly.parquet` | 08_signal_to_strategy | docs | reference | gross, cost and net returns of the 160 trigger-grid cells, discovery only; `date` = realization $t+1$ |
 | `data/processed/momentum_weights.parquet` | 09_momentum | Stage 7 (possible candidates), docs | required | signed non-zero weights of S5-001 to S5-012 (MOM1, MOM12, B1 netted blends) and, since Stage 5b, S5-013 to S5-015 (REV12 = minus MOM12); `date` = formation $t$ |
 | `data/processed/momentum_scores.parquet` | 09_momentum | docs | reference | MOM1 and MOM12 scores per currency (D5.2); `date` = formation $t$ |
-| `data/processed/daily_rm_scale_paths.parquet` | 11_daily_risk_management | docs, Stage 7 | required | in-force scale per Stage 6 variant × currency × return day; `date` = return day (load guard applies) |
-| `data/processed/daily_rm_trades.parquet` | 11_daily_risk_management | docs, Stage 7 | required | currency-level intra-month trades of the 30 S6 variants with the spreads charged (D6.8, D6.9); `date` = execution day |
+| `data/processed/daily_rm_scale_paths.parquet` | 11_daily_risk_management | docs, Stage 7 | required | in-force scale per Stage 6 variant × currency × return day (S6-001 to S6-042 since Stage 6b); `date` = return day (load guard applies) |
+| `data/processed/daily_rm_trades.parquet` | 11_daily_risk_management | docs, Stage 7 | required | currency-level intra-month trades of the S6 variants (30 in Stage 6, 42 since Stage 6b) with the spreads charged (D6.8, D6.9); `date` = execution day |
 
 ## Tables (`outputs/tables/`)
 
@@ -157,7 +157,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `lasso_oos_results.csv` | 10_lasso_vol_forecast | Stage 7 (test count), docs | required | out-of-sample R2, Clark-West, MSE and QLIKE of every comparison (H3TS-LASSO, H2-LASSO, reference rows) with BH and Holm |
 | `lasso_selection_frequency.csv` | 10_lasso_vol_forecast | docs | reference | share of out-of-sample windows with a non-zero coefficient (LASSO, Elastic Net) or chosen (best single), per feature (gate item, D5.8) |
 | `lasso_missing_fills.csv` | 10_lasso_vol_forecast | docs | reference | number of missing z-scores set to 0 per feature and portfolio (D5.7) |
-| `daily_rm_returns_monthly.csv` | 11_daily_risk_management | Stage 7, docs | required | gross, cost, intra-month cost and net returns of the 30 S6 variants, 6 baselines and 6 references, 4 scenarios; `realization_date` = $t+1$ |
+| `daily_rm_returns_monthly.csv` | 11_daily_risk_management | Stage 7, docs | required | gross, cost, intra-month cost and net returns of the S6 variants, 6 baselines and the references (Stage 6b appends S6-031 to S6-042 and their 12 Stage 4 references after the Stage 6 rows), 4 scenarios; `realization_date` = $t+1$ |
 | `daily_rm_decisions.csv` | 11_daily_risk_management | docs | reference | portfolio-level intra-month decisions (signal and execution days, decided scales, void flag) |
 | `daily_rm_metrics.csv` | 11_daily_risk_management | Stage 7, docs | required | metrics per series × scenario × period × sample × basis, with intra-month cost, turnover and mean scale ([P6.11]) |
 | `daily_rm_vt_2x2.csv` | 11_daily_risk_management | docs | reference | the D6.3 estimator × frequency table for vol targeting |
@@ -167,8 +167,11 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `daily_rm_crash_months.csv` | 11_daily_risk_management | docs | reference | D6.13 crash and episode months: baseline loss, previous month, worst day, each rule's first execution and net difference |
 | `daily_rm_crash_summary.csv` | 11_daily_risk_management | docs | reference | D6.13 summaries by previous-month sign and worst-day share (discovery crash months) |
 | `daily_rm_stress_episodes.csv` | 11_daily_risk_management | docs | reference | D1.10 episodes, native and matched (discovery lambda), for the pre-registered S6 variants, baselines and references |
-| `stage6_variant_metrics.csv` | 11_daily_risk_management | docs | reference | native own-sample metrics of the 30 S6 variants (as `stage4_variant_metrics.csv`) |
+| `stage6_variant_metrics.csv` | 11_daily_risk_management | docs | reference | native own-sample metrics of the S6 variants (as `stage4_variant_metrics.csv`; S6-031 to S6-042 appended in Stage 6b) |
+| `daily_rm_cuts_by_year.csv` | 11_daily_risk_management (Stage 6b, [P6.27]) | docs | reference | cuts, re-entries and void decisions by calendar year of the signal day for VIX-D, the stop-loss variants and S6-031 to S6-042 (D6.18 (c)) |
 | `strategy_tests__v2_20261222.csv`, `strategy_verdicts__v2_20261222.csv`, `variant_log__v2_20261222.csv` | 11_daily_risk_management ([P6.3]) | 11 (check 13), docs | reference | Stage 5b versions (2,988, 92 and 257 rows), kept before notebook 11 first wrote its `S6-` rows; `variant_log.csv` had no earlier copy |
+| `strategy_tests__v3_20261222.csv`, `strategy_verdicts__v3_20261222.csv`, `variant_log__v3_20261222.csv` | 11_daily_risk_management (Stage 6b) | 11 (checks 14 and 19), docs | reference | Stage 6 versions (4,257, 104 and 287 rows), kept before the Stage 6b rerun appended S6-031 to S6-042 |
+| `daily_rm_returns_monthly__v1_20261222.csv`, `daily_rm_decisions__v1_20261222.csv`, `daily_rm_metrics__v1_20261222.csv`, `daily_rm_trigger_stats__v1_20261222.csv`, `daily_rm_spread_screen__v1_20261222.csv`, `daily_rm_crash_months__v1_20261222.csv`, `daily_rm_crash_summary__v1_20261222.csv`, `daily_rm_stress_episodes__v1_20261222.csv`, `stage6_variant_metrics__v1_20261222.csv` | 11_daily_risk_management (Stage 6b) | 11 (check 14), docs | reference | Stage 6 versions of the nine tables that gain rows in Stage 6b; equal to the files of commit 2907804 |
 
 ## Figures (`outputs/figures/`)
 
@@ -218,6 +221,7 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `11_scales_in_episodes.png` | 11_daily_risk_management | reference | daily in-force portfolio scales of the four rules in Combined in 2008-09 to 2009-02, 2013-05 to 2013-08, 2015-01 and 2020-02 to 2020-04, with the baseline's cumulative daily return |
 | `11_vt_2x2.png` | 11_daily_risk_management | reference | net Sharpe and matched ES95 of the D6.3 2×2 table, discovery and validation |
 | `11_crash_month_differences.png` | 11_daily_risk_management | reference | per discovery crash month, each rule's net return minus its comparison baseline's (D2.2 1x) |
+| `11_daily_triggers_extension.png` | 11_daily_risk_management (Stage 6b, [P6.28]) | reference | per universe, cumulative net (D2.1 0.5x) returns of the five daily triggers (VIX-D, FXV-D, EMBI-D, FCI-D, MDD-D) and their Stage 4 month-end versions, with the unscaled baseline |
 
 ## Summaries and documents
 
@@ -233,8 +237,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `outputs/stage_5_summary.md` | Stage 5 | reference | stage summary for review: H6 verdicts, the answer to Question B, proposed Stage 5 decision-log text |
 | `notebooks/09_momentum.ipynb` | Stage 5 | required | currency momentum and the 50/50 carry-momentum blend, H6 tests and verdicts (D5.2 to D5.6) |
 | `notebooks/10_lasso_vol_forecast.ipynb` | Stage 5 | required | LASSO and Elastic Net forecasts of portfolio risk and returns, out-of-sample tests, selection frequency, D5.10 condition (D5.7 to D5.10) |
-| `notebooks/11_daily_risk_management.ipynb` | Stage 6 | required | intra-month risk management (Rules A, B, C), timing engine, intra-month costs, H7 tests and verdicts (D6.1 to D6.14) |
-| `outputs/stage_6_summary.md` | Stage 6 | reference | stage summary for review: H7 verdicts, 2×2 table, lag diagnostic, crash-month reading, proposed decision-log text D6.15 onward |
+| `notebooks/11_daily_risk_management.ipynb` | Stage 6 | required | intra-month risk management (Rules A, B, C), timing engine, intra-month costs, H7 tests and verdicts (D6.1 to D6.14); Stage 6b: the four other Stage 4 triggers checked daily (D6.19, Step 6b) and the corrected 2×2 reading (D6.18) |
+| `outputs/stage_6_summary.md` | Stage 6 | reference | stage summary for review: H7 verdicts, 2×2 table, lag diagnostic, crash-month reading, proposed decision-log text D6.15 onward (2×2 reading corrected in Stage 6b, D6.18) |
+| `outputs/stage_6b_summary.md` | Stage 6b | reference | Stage 6b summary: text corrections, the four daily triggers S6-031 to S6-042 (H7X), regression checks 14 to 19, proposed D6.20 |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED; Stage 2 results, D2.7 to D2.12 (incl. D2.10: D2.1 at 0.5x primary, D2.2 at 1x alongside, D2.1 at 1x upper bound) and the D1.14 correction (6 of 9 early exits hit a held position) recorded by Theo; Stage 3 decisions D3.1 to D3.12 LOCKED; Stage 3 results and D3.13 to D3.22 recorded by Theo (incl. D3.17 plain-RV primary, D3.18 no tiers, D3.19 to D3.21 new targets and diagnostics) |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
@@ -314,3 +319,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-22 | `strategy_tests.csv` (+1,269 rows), `strategy_verdicts.csv` (+12), `variant_log.csv` (+30, S6-001 to S6-030); 11 new `daily_rm_*` and `stage6_*` tables, 5 `11_*` figures, 2 local panels | Stage 6, notebook 11; rows of other stages unchanged and in place; notebooks 08 and 09 rerun alone afterwards leave every output byte-identical (check 13) |
 | 2026-12-22 | `docs/methods_notes.md`, `docs/data_dictionary.md` (Section 14), `README.md` | Stage 6 ([P6.18]): 5 methods entries; Stage 6 tables and panels; status and rerun note |
 | 2026-12-22 | `outputs/stage_6_summary.md` | new (Stage 6) |
+| 2026-12-22 | `src/signals.py` | Stage 6b: `vix_daily_z` docstring corrected ([P6.20], no code change); `daily_drawdown` appended ([P6.22]) |
+| 2026-12-22 | `outputs/stage_6_summary.md`, `notebooks/11_daily_risk_management.ipynb` (markdown) | Stage 6b ([P6.21], D6.18): the 2×2 reading of Rule A corrected (only the weekly EWMA corner improves matched ES95 consistently); Section 8 marked superseded by D6.15 to D6.18 |
+| 2026-12-22 | the nine Stage 6 tables that gain rows → `__v1_20261222`; `strategy_tests.csv`, `strategy_verdicts.csv`, `variant_log.csv` → `__v3_20261222` | Stage 6 versions kept before the Stage 6b rerun |
+| 2026-12-22 | `strategy_tests.csv` (+648 rows, 4,905), `strategy_verdicts.csv` (+12, 116), `variant_log.csv` (+12, S6-031 to S6-042, 299); `daily_rm_returns_monthly` (+7,092), `daily_rm_decisions` (+456), `daily_rm_metrics` (+576), `daily_rm_trigger_stats` (+24), `daily_rm_spread_screen` (+3), `daily_rm_crash_months` (+276), `daily_rm_crash_summary` (+60), `daily_rm_stress_episodes` (+144), `stage6_variant_metrics` (+96); new `daily_rm_cuts_by_year.csv` and `11_daily_triggers_extension.png` | Stage 6b, notebook 11 Step 6b (D6.19): rows appended after the Stage 6 rows; every Stage 6 row, the five Stage 6 figures, `daily_rm_vt_2x2.csv` and `daily_rm_lag_diagnostic.csv` byte-identical (check 14) |
+| 2026-12-22 | `docs/data_dictionary.md` (Section 14), `README.md` | Stage 6b: new IDs, H7X families, tables, figure, `signals.daily_drawdown`; status line and variant count 299 |
+| 2026-12-22 | `outputs/stage_6b_summary.md` | new (Stage 6b) |
