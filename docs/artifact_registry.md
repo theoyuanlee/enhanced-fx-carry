@@ -172,6 +172,23 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `strategy_tests__v2_20261222.csv`, `strategy_verdicts__v2_20261222.csv`, `variant_log__v2_20261222.csv` | 11_daily_risk_management ([P6.3]) | 11 (check 13), docs | reference | Stage 5b versions (2,988, 92 and 257 rows), kept before notebook 11 first wrote its `S6-` rows; `variant_log.csv` had no earlier copy |
 | `strategy_tests__v3_20261222.csv`, `strategy_verdicts__v3_20261222.csv`, `variant_log__v3_20261222.csv` | 11_daily_risk_management (Stage 6b) | 11 (checks 14 and 19), docs | reference | Stage 6 versions (4,257, 104 and 287 rows), kept before the Stage 6b rerun appended S6-031 to S6-042 |
 | `daily_rm_returns_monthly__v1_20261222.csv`, `daily_rm_decisions__v1_20261222.csv`, `daily_rm_metrics__v1_20261222.csv`, `daily_rm_trigger_stats__v1_20261222.csv`, `daily_rm_spread_screen__v1_20261222.csv`, `daily_rm_crash_months__v1_20261222.csv`, `daily_rm_crash_summary__v1_20261222.csv`, `daily_rm_stress_episodes__v1_20261222.csv`, `stage6_variant_metrics__v1_20261222.csv` | 11_daily_risk_management (Stage 6b) | 11 (check 14), docs | reference | Stage 6 versions of the nine tables that gain rows in Stage 6b; equal to the files of commit 2907804 |
+| `freeze_candidates.csv` | 12_evaluation_checks (Stage 7a, [P7.5]) | 13_final_evaluation, docs | required | the 18 Stage 7 series (D7.3 primary, D7.4 secondary, baselines) with specification, claim, family, required baselines, expected sign, statement recorded in advance, origin and mechanism |
+| `freeze_families.csv` | 12_evaluation_checks (Stage 7a, [P7.5]) | 13_final_evaluation, docs | required | the three D7.6 families (EVAL-PRIMARY 7, EVAL-SECONDARY 9, EVAL-H3 10 tests per decision scenario), test methods, correction and verdict labels |
+| `freeze_dsr.csv` | 12_evaluation_checks (Stage 7a, [P7.6]) | 14_summary, docs | required | deflated Sharpe ratios at the freeze (D7.7): 10 candidates and 6 baselines, 161 common months 2008-02 to 2021-06, N = 299, V = 0.002777 |
+| `eval_check_fx_coverage.csv` | 12_evaluation_checks (Stage 7a, [P7.7]) | docs | reference | evaluation coverage of SPOT, FWD_1M, FWD_3M per code; month-end fallbacks and missing months |
+| `eval_check_quotes.csv` | 12_evaluation_checks (Stage 7a, [P7.7]) | docs | reference | crossed quotes and PX_LAST inside / near the spread, evaluation against pre-evaluation |
+| `eval_check_stale_runs.csv` | 12_evaluation_checks (Stage 7a, [P7.8]) | docs | reference | runs of 5+ identical PX_LAST on spot and rebuilt 1M and 3M points, evaluation against pre-evaluation, flags |
+| `eval_check_scale_breaks.csv` | 12_evaluation_checks (Stage 7a, [P7.9]) | docs | reference | level and joint breaks of the implied 1M and 3M differentials at evaluation month-ends; 1M-3M correlation and gap |
+| `eval_check_bad_prints.csv` | 12_evaluation_checks (Stage 7a, [P7.10]) | 13_final_evaluation, docs | reference | D3.2 hits dated 2021-06-30 or later (none in this run; header only) |
+| `eval_check_zero_spread_diagnosis.csv` | 12_evaluation_checks (Stage 7a, [P7.11]) | 13_final_evaluation, docs | required | D2.4 diagnosis on the evaluation zero-spread days: 11 currency-components, all artifacts (treated as missing in Stage 7b) |
+| `eval_check_trade_day_quotes.csv` | 12_evaluation_checks (Stage 7a, [P7.11]) | docs | reference | missing, zero or crossed quotes on the 60 evaluation month-end source dates per currency |
+| `eval_check_spread_levels.csv` | 12_evaluation_checks (Stage 7a, [P7.11]) | docs | reference | median half-spreads, validation against evaluation, ratio and D2.9 flag |
+| `eval_cip_gap_rate_coverage.csv` | 12_evaluation_checks (Stage 7a, [P7.12]) | docs | reference | coverage of every rate in the evaluation CIP screen (SOFR OIS, D7.8 OIS substitutes, Stage 0 local rates) |
+| `eval_cip_gap_monthly.csv` | 12_evaluation_checks (Stage 7a, [P7.12]) | docs | reference | monthly CIP gap, deviation from the evaluation-period median, G' and screenable flags per currency and month |
+| `eval_cip_gap_episodes.csv` | 12_evaluation_checks (Stage 7a, [P7.12]) | 13_final_evaluation, docs | required | the 10 evaluation CIP episodes with proposed class, cause, reason and re-entry month; `theo_decision` empty until Theo decides (D7.2) |
+| `eval_check_options.csv` | 12_evaluation_checks (Stage 7a, [P7.13]) | docs | reference | 1M ATM availability at evaluation month-ends, cross-section sizes, stale runs in daily ATM vol |
+| `eval_check_benchmarks.csv` | 12_evaluation_checks (Stage 7a, [P7.14]) | docs | reference | availability of the three carry benchmarks; DB indices frozen, FXCTEM8 live (no benchmark return) |
+| `eval_check_membership.csv` | 12_evaluation_checks (Stage 7a, [P7.14]) | 13_final_evaluation, docs | reference | members and valid-carry counts per universe and evaluation month-end; months below 2k |
 
 ## Figures (`outputs/figures/`)
 
@@ -222,6 +239,9 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `11_vt_2x2.png` | 11_daily_risk_management | reference | net Sharpe and matched ES95 of the D6.3 2×2 table, discovery and validation |
 | `11_crash_month_differences.png` | 11_daily_risk_management | reference | per discovery crash month, each rule's net return minus its comparison baseline's (D2.2 1x) |
 | `11_daily_triggers_extension.png` | 11_daily_risk_management (Stage 6b, [P6.28]) | reference | per universe, cumulative net (D2.1 0.5x) returns of the five daily triggers (VIX-D, FXV-D, EMBI-D, FCI-D, MDD-D) and their Stage 4 month-end versions, with the unscaled baseline |
+| `12_implied_differentials_eval.png` | 12_evaluation_checks (Stage 7a, [P7.9]) | reference | implied 1M and 3M differentials at month-ends, 2021-06 to 2026-06, strategy currencies |
+| `12_half_spreads_eval.png` | 12_evaluation_checks (Stage 7a, [P7.11]) | reference | monthly median quoted half-spreads by group (spot, 1M forward), 2016-01 to 2026-06, with 2016-09-21 and 2021-07-01 marked |
+| `12_cip_gap_monthly_eval.png` | 12_evaluation_checks (Stage 7a, [P7.12]) | reference | CIP gap deviation d_m per currency, 2021-07 to 2026-06, with the ±1.5 pp band, episodes and not-screenable months |
 
 ## Summaries and documents
 
@@ -240,10 +260,12 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `notebooks/11_daily_risk_management.ipynb` | Stage 6 | required | intra-month risk management (Rules A, B, C), timing engine, intra-month costs, H7 tests and verdicts (D6.1 to D6.14); Stage 6b: the four other Stage 4 triggers checked daily (D6.19, Step 6b) and the corrected 2×2 reading (D6.18) |
 | `outputs/stage_6_summary.md` | Stage 6 | reference | stage summary for review: H7 verdicts, 2×2 table, lag diagnostic, crash-month reading, proposed decision-log text D6.15 onward (2×2 reading corrected in Stage 6b, D6.18) |
 | `outputs/stage_6b_summary.md` | Stage 6b | reference | Stage 6b summary: text corrections, the four daily triggers S6-031 to S6-042 (H7X), regression checks 14 to 19, proposed D6.20 |
+| `notebooks/12_evaluation_checks.ipynb` | Stage 7a | required | freeze record, deflated Sharpe ratios and the evaluation-period data checks (D7.2, D7.7, D7.8); no evaluation-period return |
+| `outputs/stage_7a_summary.md` | Stage 7a | reference | Stage 7a summary: check results, items for Theo's decision (CIP episode classes and flags), proposed D7.14 |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED; Stage 2 results, D2.7 to D2.12 (incl. D2.10: D2.1 at 0.5x primary, D2.2 at 1x alongside, D2.1 at 1x upper bound) and the D1.14 correction (6 of 9 early exits hit a held position) recorded by Theo; Stage 3 decisions D3.1 to D3.12 LOCKED; Stage 3 results and D3.13 to D3.22 recorded by Theo (incl. D3.17 plain-RV primary, D3.18 no tiers, D3.19 to D3.21 new targets and diagnostics) |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
-| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12), Stage 5 (Section 13), Stage 6 (Section 14) | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12), Stage 5 (Section 13), Stage 6 (Section 14), Stage 7a (Section 15) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -325,3 +347,8 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-22 | `strategy_tests.csv` (+648 rows, 4,905), `strategy_verdicts.csv` (+12, 116), `variant_log.csv` (+12, S6-031 to S6-042, 299); `daily_rm_returns_monthly` (+7,092), `daily_rm_decisions` (+456), `daily_rm_metrics` (+576), `daily_rm_trigger_stats` (+24), `daily_rm_spread_screen` (+3), `daily_rm_crash_months` (+276), `daily_rm_crash_summary` (+60), `daily_rm_stress_episodes` (+144), `stage6_variant_metrics` (+96); new `daily_rm_cuts_by_year.csv` and `11_daily_triggers_extension.png` | Stage 6b, notebook 11 Step 6b (D6.19): rows appended after the Stage 6 rows; every Stage 6 row, the five Stage 6 figures, `daily_rm_vt_2x2.csv` and `daily_rm_lag_diagnostic.csv` byte-identical (check 14) |
 | 2026-12-22 | `docs/data_dictionary.md` (Section 14), `README.md` | Stage 6b: new IDs, H7X families, tables, figure, `signals.daily_drawdown`; status line and variant count 299 |
 | 2026-12-22 | `outputs/stage_6b_summary.md` | new (Stage 6b) |
+| 2026-12-23 | `notebooks/08_signal_to_strategy.ipynb`, `09_momentum.ipynb`, `10_lasso_vol_forecast.ipynb`, `11_daily_risk_management.ipynb`; `README.md` | Stage 7a housekeeping ([P7.2], D7.13): each rerun alone, in order; every table and figure byte-identical; notebooks change only in printed counts, timings and metadata. README status and rows for notebooks 12 to 14 |
+| 2026-12-23 | `src/data.py` | Stage 7a ([P7.3], append only): `raw_points_from_outright`, `implied_differential_pp`, `level_breaks`, `joint_breaks`, `find_cip_episodes`, `cip_reentry_month` (notebook 01 logic, unchanged), `assign_period_with_evaluation` |
+| 2026-12-23 | `notebooks/12_evaluation_checks.ipynb`; 17 new tables (`freeze_*`, `eval_check_*`, `eval_cip_gap_*`) and 3 figures (`12_*`) | new (Stage 7a); `variant_log.csv`, `strategy_tests.csv`, `strategy_verdicts.csv`, `test_log.csv` unchanged (check 9) |
+| 2026-12-23 | `docs/data_dictionary.md` (Section 15), `docs/methods_notes.md`, `README.md` | Stage 7a ([P7.16]): notebook 12 tables; entry "Pre-registered hold-out evaluation"; notebook 12 run command |
+| 2026-12-23 | `outputs/stage_7a_summary.md` | new (Stage 7a) |

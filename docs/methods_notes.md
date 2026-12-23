@@ -994,3 +994,33 @@ The rule uses day $e+1$, so it is a data-validity rule, like the D3.2 bad-print 
 **Limitations.**
 - The thresholds 10 and 2 are choices.
 - A genuine one-day spread spike that reverses would be replaced as well. Such a spike would hardly be tradable at that quote anyway, so this matters little.
+
+## Pre-registered hold-out evaluation (Stage 7, notebook 12; decisions D7.1 to D7.13, D0.12)
+
+**What it is.** A test on data that played no part in choosing what is tested. The evaluation period (2021-07 to 2026-06, 60 months) was never loaded before Stage 7 (D0.2). Before any of it was read, the design was written down and committed: which series are tested (D7.3, D7.4), which claim each must meet and against which baselines, the families and the multiple-testing correction (D7.6), the costs, the stress episodes, and what counts as confirmed (D7.1 to D7.13). That commit is the **freeze**. Notebook 12 records its hash and date and checks that it is earlier than the first evaluation-period computation.
+
+**Why it is used here.** By the end of Stage 6, 299 variants had been tried on 2007 to 2021, and every candidate was picked after seeing those results. A Sharpe ratio or a $p$ value computed on the same data cannot tell skill from selection; the deflated Sharpe ratio (Step 2 of notebook 12) shows how far below the selection hurdle the candidates are. Only new data that could not influence the choice give an honest test, and only if the test is run once, as specified, with every result reported.
+
+**Two tiers.**
+- **Primary** (D7.3): the few pre-registered candidates with a stated mechanism and some discovery support. Their family decides what Stage 7 confirms.
+- **Secondary** (D7.4): ex-post candidates such as REV12 and weaker pre-registered ones. They are tested and reported, but labelled exploratory.
+
+Separating the tiers keeps a large exploratory set from diluting the primary family's correction, and keeps an ex-post idea from being presented as confirmed.
+
+**One run.** Notebook 13 runs the frozen specifications once. Nothing is re-tuned after the numbers are seen; a failure is a result.
+
+**Why the data checks come first.** A data problem found after the returns are known invites a choice that depends on the results: drop a bad month if it hurts, keep it if it helps. D7.2 therefore orders the work:
+1. run the LOCKED Stage 0 to 3 screens on the evaluation data (notebook 12);
+2. Theo decides every flagged item and every CIP episode class;
+3. only then compute returns (notebook 13).
+
+The screens and thresholds are the pre-evaluation ones. D0.12 fixed in advance how a CIP episode is screened, classed and, if approved as class A, excluded, with the excluded version as the main result and a diagnostic version without the exclusion.
+
+**Assumptions.**
+- The evaluation data are of the same kind as before. The checks in notebook 12 test this for availability, quotes, scales, jumps, spreads, CIP gaps and options inputs.
+- The frozen code reproduces the pre-evaluation results. Notebook 13's regression check tests this to $10^{-12}$ (D7.9).
+
+**Limitations.**
+- 60 months is a short sample. A true but small effect can easily fail to reach significance, so "not confirmed" is not "disproved"; D7.1 states which candidates have any real power.
+- The evaluation period is one macro regime (post-2021 inflation and rate hikes). A result there may not carry over to other regimes.
+- The data checks themselves involve judgment (the episode classes). That is why they are made by Theo, before the returns, and recorded in the decision log.
