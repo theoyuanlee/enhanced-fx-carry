@@ -1,0 +1,114 @@
+series,quantity,table_compared,months,max_abs_diff,result
+baseline_G10_unscaled,weights,baseline_weights.csv,174,0.0,PASS
+baseline_G10_vol_targeted,weights,vol_target_weights.csv,171,8.326672684688674e-17,PASS
+baseline_EM_unscaled,weights,baseline_weights.csv,174,0.0,PASS
+baseline_EM_vol_targeted,weights,vol_target_weights.csv,171,8.326672684688674e-17,PASS
+baseline_Combined_unscaled,weights,baseline_weights.csv,174,0.0,PASS
+baseline_Combined_vol_targeted,weights,vol_target_weights.csv,171,1.3877787807814457e-16,PASS
+baseline_Options_unscaled,weights,baseline_weights.csv,174,5.551115123125783e-17,PASS
+baseline_Options_vol_targeted,weights,vol_target_weights.csv,171,1.3877787807814457e-16,PASS
+effective half-spreads (all currencies),"h_effective, status",half_spreads_daily (processed),174,0.0,PASS
+baseline_G10_unscaled,"gross, cost, net (gross)",net_returns_monthly.csv,173,9.71445146547012e-17,PASS
+baseline_G10_unscaled,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,173,9.985502008591496e-17,PASS
+baseline_G10_unscaled,"gross, cost, net (d22_1x)",net_returns_monthly.csv,173,9.8879238130678e-17,PASS
+baseline_G10_unscaled,"gross, cost, net (d21_1x)",net_returns_monthly.csv,173,9.974659986866641e-17,PASS
+baseline_G10_unscaled,"gross, cost, net (d21_2x)",net_returns_monthly.csv,173,9.952975943416931e-17,PASS
+baseline_G10_vol_targeted,"gross, cost, net (gross)",net_returns_monthly.csv,170,9.795766628406533e-17,PASS
+baseline_G10_vol_targeted,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,170,9.942133921692076e-17,PASS
+baseline_G10_vol_targeted,"gross, cost, net (d22_1x)",net_returns_monthly.csv,170,9.8879238130678e-17,PASS
+baseline_G10_vol_targeted,"gross, cost, net (d21_1x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_G10_vol_targeted,"gross, cost, net (d21_2x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_EM_unscaled,"gross, cost, net (gross)",net_returns_monthly.csv,173,9.71445146547012e-17,PASS
+baseline_EM_unscaled,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,173,9.93129189996722e-17,PASS
+baseline_EM_unscaled,"gross, cost, net (d22_1x)",net_returns_monthly.csv,173,9.985502008591496e-17,PASS
+baseline_EM_unscaled,"gross, cost, net (d21_1x)",net_returns_monthly.csv,173,9.93129189996722e-17,PASS
+baseline_EM_unscaled,"gross, cost, net (d21_2x)",net_returns_monthly.csv,173,9.8879238130678e-17,PASS
+baseline_EM_vol_targeted,"gross, cost, net (gross)",net_returns_monthly.csv,170,9.8879238130678e-17,PASS
+baseline_EM_vol_targeted,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_EM_vol_targeted,"gross, cost, net (d22_1x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_EM_vol_targeted,"gross, cost, net (d21_1x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_EM_vol_targeted,"gross, cost, net (d21_2x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_Combined_unscaled,"gross, cost, net (gross)",net_returns_monthly.csv,173,9.8879238130678e-17,PASS
+baseline_Combined_unscaled,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,173,9.974659986866641e-17,PASS
+baseline_Combined_unscaled,"gross, cost, net (d22_1x)",net_returns_monthly.csv,173,9.974659986866641e-17,PASS
+baseline_Combined_unscaled,"gross, cost, net (d21_1x)",net_returns_monthly.csv,173,9.93129189996722e-17,PASS
+baseline_Combined_unscaled,"gross, cost, net (d21_2x)",net_returns_monthly.csv,173,9.8879238130678e-17,PASS
+baseline_Combined_vol_targeted,"gross, cost, net (gross)",net_returns_monthly.csv,170,9.71445146547012e-17,PASS
+baseline_Combined_vol_targeted,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_Combined_vol_targeted,"gross, cost, net (d22_1x)",net_returns_monthly.csv,170,9.8879238130678e-17,PASS
+baseline_Combined_vol_targeted,"gross, cost, net (d21_1x)",net_returns_monthly.csv,170,1.0061396160665481e-16,PASS
+baseline_Combined_vol_targeted,"gross, cost, net (d21_2x)",net_returns_monthly.csv,170,9.974659986866641e-17,PASS
+baseline_Options_unscaled,"gross, cost, net (gross)",net_returns_monthly.csv,173,1.0061396160665481e-16,PASS
+baseline_Options_unscaled,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,173,1.0061396160665481e-16,PASS
+baseline_Options_unscaled,"gross, cost, net (d22_1x)",net_returns_monthly.csv,173,1.0061396160665481e-16,PASS
+baseline_Options_unscaled,"gross, cost, net (d21_1x)",net_returns_monthly.csv,173,1.0061396160665481e-16,PASS
+baseline_Options_unscaled,"gross, cost, net (d21_2x)",net_returns_monthly.csv,173,1.0061396160665481e-16,PASS
+baseline_Options_vol_targeted,"gross, cost, net (gross)",net_returns_monthly.csv,170,1.0061396160665481e-16,PASS
+baseline_Options_vol_targeted,"gross, cost, net (d21_0.5x)",net_returns_monthly.csv,170,1.0061396160665481e-16,PASS
+baseline_Options_vol_targeted,"gross, cost, net (d22_1x)",net_returns_monthly.csv,170,1.0104764247564901e-16,PASS
+baseline_Options_vol_targeted,"gross, cost, net (d21_1x)",net_returns_monthly.csv,170,1.0061396160665481e-16,PASS
+baseline_Options_vol_targeted,"gross, cost, net (d21_2x)",net_returns_monthly.csv,170,1.0061396160665481e-16,PASS
+S4-003,"gross, cost, net (gross)",strategy_returns_monthly.csv,171,9.8879238130678e-17,PASS
+S4-003,"gross, cost, net (d21_0.5x)",strategy_returns_monthly.csv,171,9.974659986866641e-17,PASS
+S4-003,"gross, cost, net (d22_1x)",strategy_returns_monthly.csv,171,9.974659986866641e-17,PASS
+S4-003,"gross, cost, net (d21_1x)",strategy_returns_monthly.csv,171,9.974659986866641e-17,PASS
+S6-010,"gross, cost, cost_intra, net (gross)",daily_rm_returns_monthly.csv,170,9.71445146547012e-17,PASS
+S6-010,"gross, cost, cost_intra, net (d21_0.5x)",daily_rm_returns_monthly.csv,170,9.985502008591496e-17,PASS
+S6-010,"gross, cost, cost_intra, net (d22_1x)",daily_rm_returns_monthly.csv,170,9.84455572616838e-17,PASS
+S6-010,"gross, cost, cost_intra, net (d21_1x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-011,"gross, cost, cost_intra, net (gross)",daily_rm_returns_monthly.csv,170,9.71445146547012e-17,PASS
+S6-011,"gross, cost, cost_intra, net (d21_0.5x)",daily_rm_returns_monthly.csv,170,9.93129189996722e-17,PASS
+S6-011,"gross, cost, cost_intra, net (d22_1x)",daily_rm_returns_monthly.csv,170,9.985502008591496e-17,PASS
+S6-011,"gross, cost, cost_intra, net (d21_1x)",daily_rm_returns_monthly.csv,170,9.8879238130678e-17,PASS
+S6-012,"gross, cost, cost_intra, net (gross)",daily_rm_returns_monthly.csv,170,9.8879238130678e-17,PASS
+S6-012,"gross, cost, cost_intra, net (d21_0.5x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-012,"gross, cost, cost_intra, net (d22_1x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-012,"gross, cost, cost_intra, net (d21_1x)",daily_rm_returns_monthly.csv,170,9.93129189996722e-17,PASS
+S5-013,"gross, cost, net (gross)",momentum_returns_monthly.csv,161,9.80118763926896e-17,PASS
+S5-013,"gross, cost, net (d21_0.5x)",momentum_returns_monthly.csv,161,9.8879238130678e-17,PASS
+S5-013,"gross, cost, net (d22_1x)",momentum_returns_monthly.csv,161,9.980080997729068e-17,PASS
+S5-013,"gross, cost, net (d21_1x)",momentum_returns_monthly.csv,161,9.84455572616838e-17,PASS
+S5-014,"gross, cost, net (gross)",momentum_returns_monthly.csv,161,9.71445146547012e-17,PASS
+S5-014,"gross, cost, net (d21_0.5x)",momentum_returns_monthly.csv,161,9.974659986866641e-17,PASS
+S5-014,"gross, cost, net (d22_1x)",momentum_returns_monthly.csv,161,9.974659986866641e-17,PASS
+S5-014,"gross, cost, net (d21_1x)",momentum_returns_monthly.csv,161,9.8879238130678e-17,PASS
+S5-015,"gross, cost, net (gross)",momentum_returns_monthly.csv,161,9.71445146547012e-17,PASS
+S5-015,"gross, cost, net (d21_0.5x)",momentum_returns_monthly.csv,161,9.93129189996722e-17,PASS
+S5-015,"gross, cost, net (d22_1x)",momentum_returns_monthly.csv,161,9.8879238130678e-17,PASS
+S5-015,"gross, cost, net (d21_1x)",momentum_returns_monthly.csv,161,9.93129189996722e-17,PASS
+S6-004,"gross, cost, cost_intra, net (gross)",daily_rm_returns_monthly.csv,170,9.71445146547012e-17,PASS
+S6-004,"gross, cost, cost_intra, net (d21_0.5x)",daily_rm_returns_monthly.csv,170,9.963817965141786e-17,PASS
+S6-004,"gross, cost, cost_intra, net (d22_1x)",daily_rm_returns_monthly.csv,170,9.950265437985717e-17,PASS
+S6-004,"gross, cost, cost_intra, net (d21_1x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-005,"gross, cost, cost_intra, net (gross)",daily_rm_returns_monthly.csv,170,9.8879238130678e-17,PASS
+S6-005,"gross, cost, cost_intra, net (d21_0.5x)",daily_rm_returns_monthly.csv,170,9.971949481435427e-17,PASS
+S6-005,"gross, cost, cost_intra, net (d22_1x)",daily_rm_returns_monthly.csv,170,9.969238976004213e-17,PASS
+S6-005,"gross, cost, cost_intra, net (d21_1x)",daily_rm_returns_monthly.csv,170,9.969238976004213e-17,PASS
+S6-006,"gross, cost, cost_intra, net (gross)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-006,"gross, cost, cost_intra, net (d21_0.5x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-006,"gross, cost, cost_intra, net (d22_1x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S6-006,"gross, cost, cost_intra, net (d21_1x)",daily_rm_returns_monthly.csv,170,9.974659986866641e-17,PASS
+S4-003,scale,strategy_scales.csv,172,0.0,PASS
+S6-010,"decisions (dates, scales, void)",daily_rm_decisions.csv,31,0.0,PASS
+S6-011,"decisions (dates, scales, void)",daily_rm_decisions.csv,38,0.0,PASS
+S6-012,"decisions (dates, scales, void)",daily_rm_decisions.csv,28,0.0,PASS
+S6-004,"decisions (dates, scales, void)",daily_rm_decisions.csv,167,2.220446049250313e-16,PASS
+S6-005,"decisions (dates, scales, void)",daily_rm_decisions.csv,168,2.220446049250313e-16,PASS
+S6-006,"decisions (dates, scales, void)",daily_rm_decisions.csv,169,2.220446049250313e-16,PASS
+S6-004,"month-start scale (EWMA, D1.6 cap 2)",vol_forecasts.csv,134,2.220446049250313e-16,PASS
+S6-005,"month-start scale (EWMA, D1.6 cap 2)",vol_forecasts.csv,134,2.220446049250313e-16,PASS
+S6-006,"month-start scale (EWMA, D1.6 cap 2)",vol_forecasts.csv,134,4.440892098500626e-16,PASS
+portfolio RV targets (4 baselines),"rv_plain, n_days",portfolio_risk_targets_monthly.csv,692,1.6653345369377348e-16,PASS
+portfolio HAR regressors (4 baselines),"log_rv_w/m/q, log_sigma_hat_d16",portfolio_har_regressors.csv,696,2.6645352591003757e-15,PASS
+currency RV targets,log_rv,currency_risk_targets_monthly (processed),173,0.0,PASS
+1M ATM and VRP (options universe),"atm_vol, vrp",option_signals_month_end (processed),174,0.0,PASS
+Fama-MacBeth H3 (a) atm G10,monthly coefficients; mean and t,"fm_coefficients_monthly.csv, fm_results.csv",135,1.1102230246251565e-16,PASS
+Fama-MacBeth H3 (a) atm EM-options,monthly coefficients; mean and t,"fm_coefficients_monthly.csv, fm_results.csv",135,9.80118763926896e-17,PASS
+Fama-MacBeth H3 (a) atm Pooled,monthly coefficients; mean and t,"fm_coefficients_monthly.csv, fm_results.csv",135,9.75781955236954e-17,PASS
+Fama-MacBeth H3 (a) vrp G10,monthly coefficients; mean and t,"fm_coefficients_monthly.csv, fm_results.csv",135,9.71445146547012e-17,PASS
+Fama-MacBeth H3 (a) vrp EM-options,monthly coefficients; mean and t,"fm_coefficients_monthly.csv, fm_results.csv",135,9.71445146547012e-17,PASS
+Fama-MacBeth H3 (a) vrp Pooled,monthly coefficients; mean and t,"fm_coefficients_monthly.csv, fm_results.csv",135,9.107298248878237e-17,PASS
+"HAR vs historical mean, G10","CW mean and t, R2_OOS (2014-01 to 2021-06)",ts_oos_results.csv (reference row),90,1.0125233984581428e-13,PASS
+"HAR vs historical mean, EM","CW mean and t, R2_OOS (2014-01 to 2021-06)",ts_oos_results.csv (reference row),90,1.7186252421197423e-13,PASS
+"HAR vs historical mean, Combined","CW mean and t, R2_OOS (2014-01 to 2021-06)",ts_oos_results.csv (reference row),90,9.14823772291129e-13,PASS
+"HAR vs historical mean, Options","CW mean and t, R2_OOS (2014-01 to 2021-06)",ts_oos_results.csv (reference row),90,1.6431300764452317e-13,PASS
