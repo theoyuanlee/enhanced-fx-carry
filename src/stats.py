@@ -1155,3 +1155,98 @@ def replace_own_rows(path, new_rows, id_column, prefix, stage_order):
     combined = pd.concat([old[stage_of < own], new_text, old[stage_of > own]], ignore_index=True).reindex(columns=columns).fillna("")
     combined.to_csv(path, index=False)
     return combined
+
+
+# ---------------------------------------------------------------------------
+# Stage 7: the single evaluation run (notebook 13; D7.5, D7.6, P7.19)
+# ---------------------------------------------------------------------------
+def drop_singular_months(data, target, regressors, date_col="formation_date", min_obs=8):
+    """Drop months whose complete-case design matrix is rank-deficient (notebook 07, unchanged).
+
+    Such a month (for example two regressors with identical ranks) cannot be
+    fitted by OLS. Months with fewer than max(min_obs, k + 2) complete rows are
+    left in; fama_macbeth skips them itself.
+    Output: (data without the singular months, list of the dropped dates).
+    """
+    singular = []
+    for date, month in data.groupby(date_col):
+        month = month.dropna(subset=[target, *regressors])
+        if len(month) < max(min_obs, len(regressors) + 2):
+            continue
+        design = np.column_stack([np.ones(len(month)), month[regressors].to_numpy(dtype=float)])
+        if np.linalg.matrix_rank(design) < design.shape[1]:
+            singular.append(date)
+    return data[~data[date_col].isin(singular)], singular
+
+
+def es_rows_at(x, level):
+    """Expected shortfall of each row (path) of x (..., T) at `level`: mean of the worst ceil((1 - level) T) values.
+
+    Same definition as metrics.expected_shortfall; es_rows_at(x, 0.95) equals es95_rows(x).
+    """
+    n_tail = math.ceil((1.0 - level) * x.shape[-1] - 1e-12)
+    return np.sort(x, axis=-1)[..., :n_tail].mean(axis=-1)
+
+
+def es90_difference(x1, x2):
+    """ES90(lambda r1_net) - ES90(r2_net) per path at matched volatility (as es_difference, at the 90% level; D7.6, information)."""
+    return es_rows_at(matched_lambda_rows(x1, x2)[..., None] * x1[..., 1], 0.90) - es_rows_at(x2[..., 1], 0.90)
+
+
+def evaluation_verdict(tests, claim, baselines, decision_scenarios=("d21_0.5x", "d22_1x")):
+    """The D7.6 evaluation verdict of one candidate (P7.19).
+
+    Inputs
+    - tests: the evaluation-period test rows of ONE candidate (columns
+      baseline, statistic, scenario, estimate, bh_q);
+    - claim: "sharpe" (Sharpe difference > 0 with BH q <= 0.05), "tail"
+      (matched-vol ES95 difference > 0 with q <= 0.05 AND Sharpe difference
+      point estimate >= 0) or "mean" (REV12: mean net monthly return > 0 with
+      q <= 0.05; statistic "mean_net_return");
+    - baselines: dict kind -> baseline label in `tests` (for "mean", e.g.
+      {"none": "none"}); the condition must hold against every listed baseline;
+    - decision_scenarios: the two D2.10 decision cost scenarios.
+    Verdict: "confirmed" (holds under both scenarios), "cost-dependent" (one
+    only), "not confirmed" (neither). There is no validation condition: the
+    evaluation period is the last block (D7.6). q is never rounded before the
+    comparison.
+    Output: dict with, per scenario and baseline, the deciding estimates and
+    q values and the condition, then condition_<scenario> and verdict.
+    """
+    def value(label, statistic, scenario, column):
+        row = tests[(tests["baseline"] == label) & (tests["statistic"] == statistic) & (tests["scenario"] == scenario)]
+        if len(row) != 1:
+            raise ValueError(f"expected one test row for {label}, {statistic}, {scenario}; found {len(row)}")
+        return row[column].iloc[0]
+
+    row, holds = {}, {}
+    for scenario in decision_scenarios:
+        holds_all = True
+        for kind, label in baselines.items():
+            tag = f"{scenario}_{kind}"
+            if claim == "mean":
+                est, q = value(label, "mean_net_return", scenario, "estimate"), value(label, "mean_net_return", scenario, "bh_q")
+                row[f"mean_{tag}"], row[f"mean_q_{tag}"] = est, q
+                condition = (q <= 0.05) and (est > 0)
+            elif claim == "sharpe":
+                est, q = value(label, "sharpe_diff", scenario, "estimate"), value(label, "sharpe_diff", scenario, "bh_q")
+                row[f"sharpe_diff_{tag}"], row[f"sharpe_q_{tag}"] = est, q
+                condition = (q <= 0.05) and (est > 0)
+            elif claim == "tail":
+                es_est, es_q = value(label, "es95_diff_matched", scenario, "estimate"), value(label, "es95_diff_matched", scenario, "bh_q")
+                sr_est = value(label, "sharpe_diff", scenario, "estimate")
+                row[f"es_diff_{tag}"], row[f"es_q_{tag}"], row[f"sharpe_diff_{tag}"] = es_est, es_q, sr_est
+                condition = (es_q <= 0.05) and (es_est > 0) and (sr_est >= 0)
+            else:
+                raise ValueError(f"unknown claim {claim!r}")
+            row[f"condition_{tag}"] = bool(condition)
+            holds_all = holds_all and condition
+        holds[scenario] = holds_all
+        row[f"condition_{scenario}"] = bool(holds_all)
+    if all(holds.values()):
+        row["verdict"] = "confirmed"
+    elif any(holds.values()):
+        row["verdict"] = "cost-dependent"
+    else:
+        row["verdict"] = "not confirmed"
+    return row

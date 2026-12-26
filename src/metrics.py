@@ -257,3 +257,43 @@ def worst_month(returns):
     if clean.empty:
         return np.nan, pd.NaT
     return float(clean.min()), clean.idxmin()
+
+
+# ---------------------------------------------------------------------------
+# Stage 7: one metric row of any series (notebooks 08, 09 and 11 `metric_row`,
+# unchanged in definition), for notebook 13 (P7.23)
+# ---------------------------------------------------------------------------
+def strategy_metric_row(result, months, scenario, turnover_exposure, calendar, lam=1.0):
+    """Performance of lam x one series on `months` under one cost scenario (layout of strategy_metrics.csv).
+
+    Inputs: result (realization-dated DataFrame with gross_return and, per
+    scenario s, cost_s and net_s; cost_intra_s for Stage 6 series); months
+    (realization months); scenario ("gross" or a cost scenario); turnover_exposure
+    (backtest.series_turnover_exposure: formation-dated turnover,
+    gross_exposure, mean_scale); calendar; lam (matched-volatility factor, 1 for
+    native rows).
+    Output: dict with performance_summary of lam x net returns, worst_month and
+    its date, mean_cost_annual (12 lam mean cost), mean_cost_intra_annual,
+    turnover_annual (12 lam mean turnover of the formation months),
+    mean_gross_exposure (lam x mean) and mean_scale, and es90 (expected
+    shortfall at 90%, information, D7.6).
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    prev_date = pd.Series(calendar[:-1], index=calendar[1:])
+    part = result.reindex(months)
+    net = part["gross_return"] if scenario == "gross" else part[f"net_{scenario}"]
+    cost = pd.Series(0.0, index=part.index) if scenario == "gross" else part[f"cost_{scenario}"]
+    intra_column = f"cost_intra_{scenario}"
+    cost_intra = part[intra_column] if (scenario != "gross" and intra_column in part) else pd.Series(0.0, index=part.index)
+    returns = lam * net
+    row = {"lambda": lam, **performance_summary(returns)}
+    row["worst_month"], row["worst_month_date"] = worst_month(returns)
+    row["es90"], row["es90_n_tail"] = expected_shortfall(returns, level=0.90)
+    row["mean_cost_annual"] = 12 * lam * cost.mean()
+    row["mean_cost_intra_annual"] = 12 * lam * cost_intra.mean()
+    formations = prev_date.reindex(pd.DatetimeIndex(months)).to_numpy()
+    frame = turnover_exposure.reindex(formations)
+    row["turnover_annual"] = 12 * lam * frame["turnover"].mean()
+    row["mean_gross_exposure"] = lam * frame["gross_exposure"].mean()
+    row["mean_scale"] = frame["mean_scale"].mean()
+    return row

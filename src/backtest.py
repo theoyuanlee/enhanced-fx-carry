@@ -1560,3 +1560,146 @@ def intra_month_strategy_returns(weights, scale_paths, currency_returns, daily_r
     out.index.name = "realization_date"
     return out
 
+
+
+# ---------------------------------------------------------------------------
+# Stage 7: helpers for the single evaluation run (notebook 13; D7.9, P7.19).
+# Each function moves logic that notebooks 08, 09 or 11 defined locally, with
+# no change in behaviour, so that notebook 13 rebuilds the frozen series with
+# the same code. The earlier notebooks are not modified.
+# ---------------------------------------------------------------------------
+def from_first_position(weights):
+    """Drop the leading months without any position (notebooks 08 and 09, unchanged).
+
+    Input: formation-dated weights (month-end x currency, 0 = not held).
+    Output: (trimmed weights starting at the first month with a position,
+    number of months without any position after that start). A variant starts
+    at its first portfolio. Timing: formation-dated, as the input.
+    """
+    has_position = weights.abs().sum(axis=1) > 0
+    first = has_position.idxmax()
+    trimmed = weights.loc[first:]
+    return trimmed, int((~has_position.loc[first:]).sum())
+
+
+def effective_half_spreads_by_period(quotes, artifacts_before, artifacts_from, split_date, **kwargs):
+    """D2.4 effective half-spreads with a different artifact set before and from a split date (Stage 7, D7.14).
+
+    Inputs: quotes (half_spreads_from_quotes); artifacts_before, the
+    (currency, component) pairs whose zero spreads are treated as missing on
+    days before `split_date` (the Stage 2 verdicts, D2.4 and D2.7);
+    artifacts_from, the pairs treated as missing on days from `split_date` on
+    (the evaluation-period diagnosis of notebook 12, D7.14); other keyword
+    arguments go to effective_half_spreads.
+    The replacement medians use only POSITIVE observed spreads, which do not
+    depend on the artifact set, so running effective_half_spreads with each set
+    and taking each day from the run of its own period is exact. The backward
+    windows (20, 60, 250 weekdays) run across the split.
+    Output: as effective_half_spreads. Timing: the value dated d uses quotes up
+    to d only.
+    """
+    split_date = pd.Timestamp(split_date)
+    before = effective_half_spreads(quotes, artifacts_before, **kwargs)
+    after = effective_half_spreads(quotes, artifacts_from, **kwargs)
+    keys = ["date", "currency", "component"]
+    if not before[keys].equals(after[keys]):
+        raise ValueError("the two runs do not have the same rows")
+    use_after = (after["date"] >= split_date).to_numpy()
+    out = before.copy()
+    out.loc[use_after] = after.loc[use_after].to_numpy()
+    return out
+
+
+def run_intra_month_variant(weights, start_scale, target_scale, calendar, observed, half_spreads_daily, currency_returns,
+                            daily_returns_clean, spread_inputs, exits=None, execution="next_close", variant_id=""):
+    """Timing engine, D6.9 spread screen and intra-month returns of one Stage 6 variant (notebook 11 `run_engine`, unchanged).
+
+    Inputs: unscaled monthly weights; start_scale (formation-dated s0_t);
+    target_scale (weekday-dated, NaN = no decision); calendar; observed
+    (weekday x currency, True where the spot price is observed after D3.2);
+    half_spreads_daily (long, D2.4 effective spreads); currency_returns
+    (realization-dated monthly returns); daily_returns_clean (D1.5 after D3.2);
+    spread_inputs (spread_inputs_from_panel); exits (D1.7); execution.
+    Output: (run, result). run holds paths, trades (with the screened
+    half-spreads), hits, end_scale, decisions and start_scale;
+    result is the realization-dated DataFrame of intra_month_strategy_returns.
+    Timing: decisions at the close of d, execution at the close of d+1 (D6.2).
+    """
+    paths = intra_month_scale_paths(weights, start_scale, target_scale, calendar, observed, execution=execution, exits=exits)
+    trades, hits = screen_intra_month_spreads(half_spreads_daily, paths["trades"].assign(variant_id=variant_id))
+    result = intra_month_strategy_returns(weights, paths, currency_returns, daily_returns_clean, calendar, spread_inputs,
+                                          trades, exits)
+    run = {"paths": paths["paths"], "trades": trades, "hits": hits, "end_scale": paths["end_scale"],
+           "decisions": paths["decisions"], "start_scale": paths["start_scale"]}
+    return run, result
+
+
+def weekly_vol_targets(weights, daily_returns, calendar, sigma_star, method, cap=2.0):
+    """Rule A weekly re-estimation targets (D6.3; notebook 11 Step 4, unchanged).
+
+    For each holding month (t, t+1] of the unscaled weights and each Friday f
+    with t < f < t+1: sigma_hat_f = ex_ante_vol of the weights w_t with daily
+    returns dated <= f (`method` "sample" or "ewma", as D1.6), and the target
+    scale min(sigma* / sigma_hat_f, cap); NaN if the forecast status is not ok.
+    Inputs: weights (formation month-end x currency), daily_returns (D1.5,
+    weekday x currency), calendar, sigma_star (the D1.6 discovery value), method.
+    Output: DataFrame indexed by Friday (date) with formation_date, sigma_hat,
+    status and target. Timing: known at the close of the Friday; executed at the
+    next close by the timing engine.
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    weekdays = pd.bdate_range(calendar[0], calendar[-1])
+    fridays = weekdays[weekdays.dayofweek == 4]
+    rows = []
+    for t, t1 in zip(calendar[:-1], calendar[1:]):
+        if t not in weights.index:
+            continue
+        for friday in fridays[(fridays > t) & (fridays < t1)]:
+            forecast = ex_ante_vol(weights.loc[t], daily_returns, friday, method=method)
+            target = min(sigma_star / forecast["sigma_hat"], cap) if forecast["status"] == "ok" else np.nan
+            rows.append({"date": friday, "formation_date": t, "sigma_hat": forecast["sigma_hat"], "status": forecast["status"],
+                         "target": target})
+    return pd.DataFrame(rows).set_index("date")
+
+
+def series_turnover_exposure(weights, start_scale, calendar, run=None):
+    """Turnover, gross exposure and mean scale per formation month of any series (notebook 11 metric helpers, unchanged).
+
+    Inputs: unscaled weights w_t (formation month-end x currency); start_scale
+    s0_t (formation-dated; 1 for unscaled series); calendar; run (output of
+    run_intra_month_variant for a Stage 6 variant, else None).
+    - turnover_t: the month-end trade from the position held at the end of the
+      previous month to s0_t w_t, plus the intra-month trades |w_t| |ds| in
+      (t, t+1]; the first month is dropped (as turnover);
+    - gross_exposure_t: mean over the return days of sum_i |w_i| s_{i,tau}
+      (s0_t |w| for a series without intra-month trades);
+    - mean_scale_t: gross_exposure_t / sum_i |w_{i,t}|.
+    For a series without intra-month trades these equal turnover(s0 w),
+    sum |s0 w| and s0 (notebooks 08 and 09).
+    Output: DataFrame indexed by formation date with turnover, gross_exposure,
+    mean_scale (turnover NaN in the first month).
+    """
+    calendar = pd.DatetimeIndex(calendar)
+    s0 = start_scale.dropna()
+    form = s0.index[s0.index.isin(calendar[:-1]) & s0.index.isin(weights.index)]   # formation dates with a realization month
+    w_v = weights.reindex(form).fillna(0.0)
+    opened = w_v.mul(s0.reindex(form), axis=0)
+    held_end = opened if run is None else w_v * run["end_scale"].reindex(index=form, columns=w_v.columns).fillna(0.0)
+    month_end = (opened - held_end.shift(1)).abs().sum(axis=1).iloc[1:]
+    intra = pd.Series(0.0, index=month_end.index)
+    if run is not None and len(run["trades"]):
+        tr = run["trades"]
+        size = (w_v.stack().reindex(pd.MultiIndex.from_arrays([tr["formation_date"], tr["currency"]])).abs().to_numpy()
+                * (tr["new_scale"] - tr["old_scale"]).abs().to_numpy())
+        intra = intra.add(pd.Series(size).groupby(tr["formation_date"].to_numpy()).sum(), fill_value=0.0).reindex(month_end.index)
+    abs_w = w_v.abs().sum(axis=1)
+    if run is not None:
+        p = run["paths"]
+        weight = w_v.stack().reindex(pd.MultiIndex.from_arrays([p["formation_date"], p["currency"]])).abs().to_numpy()
+        day = pd.DataFrame({"formation_date": p["formation_date"].to_numpy(), "date": p["date"].to_numpy(),
+                            "exposure": weight * p["scale"].to_numpy()})
+        gross_exposure = day.groupby(["formation_date", "date"])["exposure"].sum().groupby(level=0).mean().reindex(w_v.index)
+    else:
+        gross_exposure = opened.abs().sum(axis=1)
+    return pd.DataFrame({"turnover": (month_end + intra).reindex(form), "gross_exposure": gross_exposure,
+                         "mean_scale": gross_exposure / abs_w})

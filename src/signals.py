@@ -488,3 +488,30 @@ def daily_drawdown(series, window=252, min_obs=200):
     """
     rolling_max = series.rolling(window, min_periods=min_obs).max()
     return np.log(series) - np.log(rolling_max)
+
+
+# ---------------------------------------------------------------------------
+# Stage 7: the Rule C target moved from notebook 11 (unchanged), for notebook 13
+# ---------------------------------------------------------------------------
+def stop_loss_target(mtd, forecasts, c):
+    """Rule C target (D6.5; notebook 11 Step 7 `stop_loss_target`, unchanged).
+
+    Inputs: mtd (month_to_date_return output: weekday index, formation_date,
+    mtd_return); forecasts (backtest.vol_forecasts of the unscaled weights,
+    method "sample": formation-dated sigma_hat and status); c (the threshold
+    multiple; 1.0 for SL-1.0).
+    Rule: threshold_t = -c sigma_hat_t / sqrt(12); from the first weekday d with
+    R_{t,d} <= threshold_t (and D1.6 status ok at t) to the month-end the target
+    is 0.5; NaN (no decision) before.
+    Output: (target Series indexed by weekday, frame with the signal columns).
+    Timing: R_{t,d} and sigma_hat_t are known at the close of d; the engine
+    executes at d+1 (D6.2).
+    """
+    frame = mtd.copy()
+    d16 = forecasts.reindex(frame["formation_date"])
+    frame["sigma_hat_t"] = d16["sigma_hat"].to_numpy()
+    frame["status_t"] = d16["status"].to_numpy()
+    frame["threshold"] = -c * frame["sigma_hat_t"] / np.sqrt(12)
+    frame["breach"] = (frame["status_t"] == "ok") & (frame["mtd_return"] <= frame["threshold"])
+    frame["after_first_breach"] = frame.groupby("formation_date")["breach"].cummax()
+    return pd.Series(np.where(frame["after_first_breach"], 0.5, np.nan), index=frame.index), frame
