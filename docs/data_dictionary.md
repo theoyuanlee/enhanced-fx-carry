@@ -897,3 +897,43 @@ Notebook 12 is the first notebook that loads evaluation-period data (2021-07-01 
 **Figures.** `12_implied_differentials_eval.png` (implied 1M and 3M differentials at month-ends, 2021-06 to 2026-06, strategy currencies), `12_half_spreads_eval.png` (monthly median quoted half-spreads by group, spot and 1M forward, 2016-01 to 2026-06, with 2016-09-21 and 2021-07-01 marked), `12_cip_gap_monthly_eval.png` ($d_m$ at 3M, ±1.5 pp band, episodes and not-screenable months shaded).
 
 **New `src/data.py` functions (Stage 7a, append only).** `raw_points_from_outright`, `implied_differential_pp`, `level_breaks`, `joint_breaks`, `find_cip_episodes`, `cip_reentry_month` (the notebook 01 screen logic, unchanged; checks 4 to 6 of notebook 12 compare them with the Stage 0 outputs), and `assign_period_with_evaluation` (labels dates from 2021-07-01 to 2026-06-30 `evaluation`; `assign_period` is unchanged and still raises for them).
+
+## 16. Stage 7b tables (notebook 13: the single evaluation run)
+
+Notebook 13 loads `fx_daily`, `fx_month_end`, `options_daily` and `macro_monthly` with `load_processed(name, include_evaluation=True)` (D7.9). It rebuilds every frozen series with the `src/` functions and runs the D7.3 to D7.6 tests once on the 60 evaluation months.
+- **Dates.** Realization months run from 2021-07-30 to 2026-06-30; formation dates run from 2021-06-30 to 2026-05-29 (D1.12).
+- **Shared tables.** `strategy_tests.csv`, `strategy_verdicts.csv`, `variant_log.csv` and `test_log.csv` are not written. No `S7-` ID exists.
+- **Labels.** Every row carries its period (`evaluation`) and its role (`primary`, `secondary`, `baseline`). Secondary rows carry `label` = `exploratory`.
+- **Scenarios.** `gross`, `d21_0.5x` (primary), `d22_1x`, `d21_1x` (upper bound, no $q$) and `d21_2x` (baselines only, = 2 × the D2.1 1x cost).
+- **Baseline IDs.** `baseline_{universe}_{unscaled|vol_targeted}`, mapped to S1-001 to S1-004 and S1-029 to S1-032.
+
+| Table | Content | Date convention |
+|---|---|---|
+| `evaluation_regression_check.csv` | One row per regression check: `series`, `quantity`, `table_compared`, `months`, `max_abs_diff`, `result` (PASS if ≤ $10^{-12}$; $10^{-10}$ for metrics). 113 rows, all PASS: baseline weights, returns and costs; candidate returns, decisions, scales; Stage 3 targets, HAR regressors, option signals, Fama-MacBeth series and Clark-West reference rows | months up to 2021-06 |
+| `evaluation_returns_monthly.csv` | `realization_date`, `variant_id` (the 10 candidate IDs and the 8 baseline IDs), `scenario`, `gross_return`, `cost`, `cost_intra` (Stage 6 intra-month cost; 0 otherwise), `net_return`, `role`. Additive monthly log returns | realization month-end, 2021-07-30 to 2026-06-30 |
+| `evaluation_metrics.csv` | Per series × scenario × `basis` (`native`; `matched_vs_unscaled`, `matched_vs_vol_targeted` with `lambda` from the evaluation months): `n_months`, `ann_return`, `ann_vol`, `sharpe`, `sharpe_se`, `max_drawdown`, `es95` (`metrics.expected_shortfall` as frozen; with 60 months it averages 4 months, `es95_n_tail`), `es95_worst3` (D7.6: the worst 3 months), `skew`, `worst_month`, `worst_month_date`, `es90` (6 months), `mean_cost_annual`, `mean_cost_intra_annual`, `turnover_annual`, `mean_gross_exposure`, `mean_scale`, `family`, `label` | realization months |
+| `evaluation_baselines.csv` | The 8 baselines: `s1_id`, `ann_gross_return`, `ann_cost_d21_1x`, `breakeven_multiplier` (D2.3; empty with a note when the gross mean is ≤ 0), `actual_round_trip_bp_per_unit_month`, `breakeven_round_trip_bp_per_unit_month`, `sharpe_gross`, `sharpe_d21_0.5x`, `sharpe_d22_1x`, `sharpe_d21_1x`, `sharpe_d21_2x`; for the EM and Combined unscaled baselines, the comparison with FXCTEM8 (`fxctem8_months`, `fxctem8_corr_gross`, `fxctem8_zero_return_months`, `fxctem8_sharpe`) | realization months |
+| `evaluation_tests.csv` | 165 rows. `family` `EVAL-PRIMARY` (7 per scenario), `EVAL-SECONDARY` (9) or `none`. `statistic`: `sharpe_diff` (annualized), `es95_diff_matched` and `es90_diff_matched` (monthly log-return units; positive = smaller tail loss), `mdd_diff_matched` (positive = smaller drawdown), `mean_net_return` (REV12, Newey-West $t$, `nw_lag`). Bootstrap fields `block_length` (6), `n_boot` (4,999), `seed` (20261220), `n_identical_paths`; `estimate`, `se`, `p_value` (two-sided), `ci90_low`, `ci90_high`, `t_stat`; `bh_q`, `holm_p`, `bh_q_le_0.05`, `bh_q_le_0.10` (within family × decision scenario; empty for `d21_1x` and family `none`); `discovery_estimate` (recomputed from the rebuilt series), `direction` (`same sign as discovery` or `reversed`) | test window 2021-07 to 2026-06 |
+| `evaluation_verdicts.csv` | One row per candidate (10): `claim` (`sharpe`, `tail`, `mean`), `required_baselines`, `verdict` (`confirmed`, `cost-dependent`, `not confirmed`; D7.6), `directions`, `d7_1_reading` (the D7.1 reading; corrected by post-run fix 1), `stated_in_advance`, `label`, and per scenario × baseline the estimates, $q$-values and conditions used by `stats.evaluation_verdict` | — |
+| `evaluation_forecast_tests.csv` | EVAL-H3 (10 rows). `level` `portfolio`: HAR against the expanding historical mean of log plain RV, Clark-West (one-sided, `nw_lag`), `oos_r2`, and (reported, not tested) `mse_har`, `mse_mean`, `mse_d16`, `qlike_har`, `qlike_mean`, `qlike_d16`; `first_formation`, `last_formation`, `first_n_train`. `level` `currency`: Fama-MacBeth (a) of next-month log RV on HAR terms and 1M ATM or VRP (`estimate`, `se`, `t_stat`, `avg_cross_section`, `singular_months_dropped`). Both: `stage3_estimate`, `stage3_t`, `stage3_oos_r2`, `stage3_reference`, `bh_q`, `holm_p`, `bh_q_le_0.10`, `verdict`, `direction` | realization months 2021-07 to 2026-06 |
+| `evaluation_stress_episodes.csv` | Per series × basis × scenario (`gross`, `d21_0.5x`) × episode (2022-01 to 2022-12, 2024-08, 2025-04; D7.10): `n_months`, `cumulative` (sum of monthly log returns), `worst_month`, `worst_month_date`, `max_drawdown` (inside the episode), `lambda` | realization months |
+
+**Figures.** `13_cumulative_eval.png`, `13_test_intervals.png`, `13_h3_replication.png` (Section 16 of the artifact registry).
+
+**Commits of the single run (P7.18).**
+- `a997718`: code frozen in blind mode, with inputs cut at 2021-06-30.
+- `1a9d1a6`: the run; it differs from `a997718` only in the switch.
+- `4fec795`: the result text (markdown only).
+- `28c2dff`: post-run fix 1 (the `d7_1_reading` text).
+
+## 17. Stage 7b tables (notebook 14: project summary)
+
+Notebook 14 reads committed tables only (no `load_processed`, no `data/`).
+
+| Table | Content | Date convention |
+|---|---|---|
+| `summary_hypotheses.csv` | One row per hypothesis H1 to H7: `statement` (outline 5.3), `tested in`, `discovery / validation result` (Stage 3 and 5 family counts at $q \le 0.05$, or Stage 4 to 6 verdict counts), `evaluation` (EVAL-H3 count, or the candidates' evaluation verdicts with their role) | — |
+| `summary_logic_chain.csv` | The seven steps of the logic chain (`docs/handoff_notes.md`): `statement`, `before Stage 7`, `evaluation (2021-07 to 2026-06)` | — |
+| `summary_totals.csv` | `item`, `count`: variants (299), strategy-test rows (4,905) and verdict rows (116, 0 supported) before Stage 7; `test_log.csv` rows (2,240); evaluation test rows (165), family tests on the two decision scenarios (32), verdicts (10, 0 confirmed), EVAL-H3 tests (10, 9 confirmed) | — |
+
+**Figures.** `14_baselines_full_sample.png` (pre-evaluation months from `net_returns_monthly.csv`, evaluation months from `evaluation_returns_monthly.csv`), `14_primary_three_periods.png`, `14_h3_replication.png`, `14_counts_by_stage.png`.

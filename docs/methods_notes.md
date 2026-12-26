@@ -1024,3 +1024,28 @@ The screens and thresholds are the pre-evaluation ones. D0.12 fixed in advance h
 - 60 months is a short sample. A true but small effect can easily fail to reach significance, so "not confirmed" is not "disproved"; D7.1 states which candidates have any real power.
 - The evaluation period is one macro regime (post-2021 inflation and rate hikes). A result there may not carry over to other regimes.
 - The data checks themselves involve judgment (the episode classes). That is why they are made by Theo, before the returns, and recorded in the decision log.
+
+## Blind development before a single run (Stage 7b, notebook 13; P7.18, D7.11)
+
+**What it is.** The evaluation code was written and debugged without seeing any evaluation result, then run once.
+- **The switch.** Notebook 13 has one switch, `RUN_EVALUATION`. While it is `False`, every input is cut at 2021-06-30 right after loading, and every evaluation step is skipped. The panels are still loaded with `include_evaluation=True`, so the code path is the final one.
+- **Development.** In that mode the regression checks must pass: every rebuilt series must equal the committed pre-evaluation results to $10^{-12}$. The evaluation steps were exercised on a stand-in window, the validation period, and that output was not saved.
+- **The freeze.** The finished notebook was committed with the switch off (the pre-unblinding commit).
+- **The run.** The switch was then turned on and the notebook run once, top to bottom. The notebook checks from git that the run differs from the frozen code only in the switch line.
+
+**Why it is used here.** A pre-registered design (D7.1 to D7.13) fixes what is tested. It does not stop the analyst from fixing "bugs" selectively after seeing the results, for example by rerunning until a number looks better. Developing blind closes that gap: every choice in the code was made before any evaluation number existed, and the commit history proves the order.
+
+**Bugs found after the run.**
+- **The rule.** A bug found after the run is fixed in a separate commit and both versions are reported. The fix is not folded into the run.
+- **The check.** It lists the post-run fixes explicitly and verifies that the code differs from the run commit only in those lines.
+- **In this project, one bug.** The D7.1 reading text was built from test names instead of direction labels. It changed no verdict.
+
+**Assumptions.**
+- The regression checks cover every code path that matters, so that blind-mode correctness carries over to the evaluation months.
+- Code paths that only the evaluation data exercise were tested on the stand-in window, for example the stress episodes (with stand-in dates) and the figures.
+
+**Limitations.**
+- Some failures can only appear on the new data, such as a missing value pattern that never occurred before 2021-07. Blind development cannot rule them out, which is why post-run fixes are allowed but must be documented.
+- The procedure protects the single run, not the design. The design's own choices, such as which candidates to test, were made after seeing the pre-evaluation data. The freeze (D7.2) and the deflated Sharpe ratio (D7.7) address that.
+
+**Standard or not.** Blind analysis is standard in experimental physics, and pre-registration with a single confirmatory run is standard in clinical trials. Its use here, with a switch and a git check, is a project choice.

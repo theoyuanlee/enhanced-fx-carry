@@ -189,6 +189,17 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `eval_check_options.csv` | 12_evaluation_checks (Stage 7a, [P7.13]) | docs | reference | 1M ATM availability at evaluation month-ends, cross-section sizes, stale runs in daily ATM vol |
 | `eval_check_benchmarks.csv` | 12_evaluation_checks (Stage 7a, [P7.14]) | docs | reference | availability of the three carry benchmarks; DB indices frozen, FXCTEM8 live (no benchmark return) |
 | `eval_check_membership.csv` | 12_evaluation_checks (Stage 7a, [P7.14]) | 13_final_evaluation, docs | reference | members and valid-carry counts per universe and evaluation month-end; months below 2k |
+| `evaluation_regression_check.csv` | 13_final_evaluation (Stage 7b, [P7.21], [P7.22], [P7.26]) | docs | reference | 113 regression rows: every rebuilt series against the committed tables up to 2021-06 (all PASS) |
+| `evaluation_returns_monthly.csv` | 13_final_evaluation (Stage 7b, [P7.23]) | 14_summary, docs | required | monthly gross, cost, intra-month cost and net returns of the 8 baselines and 10 candidates, 60 evaluation months × 5 scenarios |
+| `evaluation_metrics.csv` | 13_final_evaluation (Stage 7b, [P7.23]) | docs | required | evaluation-period metrics per series × scenario × basis (native, matched against each baseline); `es95` (frozen metric) and `es95_worst3` (D7.6) |
+| `evaluation_baselines.csv` | 13_final_evaluation (Stage 7b, [P7.23]) | 14_summary, docs | required | the 8 baselines: gross and net Sharpe (4 scenarios plus D2.1 2x), break-even multiplier, round-trip cost, FXCTEM8 comparison |
+| `evaluation_tests.csv` | 13_final_evaluation (Stage 7b, [P7.24]) | 14_summary, docs | required | 165 test rows: EVAL-PRIMARY (7), EVAL-SECONDARY (9) per scenario, family `none` (Sharpe, matched MDD, ES90, R1 ES95); BH, Holm, direction |
+| `evaluation_verdicts.csv` | 13_final_evaluation (Stage 7b, [P7.25]) | 14_summary, docs | required | one verdict per candidate (10; 0 confirmed), D7.1 reading (corrected in post-run fix 1), conditions per baseline and scenario |
+| `evaluation_forecast_tests.csv` | 13_final_evaluation (Stage 7b, [P7.26]) | 14_summary, docs | required | EVAL-H3: 4 portfolio Clark-West tests and 6 Fama-MacBeth tests with BH, Holm, verdict (9 confirmed), Stage 3 comparison |
+| `evaluation_stress_episodes.csv` | 13_final_evaluation (Stage 7b, [P7.27]) | 14_summary, docs | reference | the three D7.10 episodes per series × basis × scenario (gross, D2.1 0.5x) |
+| `summary_hypotheses.csv` | 14_summary (Stage 7b, [P7.31]) | docs, README | reference | one row per hypothesis H1 to H7: tested in, discovery/validation result, evaluation result |
+| `summary_logic_chain.csv` | 14_summary (Stage 7b, [P7.31]) | docs, README | reference | the seven logic-chain steps with pre-evaluation and evaluation evidence |
+| `summary_totals.csv` | 14_summary (Stage 7b, [P7.31]) | docs, README | reference | project totals: variants, test and verdict rows before Stage 7, evaluation tests and verdicts |
 
 ## Figures (`outputs/figures/`)
 
@@ -242,6 +253,13 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `12_implied_differentials_eval.png` | 12_evaluation_checks (Stage 7a, [P7.9]) | reference | implied 1M and 3M differentials at month-ends, 2021-06 to 2026-06, strategy currencies |
 | `12_half_spreads_eval.png` | 12_evaluation_checks (Stage 7a, [P7.11]) | reference | monthly median quoted half-spreads by group (spot, 1M forward), 2016-01 to 2026-06, with 2016-09-21 and 2021-07-01 marked |
 | `12_cip_gap_monthly_eval.png` | 12_evaluation_checks (Stage 7a, [P7.12]) | reference | CIP gap deviation d_m per currency, 2021-07 to 2026-06, with the ±1.5 pp band, episodes and not-screenable months |
+| `13_cumulative_eval.png` | 13_final_evaluation (Stage 7b, [P7.28]) | reference | cumulative net (D2.1 0.5x) evaluation returns by universe: both baselines and the candidates (secondary dashed), stress episodes shaded |
+| `13_test_intervals.png` | 13_final_evaluation (Stage 7b, [P7.28]) | reference | EVAL-PRIMARY and EVAL-SECONDARY estimates with 90% intervals, both decision scenarios, discovery estimates marked |
+| `13_h3_replication.png` | 13_final_evaluation (Stage 7b, [P7.28]) | reference | EVAL-H3 t-statistics, Stage 3 against evaluation |
+| `14_baselines_full_sample.png` | 14_summary (Stage 7b, [P7.31]) | reference | cumulative net (D2.1 0.5x) unscaled baselines 2007-02 to 2026-06 with the three periods shaded |
+| `14_primary_three_periods.png` | 14_summary (Stage 7b, [P7.31]) | reference | primary claim estimates in discovery, validation and evaluation, with the evaluation 90% interval |
+| `14_h3_replication.png` | 14_summary (Stage 7b, [P7.31]) | reference | portfolio R2_OOS and currency Fama-MacBeth t, Stage 3 against evaluation |
+| `14_counts_by_stage.png` | 14_summary (Stage 7b, [P7.31]) | reference | variants, strategy-test rows and verdict rows by stage, with the Stage 7 evaluation rows |
 
 ## Summaries and documents
 
@@ -262,10 +280,13 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `outputs/stage_6b_summary.md` | Stage 6b | reference | Stage 6b summary: text corrections, the four daily triggers S6-031 to S6-042 (H7X), regression checks 14 to 19, proposed D6.20 |
 | `notebooks/12_evaluation_checks.ipynb` | Stage 7a | required | freeze record, deflated Sharpe ratios and the evaluation-period data checks (D7.2, D7.7, D7.8); no evaluation-period return |
 | `outputs/stage_7a_summary.md` | Stage 7a | reference | Stage 7a summary: check results, items for Theo's decision (CIP episode classes and flags), proposed D7.14 |
+| `notebooks/13_final_evaluation.ipynb` | Stage 7b | required | the single evaluation run (D7.9 to D7.12): pre-unblinding commit `a997718`, run commit `1a9d1a6`, post-run fix 1 `28c2dff` |
+| `notebooks/14_summary.ipynb` | Stage 7b | required | project summary from committed outputs (D7.12) |
+| `outputs/stage_7b_summary.md` | Stage 7b | reference | Stage 7b summary: commits, checks, Question A and B results, evaluation baselines, interpretations, proposed D7.15 |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED; Stage 2 results, D2.7 to D2.12 (incl. D2.10: D2.1 at 0.5x primary, D2.2 at 1x alongside, D2.1 at 1x upper bound) and the D1.14 correction (6 of 9 early exits hit a held position) recorded by Theo; Stage 3 decisions D3.1 to D3.12 LOCKED; Stage 3 results and D3.13 to D3.22 recorded by Theo (incl. D3.17 plain-RV primary, D3.18 no tiers, D3.19 to D3.21 new targets and diagnostics) |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
-| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12), Stage 5 (Section 13), Stage 6 (Section 14), Stage 7a (Section 15) | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12), Stage 5 (Section 13), Stage 6 (Section 14), Stage 7a (Section 15), Stage 7b (Sections 16 and 17) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -352,3 +373,10 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-23 | `notebooks/12_evaluation_checks.ipynb`; 17 new tables (`freeze_*`, `eval_check_*`, `eval_cip_gap_*`) and 3 figures (`12_*`) | new (Stage 7a); `variant_log.csv`, `strategy_tests.csv`, `strategy_verdicts.csv`, `test_log.csv` unchanged (check 9) |
 | 2026-12-23 | `docs/data_dictionary.md` (Section 15), `docs/methods_notes.md`, `README.md` | Stage 7a ([P7.16]): notebook 12 tables; entry "Pre-registered hold-out evaluation"; notebook 12 run command |
 | 2026-12-23 | `outputs/stage_7a_summary.md` | new (Stage 7a) |
+| 2026-12-26 | `notebooks/12_evaluation_checks.ipynb`, `eval_cip_gap_episodes.csv` | Stage 7b ([P7.17]): Theo's D7.14 decisions recorded (`theo_decision` filled, all ten episodes class B); every other output byte-identical |
+| 2026-12-26 | `src/backtest.py`, `src/signals.py`, `src/stats.py`, `src/metrics.py` | Stage 7b ([P7.19], append only): shared helpers moved from notebooks 07, 08, 09, 11 and the evaluation verdict rule (`stats.evaluation_verdict`) |
+| 2026-12-26 | `notebooks/13_final_evaluation.ipynb`; 8 `evaluation_*` tables, 3 `13_*` figures | new (Stage 7b): blind version `a997718` (inputs cut at 2021-06-30), single run `1a9d1a6`, result text `4fec795` |
+| 2026-12-26 | `evaluation_verdicts.csv` (column `d7_1_reading`), `notebooks/13_final_evaluation.ipynb` | post-run fix 1 (P7.18, `28c2dff`): the D7.1 reading text was built from test names instead of direction labels; one-line fix; only that column changed; the run version is in `1a9d1a6` |
+| 2026-12-26 | `notebooks/14_summary.ipynb`; 3 `summary_*` tables, 4 `14_*` figures | new (Stage 7b) |
+| 2026-12-26 | `docs/data_dictionary.md` (Sections 16 and 17), `docs/methods_notes.md`, `README.md` | Stage 7b ([P7.32]): notebook 13 and 14 tables; entry "Blind development before a single run"; findings section and status |
+| 2026-12-26 | `outputs/stage_7b_summary.md` | new (Stage 7b) |
