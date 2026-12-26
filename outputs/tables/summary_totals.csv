@@ -1,0 +1,12 @@
+item,count
+variants (variant_log.csv),299
+strategy-test rows before Stage 7 (strategy_tests.csv),4905
+strategy verdict rows before Stage 7 (strategy_verdicts.csv),116
+of which supported,0
+Stage 3 and 5 regression test rows (test_log.csv),2240
+"evaluation test rows (evaluation_tests.csv, all families and scenarios)",165
+"evaluation family tests under the two decision scenarios (EVAL-PRIMARY 7 + EVAL-SECONDARY 9, x 2)",32
+evaluation verdicts (evaluation_verdicts.csv),10
+of which confirmed,0
+EVAL-H3 tests (evaluation_forecast_tests.csv),10
+of which confirmed,9
