@@ -2006,8 +2006,51 @@ By realization month (D1.12, P1.12); native and at matched volatility (evaluatio
 - Before Stage 7 writes anything: notebooks 08, 09, 10 and 11, each rerun alone, must leave every output byte-identical.
 - README: the status line still says that Stage 6b "awaits review"; it is updated.
 
+#### D7.14 Stage 7a results and Theo's decisions (LOCKED, 2026-12-23; the Stage 7a review, before any evaluation-period return)
+
+- **What was done.** Notebook 12 (commits `2e3399c` to `aa37564`; `outputs/stage_7a_summary.md`):
+  - recorded the freeze (commit `d89066a`, 2026-12-23 19:46 UTC, D7.1 to D7.13) in `freeze_candidates.csv` and `freeze_families.csv`;
+  - computed the deflated Sharpe ratios on 2008-02 to 2021-06 ($N$ = 299, $V$ = 0.002777, $SR_0$ = 0.1525 monthly = 0.528 annualized): every DSR below 0.5, the highest R1 Combined at 0.136, as expected in advance (D7.7);
+  - ran the D7.8 checks on 2021-07 to 2026-06 without computing any evaluation-period return.
+  - Notebooks 08 to 11 reran alone with every table and figure byte-identical (D7.13); the notebooks changed only in printed row counts, timings and metadata. The Stage 0 screen code moved to `src/data.py` (append only) and reproduces the Stage 0 and Stage 2 outputs (checks 5 to 7).
+- **Results of the checks.**
+  - FX, options and membership coverage complete: no strategy currency misses an evaluation month-end; all 21 options currencies have 1M ATM at all 60 month-ends; every universe member has a valid carry at every month-end.
+  - No stale-run flag; no scale break in a strategy currency (one joint break in HKD 2025-05, an excluded currency, a real liquidity move); no D3.2 bad print from 2021-06-30 on.
+  - Every D2.4 currency-component passes the 80% rule in the evaluation period (48 zero-spread days in 11 components, all with bid = ask = last).
+  - D2.9 flags (information): COP spot 3.3x and COP 1M forward 2.0x, KRW spot 2.8x their validation half-spreads; the composite G10 spot pattern continues. DB benchmarks still frozen; FXCTEM8 live.
+  - CIP gap screen: 10 episodes at 3M (TRY 6, COP 2, BRL 1, INR 1). The substitute rates of D7.8 cover the whole period; PHP is not screenable from 2023-07 (PHIREF stops), IDR 1M from 2026-01.
+  - Sanity check 4 failed literally, with an identified cause (below).
+- **Claude's independent review** (in chat, from the committed CSVs): the 10 candidate DSRs and $V$ recomputed exactly; the 10 episodes re-identified from `eval_cip_gap_monthly.csv` with the same start, end and length; the housekeeping diffs contain only printed counts and timings.
+- **TRY: a structural break, recorded for the write-up.** TRY's 3M gap was about −1 pp before 2021-07 and through 2021-11, then rose to 15 to 60 pp from 2021-12 (peak 59.5 pp in 2023-04) and stayed there: from 2022 the offshore TRY market is persistently segmented from onshore TRLIBOR. The evaluation-period normal level $c$ (20.67 pp) is set by that regime, so the first TRY "episode" (2021-07 to 2022-02) is the old normal state flagged against the new level, not a dislocation.
+- **Theo's decisions:**
+  - **CIP classes: all 10 episodes class B** (keep, flag; no currency-month excluded):
+
+    | Episode | Proposed by Claude Code | Theo's decision |
+    |---|---|---|
+    | BRL 2021-07 to 2021-11 | B | B |
+    | COP 2022-12 to 2023-03 | B | B |
+    | COP 2026-01 to 2026-03 | B | B |
+    | INR 2026-03 to 2026-05 | B | B |
+    | TRY 2021-07 to 2022-02 | B | B |
+    | TRY 2022-04 to 2022-08 | B | B |
+    | TRY 2022-11 to 2023-05 | B | B |
+    | TRY 2024-01 to 2024-12 | B | B |
+    | TRY 2025-04 to 2025-06 | C | **B** |
+    | TRY 2025-09 to 2026-03 | B | B |
+
+    - No episode meets class A: TRY spot and deliverable forwards trade in the same offshore market; BRL, COP and INR are NDFs that settle on the onshore fixing. From the standpoint of actual trading these are the quotes an offshore investor faces, so the carry is tradable carry.
+    - TRY 2025-04 to 2025-06 is B rather than C because class C requires a dislocation in an integrated market, and TRY is segmented throughout the evaluation period. The treatment of B and C is the same.
+    - With no class-A episode there is no exclusion and no diagnostic version (D0.12 reporting rule).
+  - **No class-B robustness check (Theo chose option (a)).** D0.12 lists "robustness check" for class B, but Stages 0 and 1 kept the class-B episodes flagged without running one (Revision 2: "kept as proposed: flagged, not excluded"). Stage 7 follows the same practice. The alternative offered by Claude (a descriptive version of the baselines and the primary candidates without the class-B currency-months, motivated by TRY's 42 episode months) was not chosen.
+  - **Sanity check 4 accepted as an explained failure.** The processed panel stores outright forwards only on days with a spot PX_LAST, so rebuilt points miss the days on which Bloomberg delivered points without a spot price; pre-evaluation stale-run shares differ by at most 0.0098 (PEN 1M), always on point series with fewer days. The evaluation screen covers every day on which an outright, and hence a return, can exist.
+  - **COP year-end 2025 forward dislocation: no treatment, information only.** The 2025-12-31 month-end (source date 2025-12-30) has an implied 1M differential of 20.5 pp against 11.1 pp at 3M, in both tenors from 2025-12-23 to 2026-01-08: a year-end funding premium in a 1M contract spanning the turn, not a bad print or a scale change. No LOCKED rule applies, and creating one after seeing the data would be ad hoc (D7.11).
+  - **D2.9 spread flags, the HKD joint break and PHP's unscreenable months: information only.** Evaluation costs use the quotes as delivered (D2.1, D2.2).
+- **Clarification of the freeze.** The Date note of this entry lists "no same-close diagnostics" among the details Theo accepted before the freeze, but no D7.x states it. Stated here: Stage 7 runs the tradable versions of SL-1.0 and VTW-EW only; the `-SC` same-close diagnostics are not run (the one-day execution lag was measured in D6.15). The bootstrap settings unchanged from D4.9 are stated in D7.6.
+- **Process note.** A development run of notebook 12 wrote its output files before the housekeeping commit, contrary to the literal order of [P7.2]; notebook 11's check 13 therefore counts 212 files instead of 192. No consequence: every existing table and figure is byte-identical and notebook 12 computes no return.
+- **Consequence for Stage 7b.** Notebook 13 uses the series and families of `freeze_candidates.csv` and `freeze_families.csv` with no exclusion for CIP episodes. The D2.4 treatment (zero spreads treated as missing) applies to the 11 evaluation-period components that pass; the Stage 2 verdicts stay in force for pre-evaluation days.
+
 ### Open issues / revisit later
 
-- **Stage 7a review:** Theo's class decisions on the evaluation-period CIP episodes and any other flagged item, recorded before the Stage 7b prompt.
+- **Stage 7a review:** done (D7.14).
 
 **Variants added to log:** 0 (D7.9); running total 299.
