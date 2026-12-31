@@ -1,80 +1,50 @@
 # Handoff notes between chats
 
-These notes carry working context from one chat to the next. Decisions themselves live in `docs/decision_log.md`; this file holds the context around them: housekeeping items, review points, and how Theo prefers to work. It describes the **current state** and is rewritten at the end of each stage. The history of each stage's discussion (questions, answers, alternatives) lives in `docs/discussion_log.md`, which is append-only.
+These notes carry working context from one chat to the next. Decisions themselves live in `docs/decision_log.md`; this file holds the context around them: housekeeping items, review points, and how Theo prefers to work. It describes the **current state** and is rewritten at the end of each stage (last: end of Stage 7, when the research was completed). The history of each stage's discussion (questions, answers, alternatives) lives in `docs/discussion_log.md`, which is append-only.
 
 ---
 
-## State at the end of the Stage 6 chat (2026-12-22)
+## State at the end of the Stage 7 chat (2026-12-30): the research is complete
 
-- **Stages 0 to 6 are complete** (Stage 3 with 3b, Stage 5 with 5b, Stage 6 with 6b).
-- **Stage 6 (intra-month risk management, H7):**
-  - **Design:** D6.1 to D6.14. Claude listed the handoff choices; Theo set two principles (mainstream, logically supported choices; only necessary research, with the resume and interviews as the main purpose); Claude rebuilt the stage as "speed up the rules that failed at monthly frequency, plus a standard stop-loss"; Theo accepted, with the stop-loss cut set to 0.5.
-  - **Run:** prompt [P6.1] to [P6.19]; commits `c8577de` to `31e73e8`; `outputs/stage_6_summary.md`; review D6.15 to D6.18.
-  - **Stage 6b:** prompt [P6.20] to [P6.29]; commits `6b9f0db` to `eb8f521`; `outputs/stage_6b_summary.md`; D6.19 (design), D6.20 (results), D6.21 (review decisions, end of Stage 6).
-- **What Stage 6 found (short version; details in D6.15, D6.16, D6.20):**
-  - **H7: not supported** (0 of 12 pre-registered verdicts, both cost models). Reacting inside the month does not reduce ES95 at matched volatility against both monthly baselines.
-  - **Why: timing, not costs.** The stop-loss acts after 64% to 89% of a crash month's loss; the fastest crashes (2015-01, 2015-08) are one- or two-day jumps; daily macro triggers (VIX and, in 6b, the other four) cut before rebounds and are worse than their month-end versions (Sharpe lower in every discovery cell). One day of execution lag costs little (−0.04 to +0.05 Sharpe).
-  - **Two weak hints:** weekly EWMA vol targeting (the only 2×2 corner that improves the tail in all six universe × period cells, by 0.2 to 1.2 pp, not significant against the vol-targeted baseline); the stop-loss in EM (ES95 significant against the unscaled baseline only, $q$ 0.005 / 0.020; skewness −0.15 → +0.08).
-  - **Copper** was discussed: tested in Stage 3 and Stage 5; no return information; an EM-risk lead that does not survive BH or LASSO; not added (D6.18).
-  - **Hedging overlay (D4.6): not pursued** (D6.21).
-- **Gate (outline Section 6, Stage 6):** "trigger timing verified (no same-day execution)": satisfied (notebook 11, checks 4 and 17). The explanation item is deferred (D1.16).
-- **Counts:** 299 variants; 4,905 strategy-test rows; 116 verdict rows; 2,240 regression tests.
-- **The logic chain (for the write-up and interviews):**
-  1. The carry premium is weak in this sample (gross Sharpe s.e. about 0.30; net discovery Sharpe at most 0.18 under D2.1 at 0.5x).
-  2. Returns are not predictable from the signals (H1, H2), also when the features are combined (LASSO, Stage 5).
-  3. Volatility is predictable (HAR; ATM and VRP across currencies), but crashes are not (H3 tails; D4.15).
-  4. Turning volatility forecasts into rankings, weights, scaling or triggers does not beat the baselines net of costs (H4, H5); volatility tilts even worsen the tail (D4.15).
-  5. Momentum does not diversify the crashes; one-month momentum is itself a one-month lagged reaction (H6, D5.12).
-  6. Reacting inside the month does not escape the lag: the signals are late or mistimed even at daily frequency (H7, Stage 6).
-  7. **Overall:** carry crashes can be neither predicted nor escaped by faster reaction with these data and methods; what is predictable is volatility, and volatility is not carry's crash risk.
-- **Stage 7 has no pre-agreed design decisions yet.** The next chat first lists the open choices below in Chinese, filtered under Theo's two principles, each with a default, a reason and a note on whether it is standard. Theo confirms them, they are recorded (the freeze is committed before any evaluation-period computation), and only then is the Stage 7 prompt written.
+- **Stages 0 to 7 are complete** (Stage 3 with 3b, Stage 5 with 5b, Stage 6 with 6b; Stage 7 in two steps, 7a and 7b, plus a text-only wording fix). No further stage is planned.
+- **Stage 7 (final hold-out evaluation, 2021-07 to 2026-06, 60 months):**
+  - **Design and freeze:** D7.1 to D7.13, committed in `d89066a` before any evaluation-period computation. Two questions: A, do the weak candidates of Stages 4 to 6 beat their baselines; B, does "volatility is predictable" replicate.
+  - **Stage 7a** (notebook 12; `2e3399c` to `aa37564`; `outputs/stage_7a_summary.md`): freeze record, DSR on pre-evaluation data, evaluation-period data checks, no return computed. Review and Theo's decisions: D7.14 (all 10 CIP episodes class B; no class-B robustness check, option (a); check 4 accepted as an explained failure; the COP year-end 2025 forward dislocation is information only).
+  - **Stage 7b** (notebooks 13 and 14; `157a79d` to `f1350ff`; `outputs/stage_7b_summary.md`): blind development with inputs cut at 2021-06-30, pre-unblinding commit `a997718`, single run `1a9d1a6` (only the switch differs), one documented post-run fix (`28c2dff`, a text column). Review and corrections: D7.15.
+  - **Wording fix** (`1e6cf26`, text only, D7.15): logic-chain step 3 split into its volatility and crash halves; R1 described as approximately zero; conclusion "no alpha and no reliable risk control".
+- **What Stage 7 found (details in D7.15):**
+  - **Question A: 0 of 10 candidates confirmed** (the outcome recorded in advance as most likely). R1 Combined: Sharpe difference −0.001 (discovery +0.11), approximately zero. SL-1.0 EM: matched ES95 +1.07 / +2.02 pp, same sign as discovery and larger, $q$ 0.15 (raw $p$ 0.050 / 0.043), no claim. SL-1.0 G10 and Combined, VTW-EW: no effect. REV12 (ex post): reversed and negative.
+  - **Question B: 9 of 10 `EVAL-H3` tests confirmed, all 10 with the Stage 3 sign.** HAR beats the historical mean in all four portfolios (Clark-West $t$ 2.8 to 4.9; $R^2_{OOS}$ 0.19 to 0.54); ATM and VRP predict next-month currency volatility in G10 and EM-options; Pooled ATM not confirmed ($t$ 0.49). The crash half of step 3 was not retested.
+  - **Baselines:** a strong five years for carry outside G10 (net Sharpe under D2.1 0.5x: EM 1.16, Combined 1.11, Options 0.96, G10 0.21). Whole sample 2007-02 to 2026-06: Combined 0.36, EM 0.33, Options 0.27, G10 0.02 (s.e. about 0.23; descriptive, computed in chat).
+  - **DSR at the freeze:** every candidate below 0.14 against $SR_0$ = 0.53 a year for 299 trials.
+- **Counts:** 299 variants; 4,905 strategy-test rows; 116 verdict rows (0 supported); 2,240 regression tests; Stage 7: 165 evaluation test rows, 10 evaluation verdicts (0 confirmed), 10 `EVAL-H3` tests (9 confirmed).
 
-## Candidate inventory for the Stage 7 freeze (from the decision log; nothing is frozen yet)
+## The final logic chain (for the write-up and interviews)
 
-- **Baselines:** the unscaled and vol-targeted carry baselines (outline 5.5: the primary set is about 5 candidates plus both baselines). Which universes carry baselines into Stage 7 is a design choice.
-- **Possible primary candidates (weak):**
-  - **R1 Combined** (S4-003, carry-to-realized-risk ranking): positive against the unscaled baseline in both periods and both cost models, not significant; at most a weak-prior candidate, reported with skewness and matched-vol ES next to its Sharpe ratio (D4.17).
-  - **SL-1.0** (S6-010 to S6-012, stop-loss), all three universes as one block, EM stated in advance as the case with discovery support (D6.18, D5.15 (iii)). Primary or secondary is decided at the freeze.
-  - **S3** (ATM portfolio vol targeting) only if Stage 7 is meant to test the risk channel directly (D4.17).
-- **Secondary set candidates:** REV12 (S5-013 to S5-015, committed, specification frozen, D5.15); VTW-EW (S6-004 to S6-006, D6.18); W1 Combined (cost-dependent, D4.17).
-- **Not candidates:** Stage 4 triggers and R3 (D4.17); the Stage 5 blends (D5.15); VIX-D, the `-SC` diagnostics, the SL grid cells (D6.18); S6-031 to S6-042 (D6.21).
-- **DSR at the freeze:** for the whole candidate list on a common start date, or against the reference baseline over the same months (D4.17, D5.11); number of trials = the running total of `variant_log.csv` (299).
+1. **The carry premium is uncertain in size.** Net Sharpe at most 0.18 in discovery (2007–2018), 0.96 to 1.16 outside G10 in the evaluation (2021–2026); about 0.3 outside G10 over the whole sample (G10 0.02), with a standard error of about 0.23. One period cannot settle it.
+2. **Returns are not predictable from the signals** (H1 0 of 24, H2 0 of 148, LASSO 0 of 8), also when combined.
+3. **Volatility is predictable; crashes are not.** The volatility half replicates on held-out data (EVAL-H3, 9 of 10). The crash half rests on the pre-evaluation evidence (tail indicator 0 of 27; D4.15) and was not retested.
+4. **Turning volatility forecasts into rankings, weights, scaling or triggers does not beat the baselines net of costs** (H4, H5: 0 of 80 supported; R1 approximately zero out of sample); volatility tilts worsen the tail (D4.15).
+5. **Momentum does not diversify the crashes**; one-month momentum is itself a one-month lagged reaction (H6, D5.12); REV12, an ex-post idea, lost money out of sample.
+6. **Reacting inside the month does not escape the lag** (H7): the stop-loss acts after most of a crash month's loss; daily triggers cut before rebounds. Out of sample the EM stop-loss tail gain had the right sign but did not survive correction.
+7. **Overall: no alpha and no reliable risk control.** No signal improves FX carry net of costs out of sample, and no rule reliably reduces its tail losses. The one robust result is that volatility is predictable, and volatility is not carry's crash risk. **Do not use "risk control rather than alpha"** (D7.15).
 
-## Stage 7 design choices to settle before the prompt
+## Remaining work (in chat; agreed order, 2026-12-30)
 
-Outline Stage 7 (`12_final_evaluation.ipynb`, `13_summary.ipynb`) and the decisions above leave these open. Filter to what is necessary; propose a default for each with a reason; say whether each is standard.
+1. ~~Update `handoff_notes.md` and `discussion_log.md`~~ (this update).
+2. **Final project summary**, written for interviews: the question, the design (pre-registration, three-period split, multiple testing, blind single run), each stage's question and answer, the logic chain above, and the whole-sample numbers.
+3. **Resume update and memorization sheet.**
+   - The resume states only what survived: the pre-registered null on strategies, the out-of-sample replication of volatility predictability, and the research process. It never quotes unadjusted statistics as findings (for example SL-1.0 EM's raw $p$ 0.043 is not a result; its $q$ is 0.15).
+   - The memorization sheet: the numbers above, the methods (Fama-MacBeth, HAR, Clark-West, Ledoit-Wolf, block bootstrap, BH/Holm, DSR), why each was chosen, and likely interview questions (Why no result? Is the null a failure? Why trust the evaluation? Why did carry do well in 2021–2026? Why did the FXCTEM8 correlation fall?).
+4. **End-of-project review (D1.16):** the deferred gate quiz on the Stage 0 facts and Theo's own explanations of the notebooks; the memorization sheet can serve as the quiz source.
 
-1. **The primary set** (target about 5 plus both baselines): which candidates, the criterion for including weak candidates, what is stated in advance for each (expected sign, the readings of each outcome). With 60 evaluation months a Sharpe standard error is about 0.45, so the evaluation can detect failure and overfitting, not prove an improvement (planning phase). Record this expectation in advance.
-2. **The secondary set:** the rule for "passed validation" (outline 5.5: "every other variant that passed validation"), its multiple-testing correction, and the list (REV12 is committed).
-3. **Tests and claims in the evaluation period:** Sharpe-difference tests and bootstrap confidence intervals (outline); whether the tail claim of D4.10 / D6.12 is also tested; BH (primary) and Holm within the primary set and within the secondary set; cost models as D2.10.
-4. **Evaluation-period data checks before any return is computed** (D0.12 pre-commitment and later reminders):
-   - rerun the stale-run, jump, scale-consistency and crossed-quote screens;
-   - the CIP gap screen with SOFR or OIS and the pre-committed thresholds (1.5 pp / 3 months; re-entry 1.0 pp / 3 months); Theo approves the class of every episode before any evaluation-period return; PHIREF stops in 2023-06;
-   - the D2.4 zero-spread diagnosis with the same categories and the 80% rule;
-   - whether the DB benchmark freeze and the 2016-09-21 composite spot-quote pattern (D2.9) continue;
-   - report every class-A exclusion with a diagnostic version without it.
-5. **How evaluation data enter the code:** `load_processed(..., include_evaluation=True)` only in notebook 12; whether candidates are rebuilt in notebook 12 from `src/` functions with their frozen specifications (preferred) or by rerunning earlier notebooks; real-time estimators (HAR S1, EWMA, D1.6) keep expanding or rolling windows across the split; $\sigma^*$ stays the D1.6 discovery value.
-6. **Stress episodes in the evaluation period:** 2022 and 2024-08 named in the outline (Stage 1); fix their exact windows before looking.
-7. **Reporting and write-up:** what `13_summary.ipynb` contains (one table per hypothesis H1 to H7, the logic chain, key figures), the README findings section, and how the secondary set is labelled (exploratory).
+## Points for the write-up
 
-## Housekeeping for the start of the Stage 7 prompt
-
-- The shared tables are written with `stats.replace_own_rows`; `STAGE_ORDER` already contains `"S7-"` in notebooks 08 and 11, and notebook 09's helper places later stages after its rows (D6.14). Stage 7 rows use the prefix `S7-`.
-- Check that notebooks 08, 09, 10 and 11 still rerun alone with byte-identical outputs before Stage 7 writes anything.
-
-## Points to check when reviewing Stage 7
-
-- The freeze (primary and secondary sets, tests, readings) is committed **before** the first evaluation-period computation; compare the commit order.
-- No parameter, threshold, universe or specification changes after evaluation data are seen.
-- The data checks of item 4 are run and approved first; both the excluded and the diagnostic versions are reported.
-- Every candidate in both sets is reported, including failures; the secondary set is labelled exploratory.
-- Results are dated by realization (D1.12); the July 2021 return is the first evaluation return.
-- The G10 quote-break caveat (D2.9) is kept next to every G10 cost comparison.
-
-## After Stage 7
-
-- **In chat with Claude:** final project summary, resume update based on this project's results, and a memorization sheet of key numbers, methods and likely interview questions (outline Stage 7).
-- **End-of-project review (D1.16):** Theo returns to each stage's chat for the deferred gate quizzes and his own explanation of that stage's notebooks (including the Stage 0 recall items).
+- Claims match exactly what was tested: the step 3 split; "approximately zero" for R1 in prose while the mechanical label `reversed` stays in the tables; the Pooled ATM post-run diagnostic is not used as an explanation (D7.15).
+- Secondary results (REV12, VTW-EW) are labelled exploratory; conclusions rest on the primary set.
+- The G10 quote-break caveat (D2.9) stays next to every G10 cost statement.
+- Null results are findings (outline principle); the number of trials (299) and the DSR statement are part of the story.
+- Known limitations to state: one five-year evaluation window (Sharpe s.e. about 0.45); quoted Bloomberg spreads without market impact; TRY's offshore segmentation from 2022 (D7.14) kept as tradable carry; the FXCTEM8 correlation drop in 2021–2026 is not attributed.
 
 ## Working preferences (Theo)
 
@@ -103,3 +73,6 @@ Outline Stage 7 (`12_final_evaluation.ipynb`, `13_summary.ipynb`) and the decisi
 - **Check the repo, not only the message (new, Stage 6).** An uploaded Claude Code message can be stale (in Stage 6b the earlier Stage 6 message was uploaded again). Always `git pull` and read the newest stage summary and commits.
 - **Decision log before the prompt.** Theo commits the new decision-log entry before sending a prompt that refers to it. When Claude hands over a prompt together with a decision-log entry, it says so explicitly. In Stage 5b the entry was committed after the run (Claude Code used the working-tree text, D5.16 workflow note); remind Theo at hand-over.
 - **Reviews end with a numbered list of pending items (Stage 4).** After a run, Claude lists the review decisions in Chinese with a recommendation each, and waits.
+- **Partial answers (new, Stage 7).** When Theo answers only some items of a list ("我选2a"), Claude confirms the remaining items explicitly before writing anything. "根据你的建议给prompt" means accepting every recommendation; Claude says so in chat.
+- **Claims must match what was tested (new, Stage 7).** In reviews, Claude checks the wording of summaries and READMEs against the tests actually run (for example "step 3 strengthened" when only its volatility half was tested; "reversed" for an estimate of −0.001), and fixes overstatements in a text-only commit.
+- **Single runs are protected (new, Stage 7).** A one-shot evaluation is developed blind (inputs cut at the boundary), committed before the run, and run once; any later fix is reported with both versions (D7.11, methods note "Blind development before a single run").

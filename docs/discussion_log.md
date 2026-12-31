@@ -726,3 +726,61 @@ Theo decided to build an FX carry research project from scratch in a new public 
 - the Stage 7 design choices (primary and secondary sets, tests, evaluation-period data checks, code path for evaluation data, stress episodes, the write-up), filtered under Theo's two principles;
 - the Stage 7 freeze committed before any evaluation-period computation;
 - after Stage 7: the final summary, resume update and memorization sheet; the end-of-project review (D1.16).
+
+---
+
+## Stage 7: Final evaluation and write-up, with Stage 7a, 7b and a wording fix (2026-12-23 to 2026-12-30)
+
+**Context:**
+- **Reading and design.** In a new chat, Claude cloned the repo (`d1fbffb`) and read `CLAUDE.md`, all of `docs/`, `src/`, notebooks 00 to 11 and the stage summaries. Following the handoff's seven open items, Claude listed eleven design choices in Chinese, filtered under Theo's two principles, each with a default, a reason and a note on whether it is standard; four items (the run structure, the risk-forecast replication, the separate output tables, the rule for deviations after unblinding) were added from reading the code and the decisions.
+- **Freeze.** Theo accepted every default ("我同意你的说法"), then the eight prompt-level details Claude listed before writing ("全部同意"). Claude wrote D7.1 to D7.13, an outline change (three notebooks) and the Stage 7a prompt ([P7.1] to [P7.16]). Theo committed the freeze (`d89066a`) before the prompt.
+- **Stage 7a** (`2e3399c` to `aa37564`): data checks with no evaluation-period return. Claude reviewed it; Theo decided (D7.14, committed in `61cf10d`).
+- **Stage 7b** (`157a79d` to `f1350ff`): prompt [P7.17] to [P7.32], blind development and a single run. Claude reviewed it; Theo asked for the corrections as a prompt (D7.15, committed in `d90763c`; prompt [P7.33] to [P7.37]; wording fix `1e6cf26`), which Claude reviewed in the same chat.
+
+**Questions raised and answers:**
+
+*Design round (before the freeze)*
+- **What Stage 7 answers.** Claude framed two questions: A, do the weak candidates still beat their baselines on unseen months; B, does the only positive finding (volatility is predictable) replicate. With 60 months a Sharpe standard error is about 0.45, so the evaluation detects failure and overfitting but cannot prove a small improvement; the readings of every outcome and the expected result ("not confirmed" for every candidate) were written down in advance (D7.1).
+- **The secondary set rule.** Claude showed in chat that "every variant that passed validation" is empty under the verdict rule and degenerate under a mechanical filter (1 of 94 variants positive against the unscaled baseline in both periods under both cost models, R1, already primary; 28 of 72 against the vol-targeted baseline, which only reflects that baseline's weakness). "Passed validation" was read as "named as a candidate in a stage review before the evaluation" (D7.4).
+- **Why add a forecast replication (not in the outline).** Step 3 of the logic chain was the project's only positive result and rested on 2007–2021 data; testing it at the forecast level is also the direct test of the risk channel that D4.17 had reserved for S3, which had shown no gain at strategy level (D7.5). Claude marked it as the one optional item; Theo kept it.
+- **Facts from reading the code that shaped the design:**
+  1. `data.assign_period` raises for evaluation dates and `month_end_calendar` stops at 2021-06-30, so append-only evaluation helpers were needed.
+  2. `stats.replace_own_rows` assigns rows by ID prefix, so evaluation rows keyed by S4-, S5- or S6- IDs would be deleted by a rerun of notebooks 08, 09 or 11: evaluation results go into separate tables, no new variants (D7.9, superseding the handoff's `S7-` plan).
+  3. Several local 3M rates used by the Stage 0 CIP screen stop inside the evaluation period (CDOR, CHF, GBP and JPY LIBOR, PHIREF); OIS substitutes for the whole period, without a mid-period switch (D7.8).
+  4. With 60 months ES95 is the mean of the worst 3 months; the claim was kept (changing it to ES90 would add a choice), with ES90 reported (D7.6).
+- **DSR.** Expected in advance to be below 0.5 for every candidate (Stage 4's $SR_0$ about 0.47 a year against candidate Sharpe ratios of at most 0.27); recorded as information, not a gate (D7.7).
+
+*Claude's review of Stage 7a*
+- **Checks.** DSR and $V$ recomputed exactly from the committed metrics tables; the 10 CIP episodes re-identified from the monthly gaps; the housekeeping diffs contained only printed counts and timings.
+- **TRY.** The 3M gap moved from about −1 pp to 15 to 60 pp from 2021-12 (offshore TRY segmented from onshore TRLIBOR); the first TRY "episode" (2021-07 to 2022-02) is the old normal state flagged against the new normal level.
+- **Recommendations:** all 10 episodes class B (TRY 2025-04 to 2025-06 from C to B, because class C requires an integrated market); check 4 accepted as an explained failure; the COP year-end 2025 dislocation as information (no rule applies; a new one would be ad hoc).
+- **Class-B robustness check.** Claude pointed out that D0.12 lists a robustness check for class B that Stages 0 and 1 never ran, and offered a descriptive version without the class-B currency-months (motivated by TRY's 42 episode months). **Theo chose option (a): follow the Stage 0 practice, no robustness check.** Theo answered only that item; Claude then asked him to confirm the other items before writing D7.14 ("全部同意").
+
+*Claude's review of Stage 7b*
+- **Checks.** The three commits compared cell by cell (pre-unblinding to run: the switch only; run to fix: one line and the sanity cell); every `EVAL-PRIMARY` and `EVAL-SECONDARY` test recomputed from `evaluation_returns_monthly.csv` with the cached bootstrap paths under both decision scenarios; the `EVAL-H3` BH values recomputed; the ES95 tail-count issue confirmed to affect only the evaluation metrics column ($T$ = 60, a multiple of 20).
+- **Wording problems found:**
+  1. "Step 3 strengthened" overstated: only its volatility half was retested.
+  2. R1 "reversed" was literally true but misleading for an estimate of −0.001.
+  3. The phrase "risk control rather than alpha", used in earlier chats, is not supported: no rule reliably reduced tail losses. The conclusion is "no alpha and no reliable risk control; volatility is predictable, and volatility is not carry's crash risk".
+- **Other points:** the Pooled ATM post-run diagnostic was suggested by the evaluation data and is untested, so it is not used as an explanation; the whole-sample net Sharpe ratios (Combined 0.36, EM 0.33, s.e. about 0.23) were computed in chat as context; the FXCTEM8 correlation drop (0.66 to 0.26) is recorded as unexplained information.
+- **Theo: "根据你的建议给prompt".** Claude took this as accepting all four recommendations (stated in chat), wrote D7.15 and a text-only prompt; the review of the fix found every code cell and output of notebook 13 unchanged and only text cells of notebook 14's tables changed.
+
+**Decisions (who proposed):**
+- **D7.1 to D7.13:** Claude proposed; Theo accepted every default, including the three optional ones (forecast replication kept, W1 Combined left out, 2025-04 added), and the eight follow-up details.
+- **D7.14:** Claude Code drafted; Claude reviewed and recommended; Theo decided the CIP classes (all B), the class-B robustness check (option (a), Theo's choice against Claude's mild preference for (b)), and the information items.
+- **D7.15:** Claude Code drafted; Claude edited (the step 3 split, R1 approximately zero, the conclusion wording, the ES95 property, the Pooled ATM handling, the whole-sample numbers); Theo accepted by asking for the prompt.
+- **Blind development with a single run ([P7.18]):** a prompt-level implementation of D7.11 by Claude, flagged at hand-over.
+
+**Alternatives considered and rejected:**
+- **S3 in the primary set:** the risk channel is tested at the forecast level instead (D7.3, D7.5).
+- **W1 Combined in the secondary set:** cost-dependent in discovery and the same mechanism as R1 (D7.4).
+- **A mechanical "passed validation" filter:** empty or degenerate (D7.4).
+- **Changing the ES95 claim to ES90 for 60 months:** a choice added after the discovery results (D7.6).
+- **A class-B robustness version (D0.12 wording):** offered, not chosen (D7.14).
+- **A rule for the COP year-end dislocation:** would be ad hoc after seeing the data (D7.14).
+- **Using the Pooled ATM diagnostic as an explanation:** a pattern seen in the evaluation data cannot be validated on it (D7.15).
+- **Fixing the wording only in the final summary:** Theo chose the text-only commit so that the repository itself states the corrected claims.
+
+*Workflow notes.* Every decision-log entry was committed before the prompt that used it (`d89066a`, `61cf10d`, `d90763c`). A development run of notebook 12 preceded the housekeeping commit, contrary to the literal order of [P7.2], without consequence (D7.14). Claude Code's messages were checked against the repository at every review.
+
+**Open items carried forward:** see `handoff_notes.md`. In short, in this order: the final project summary; the resume update and memorization sheet; the end-of-project review (D1.16) with the deferred Stage 0 gate quiz and Theo's own explanations of the notebooks.
