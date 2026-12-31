@@ -212,3 +212,29 @@ Reading (D7.1): **B confirmed.** Step 3 of the logic chain ("volatility is predi
 2. **The ES95 tail count** (Section 6.2, item 1). Should the floating-point effect on `metrics.expected_shortfall` be recorded in the decision log as a known property of the reported ES95 metric? It affects only the Stage 7 metric column (60 months), and no test or verdict in any stage.
 3. **The Pooled ATM result** (Section 4). It is reported as not confirmed. Do you want the descriptive diagnostic added to the write-up as a footnote, or left in this summary only?
 4. **After Stage 7** (handoff notes): the final project summary, resume update and memorization sheet in chat, and the end-of-project review (D1.16).
+
+## Addendum: wording corrections (D7.15)
+
+After Claude's review, D7.15 (LOCKED) corrected three statements. They were applied in a text-only commit, "Stage 7b wording corrections after review (D7.15): step 3 split, R1 approximately zero, no-alpha-no-risk-control conclusion" ([P7.33] to [P7.37]). The sections above are left as the record of the run and are not edited.
+
+**The three corrections.**
+1. **Logic-chain step 3, split into two halves.** The volatility half is confirmed on held-out data (`EVAL-H3`, 9 of 10). The crash half was not retested in Stage 7, because D7.5 has no tail test. It rests on the pre-evaluation evidence (tail indicator 0 of 27, D3.23). "Step 3 is strengthened" (Sections 4 and 7 above) is superseded by this split.
+2. **R1 Combined is described in prose as approximately zero** (−0.001; −0.018 under D2.2; discovery +0.11): the discovery result was noise. The mechanical label `reversed` stays in `evaluation_tests.csv`, `evaluation_verdicts.csv` and the markdown tables, with a note that the estimate is −0.001.
+3. **The project conclusion is "no alpha and no reliable risk control."** No signal improves FX carry net of costs out of sample, and no rule reliably reduces carry's tail losses either. The one robust result is that volatility is predictable, and volatility is not carry's crash risk.
+
+The Pooled ATM diagnostic (Section 4 above) is not used as an explanation in the write-up. Where it is mentioned, the write-up states the fact only (Pooled ATM not confirmed, both class-level ATM tests confirmed) and labels the diagnostic as post hoc, untested and not part of the design.
+
+**Where the text changed.**
+- **Notebook 13, markdown only.**
+  - Cell 26: note on R1's `reversed` label.
+  - Cell 31: R1 reading.
+  - Cell 39: step 3 split; Pooled ATM reduced to the fact plus a pointer here.
+  - Cell 49: R1, Pooled ATM, step 3, and the post-run-fix and interpretation bullets.
+  - No code cell or output changed, and the notebook was not rerun.
+- **Notebook 14.**
+  - Cell 6: the step 2, 3, 4 and 7 strings of the logic-chain table.
+  - Cell 4: the H3 bullet.
+  - Cell 7: the step 3 reading.
+  - Cell 22: the closing summary.
+  - The notebook was rerun. Only text cells of `summary_logic_chain.csv` changed; `summary_hypotheses.csv`, `summary_totals.csv` and the four `14_*` figures are byte-identical.
+- **README, Findings:** the opening sentence, the R1 bullet, the volatility-forecasting bullets and "Overall".

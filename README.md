@@ -6,17 +6,18 @@ This project tests whether options-implied, macro, and price-based signals impro
 
 ## Findings
 
-The answer to the project's question, with these data and methods, is **no**. No signal improves FX carry net of costs out of sample. The one positive result is about forecasting volatility, not about trading. Details are in `outputs/stage_7b_summary.md` and notebook 14.
+The answer to the project's question, with these data and methods, is **no alpha and no reliable risk control**. No signal improves FX carry net of costs out of sample, and no rule reliably reduces carry's tail losses either. The one robust result is that volatility is predictable. Details are in `outputs/stage_7b_summary.md` and notebook 14.
 
 **Primary results (pre-registered, D7.3; evaluation period 2021-07 to 2026-06, 60 months).**
-- **R1 Combined** (carry-to-realized-risk ranking): not confirmed, sign reversed. Its Sharpe difference against the unscaled baseline is −0.001 (90% interval −0.29 to +0.29), against +0.11 in discovery.
+- **R1 Combined** (carry-to-realized-risk ranking): not confirmed. Its Sharpe difference against the unscaled baseline is approximately zero, −0.001 (90% interval −0.29 to +0.29), against +0.11 in discovery: the discovery result was noise.
 - **SL-1.0** (intra-month stop-loss): not confirmed in G10, EM or Combined.
   - In EM, the matched-volatility ES95 improvement has the same sign as discovery and is larger: +1.07 pp against the unscaled baseline and +2.02 pp against the vol-targeted one.
   - It does not survive the correction for multiple tests ($q$ 0.15 under D2.1 at 0.5x, 0.24 under D2.2 at 1x). No claim is made.
 - **Volatility forecasting (EVAL-H3, D7.5): confirmed in 9 of 10 tests.**
   - HAR beats the historical mean in all four portfolios (Clark-West $t$ 2.8 to 4.9; $R^2_{OOS}$ 0.19 to 0.54).
   - ATM and VRP predict next-month currency volatility in G10 and EM-options.
-  - The exception is the Pooled ATM slope ($t$ 0.49).
+  - The exception is the Pooled ATM slope ($t$ 0.49), which is not confirmed; both class-level ATM tests are confirmed.
+  - This confirms the volatility half of logic-chain step 3 on held-out data. The crash half ("crashes are not predictable") was not retested in Stage 7, because D7.5 has no tail test. It rests on the pre-evaluation evidence (tail indicator 0 of 27, D3.23).
 
 **Secondary results (exploratory, D7.4).**
 - **REV12** (12-month currency reversal): not confirmed, reversed, negative net returns in all three universes.
@@ -32,7 +33,7 @@ The answer to the project's question, with these data and methods, is **no**. No
 - G10 carry earned 0.21 and does not survive full quoted spreads (break-even multiplier 0.72; G10 costs are affected by the D2.9 quote break).
 - With a Sharpe standard error of about 0.45 per five-year window, neither period settles the size of the premium.
 
-**Overall.** Volatility is predictable, but volatility is not carry's crash risk. Turning volatility forecasts, momentum or faster reaction into positions does not reduce carry's crashes net of costs.
+**Overall: no alpha and no reliable risk control.** No signal improves FX carry net of costs out of sample, and no rule reliably reduces carry's tail losses either. The one robust result is that volatility is predictable, and volatility is not carry's crash risk.
 
 ## Folder layout
 
