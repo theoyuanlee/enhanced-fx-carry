@@ -2049,8 +2049,47 @@ By realization month (D1.12, P1.12); native and at matched volatility (evaluatio
 - **Process note.** A development run of notebook 12 wrote its output files before the housekeeping commit, contrary to the literal order of [P7.2]; notebook 11's check 13 therefore counts 212 files instead of 192. No consequence: every existing table and figure is byte-identical and notebook 12 computes no return.
 - **Consequence for Stage 7b.** Notebook 13 uses the series and families of `freeze_candidates.csv` and `freeze_families.csv` with no exclusion for CIP episodes. The D2.4 treatment (zero spreads treated as missing) applies to the 11 evaluation-period components that pass; the Stage 2 verdicts stay in force for pre-evaluation days.
 
+#### D7.15 Stage 7b results: the single evaluation run and the project summary (LOCKED, 2026-12-26; Claude Code's proposal edited after Claude's review)
+
+- **What was done.** Notebook 13 ran the design of D7.1 to D7.14 once on 2021-07 to 2026-06 (60 months); notebook 14 summarizes the project from committed outputs (`outputs/stage_7b_summary.md`).
+  - Blind development with every input cut at 2021-06-30; pre-unblinding commit `a997718`; the run `1a9d1a6`, whose code differs from `a997718` only in `RUN_EVALUATION`.
+  - Every pre-evaluation series was rebuilt and matches the committed tables (113 regression rows, 0 failures); sanity checks 9 of 9; no deviation under D7.11.
+- **Post-run fix 1 (D7.11), commit `28c2dff`.** The `d7_1_reading` column of `evaluation_verdicts.csv` read "mixed signs" for every candidate because `reading_of` took the set of the dictionary's keys instead of its values. One line fixed and the notebook rerun; only that column changed. Run version: every reading "mixed signs". Corrected version: reversed for R1 Combined, REV12 (three universes) and VTW-EW G10; same sign for SL-1.0 EM and Combined; mixed for SL-1.0 G10 and VTW-EW EM and Combined. Sanity check 1 was split into two parts (run against pre-unblinding commit; current code against the run, fix lines only).
+- **Claude's independent review** (in chat): the three commits compared cell by cell (switch only; then the one fix line and the sanity cell); every `EVAL-PRIMARY` and `EVAL-SECONDARY` test recomputed from `evaluation_returns_monthly.csv` with the `src/` functions and the cached bootstrap paths, under both decision scenarios (estimates, $p$ and BH $q$ identical); the `EVAL-H3` BH and Holm values recomputed from the $p$-values; the 18 evaluation Sharpe ratios recomputed.
+- **Question A: 0 of 10 candidates confirmed** (D7.1: the outcome recorded as most likely).
+
+  | Candidate | Verdict | Evaluation (D2.1 0.5x; D2.2 1x) | Reading |
+  |---|---|---|---|
+  | R1 Combined (primary) | not confirmed | Sharpe difference −0.001 (−0.018), 90% interval −0.29 to +0.29, $q$ 0.99 | **approximately zero** against +0.11 in discovery: the discovery result was noise |
+  | SL-1.0 EM (primary) | not confirmed | matched ES95 +1.07 pp vs unscaled, +2.02 pp vs vol-targeted ($p$ 0.050 / 0.043; $q$ 0.15; D2.2 $q$ 0.24); Sharpe not lower (+0.13, +0.46) | same sign as discovery and larger; a small effect 60 months cannot establish; no claim |
+  | SL-1.0 Combined (primary) | not confirmed | +0.34 / +0.95 pp, $q$ 0.55 / 0.15; Sharpe 0.09 below the unscaled baseline | same sign, not significant; no claim |
+  | SL-1.0 G10 (primary) | not confirmed | +0.11 / +0.01 pp, negative under D2.2; Sharpe below both baselines | mixed: read as no effect |
+  | REV12 × 3 (secondary, exploratory) | not confirmed | mean net return −0.37% to −0.56% a month (raw $p$ 0.015 to 0.060) | reversed: the ex-post pattern of D5.15 was noise |
+  | VTW-EW × 3 (secondary, exploratory) | not confirmed | G10 reversed; EM and Combined mixed | no effect |
+
+- **Question B: `EVAL-H3` confirmed in 9 of 10 tests, all 10 with the sign of Stage 3.**
+  - HAR beats the historical mean of log RV in all four portfolios (Clark-West $t$ 2.8 to 4.9; $R^2_{OOS}$ 0.19 to 0.54) and has a lower MSE and QLIKE than the D1.6 forecast (reported).
+  - ATM and VRP predict next-month currency volatility beyond HAR in G10 and EM-options; VRP also in Pooled. Pooled ATM is not confirmed ($t$ 0.49); both class-level ATM tests are.
+  - **Reading (wording corrected by Claude's review):** the **volatility half** of logic-chain step 3 is confirmed on held-out data. The **crash half** ("crashes are not predictable") was not retested in Stage 7 (D7.5 contains no tail test) and rests on the pre-evaluation evidence (tail indicator 0 of 27, D3.23).
+  - **Pooled ATM diagnostic:** the look after the run (EM's HAR slopes larger in the evaluation months, so the common slopes of the Pooled specification fit worse) was suggested by the evaluation data and is untested. It stays in `outputs/stage_7b_summary.md` and is not used as an explanation in the write-up (Theo, on Claude's recommendation). The write-up states the fact: Pooled ATM not confirmed, both class-level ATM tests confirmed.
+- **Baselines in the evaluation period.**
+  - Net Sharpe ratios under D2.1 at 0.5x: EM 1.16, Combined 1.11, Options 0.96, G10 0.21 (G10 break-even multiplier 0.72, with the D2.9 caveat). A much better five years for carry than discovery (best 0.18).
+  - Over the whole sample 2007-02 to 2026-06 (233 months; descriptive, computed in chat from `net_returns_monthly.csv` and `evaluation_returns_monthly.csv`): unscaled net Sharpe 0.36 (Combined), 0.33 (EM), 0.27 (Options), 0.02 (G10), standard error about 0.23.
+  - The 2022, 2024-08 and 2025-04 episodes were mild; the worst evaluation month of the EM and Combined baselines is 2021-11 (−6.3% and −3.8%).
+  - EM correlation with FXCTEM8 fell from 0.66 to 0.26; the code reproduces the validation value, so the change is in the data. Information only.
+- **DSR (D7.7):** every candidate below 0.14; no candidate beats the expected best of 299 trials of noise.
+- **Project conclusion (wording corrected by Claude's review).** No signal improves FX carry net of costs out of sample, and no rule reliably reduces carry's tail losses either: **no alpha and no reliable risk control.** The one robust result is that volatility is predictable, and volatility is not carry's crash risk. The earlier summary phrase "risk control rather than alpha" is not supported and is not used.
+- **Interpretations recorded** (`outputs/stage_7b_summary.md`, Section 6.2):
+  - **ES95 tail count, a known property of the frozen metric.** `metrics.expected_shortfall` takes $\lceil (1-0.95)\,T \rceil$ months; because $1 - 0.95$ is slightly above 0.05 in floating point, this is 4 months when $T$ is a multiple of 20, while the tests (`stats.es95_rows`, $\lceil 0.05\,T \rceil$) take 3. Only the `es95` column of `evaluation_metrics.csv` is affected ($T$ = 60); no earlier table has such a $T$ with an ES column, and no test or verdict in any stage is affected. The frozen function is not changed; `evaluation_metrics.csv` reports `es95` (4 months) and `es95_worst3` (3 months, the D7.6 definition).
+  - Mixed directions are read as no effect (D7.1 gives readings for same sign and reversed only).
+  - The `EVAL-H3` BH family combines one-sided Clark-West and two-sided Fama-MacBeth $p$-values, as specified in D7.5 and D7.6.
+  - The FXCTEM8 comparison is descriptive.
+- **Wording corrections to the committed outputs** (Theo chose a text-only commit by Claude Code; no number, test, verdict or evaluation code changes): notebook 14 (logic-chain step 3 split into its volatility and crash halves; R1 described as approximately zero), the matching text in `summary_logic_chain.csv` and `summary_hypotheses.csv`, notebook 13's markdown, and README. `outputs/stage_7b_summary.md` stays as the record of the run, with an addendum pointing here.
+- **Standard or not.** The tests are the frozen ones. Blind development with a single run and a git check is Claude Code's implementation of D7.11 (methods note "Blind development before a single run").
+
 ### Open issues / revisit later
 
 - **Stage 7a review:** done (D7.14).
+- **After Stage 7 (in chat):** `docs/handoff_notes.md` and `docs/discussion_log.md` updated; the final project summary, resume update and memorization sheet (outline Stage 7); the two gate items deferred since Stage 0 (D1.16, the end-of-project review).
 
 **Variants added to log:** 0 (D7.9); running total 299.
