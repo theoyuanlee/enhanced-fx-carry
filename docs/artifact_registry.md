@@ -200,6 +200,11 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `summary_hypotheses.csv` | 14_summary (Stage 7b, [P7.31]) | docs, README | reference | one row per hypothesis H1 to H7: tested in, discovery/validation result, evaluation result |
 | `summary_logic_chain.csv` | 14_summary (Stage 7b, [P7.31]) | docs, README | reference | the seven logic-chain steps with pre-evaluation and evaluation evidence |
 | `summary_totals.csv` | 14_summary (Stage 7b, [P7.31]) | docs, README | reference | project totals: variants, test and verdict rows before Stage 7, evaluation tests and verdicts |
+| `summary_currency_contribution_monthly.csv` | 15_summary_support (summary stage, [P8.1] Table 1) | docs, summary write-up | reference | one row per universe × variant × formation month × held currency for the 8 baselines (S1-001 to S1-004, S1-029 to S1-032), 2007-02 to 2021-06 returns: scale, weight, carry, return, gross contribution, D2.1 0.5x and D2.2 1x cost, net contribution; sums to the portfolio values of `net_returns_monthly.csv` (D2.2 with the closing trades of Table 3) |
+| `summary_currency_performance.csv` | 15_summary_support ([P8.1] Table 2) | docs, summary write-up | reference | one row per universe × variant × currency × period (discovery, validation, discovery+validation): holdings, carry and return by leg, hit rate, annualized gross/net/cost contributions (0 when not held) summing to `net_performance.csv`, shares, worst month |
+| `summary_currency_costs_by_year.csv` | 15_summary_support ([P8.1] Table 3) | docs, summary write-up | reference | one row per universe × variant × currency × realization year: trade-day half-spreads (bp), months held, D2.1 0.5x and D2.2 1x cost in bp of portfolio return; sums to the annual cost in `net_returns_monthly.csv` |
+| `summary_weights_all_baselines.csv` | 15_summary_support ([P8.1] Table 4) | docs, summary write-up | reference | weights of both variants of all four universes with the scale $s_t$, formation 2007-01 to 2021-06; unscaled rows identical to `baseline_weights.csv` |
+| `summary_currency_performance_evaluation_descriptive.csv` | 15_summary_support ([P8.1] Part C) | docs, summary write-up | reference | Table 2 columns for the evaluation period 2021-07 to 2026-06 (weights rebuilt as in notebook 13, checked against `evaluation_returns_monthly.csv`); `descriptive_only = True`: no family, no test, no decision |
 
 ## Figures (`outputs/figures/`)
 
@@ -282,11 +287,12 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | `outputs/stage_7a_summary.md` | Stage 7a | reference | Stage 7a summary: check results, items for Theo's decision (CIP episode classes and flags), proposed D7.14 |
 | `notebooks/13_final_evaluation.ipynb` | Stage 7b | required | the single evaluation run (D7.9 to D7.12): pre-unblinding commit `a997718`, run commit `1a9d1a6`, post-run fix 1 `28c2dff` |
 | `notebooks/14_summary.ipynb` | Stage 7b | required | project summary from committed outputs (D7.12) |
+| `notebooks/15_summary_support.ipynb` | summary stage ([P8.1]) | reference | per-currency contribution, performance, cost and weight tables of the 8 baselines (descriptive; no test, variant or decision); evaluation-period file descriptive only |
 | `outputs/stage_7b_summary.md` | Stage 7b | reference | Stage 7b summary: commits, checks, Question A and B results, evaluation baselines, interpretations, proposed D7.15 |
 | `docs/decision_log.md` | every stage (edited by Theo only) | required | Stage 0 entry; LOCKED by Theo; D0.11 and D0.12 results filled in Revision 1; D0.11 revised and D0.12 extended by Theo for Revision 2. Stage 1 results and D1.13 to D1.16 recorded by Theo; Stage 2 decisions D2.1 to D2.6 LOCKED; Stage 2 results, D2.7 to D2.12 (incl. D2.10: D2.1 at 0.5x primary, D2.2 at 1x alongside, D2.1 at 1x upper bound) and the D1.14 correction (6 of 9 early exits hit a held position) recorded by Theo; Stage 3 decisions D3.1 to D3.12 LOCKED; Stage 3 results and D3.13 to D3.22 recorded by Theo (incl. D3.17 plain-RV primary, D3.18 no tiers, D3.19 to D3.21 new targets and diagnostics) |
 | `docs/handoff_notes.md` | chat (Theo and Claude) | required | working context between chats; rewritten at the end of each stage; not edited by Claude Code |
 | `docs/discussion_log.md` | chat (Theo and Claude) | required | history of each stage's discussion; append-only; not edited by Claude Code |
-| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12), Stage 5 (Section 13), Stage 6 (Section 14), Stage 7a (Section 15), Stage 7b (Sections 16 and 17) | required | reference for all series and processed columns |
+| `docs/data_dictionary.md` | Stage 0, Stage 1 (Section 9), Stage 2 (Section 10), Stage 3 (Section 11), Stage 4 (Section 12), Stage 5 (Section 13), Stage 6 (Section 14), Stage 7a (Section 15), Stage 7b (Sections 16 and 17), summary stage (Section 18) | required | reference for all series and processed columns |
 | `docs/methods_notes.md` | every stage | required | method entries |
 
 ## Version history
@@ -380,3 +386,4 @@ Later stages must **not** read these files; they use `src.data.load_processed()`
 | 2026-12-26 | `notebooks/14_summary.ipynb`; 3 `summary_*` tables, 4 `14_*` figures | new (Stage 7b) |
 | 2026-12-26 | `docs/data_dictionary.md` (Sections 16 and 17), `docs/methods_notes.md`, `README.md` | Stage 7b ([P7.32]): notebook 13 and 14 tables; entry "Blind development before a single run"; findings section and status |
 | 2026-12-26 | `outputs/stage_7b_summary.md` | new (Stage 7b) |
+| 2027-01-01 | `notebooks/15_summary_support.ipynb`; 5 `summary_currency_*` / `summary_weights_all_baselines.csv` tables | new (summary stage, [P8.1]): descriptive per-currency tables; no existing output changed |

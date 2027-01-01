@@ -937,3 +937,31 @@ Notebook 14 reads committed tables only (no `load_processed`, no `data/`).
 | `summary_totals.csv` | `item`, `count`: variants (299), strategy-test rows (4,905) and verdict rows (116, 0 supported) before Stage 7; `test_log.csv` rows (2,240); evaluation test rows (165), family tests on the two decision scenarios (32), verdicts (10, 0 confirmed), EVAL-H3 tests (10, 9 confirmed) | — |
 
 **Figures.** `14_baselines_full_sample.png` (pre-evaluation months from `net_returns_monthly.csv`, evaluation months from `evaluation_returns_monthly.csv`), `14_primary_three_periods.png`, `14_h3_replication.png`, `14_counts_by_stage.png`.
+
+## 18. Summary-stage support tables (notebook 15, [P8.1])
+
+Descriptive per-currency tables of the eight carry baselines: S1-001 to S1-004 (`unscaled`) and S1-029 to S1-032 (`vol_targeted`, D1.6: 63-day sample vol target, $\sigma^*$ = discovery value, cap 2), in G10, EM, Combined and Options. They contain no test, ranking or claim and support no decision. ([P8.1] asked for a "Section 15"; Sections 15 to 17 already existed, so this is Section 18.)
+
+**Sources.** Weights come from `carry_rank_weights` (via `run_carry_baseline`) and `run_vol_target`. D2.1 costs are the per-position costs returned by `full_round_trip_costs`, and D2.2 costs are the per-currency costs returned by `trading_realistic_costs`; both go through `strategy_net_returns`. Inputs are loaded with the default guard (nothing after 2021-06-30), except for the evaluation file.
+
+**Dating.**
+- `formation_date` is month-end $t$ (weights, scale, carry).
+- `realization_date` is month-end $t+1$ (return, contribution, cost) (D1.12).
+- `period` is the period of the realization date (D0.2).
+
+**Units.**
+- Returns, contributions and costs are monthly log-return units of the portfolio, unless the column name says `bp` or `ann_`. `ann_` means 12 × the monthly mean.
+- Carry is in monthly log units: $c = \log S - \log F_{1M}$.
+
+| Table | One row per | Columns |
+|---|---|---|
+| `summary_currency_contribution_monthly.csv` (Table 1) | universe × variant × formation month × currency with a non-zero weight (paired months only: realization 2007-02 to 2021-06; vol-targeted from 2007-05) | `universe`, `variant`, `formation_date`, `realization_date`, `period`, `currency`, `leg` (long/short), `scale` ($s_t$; 1 for unscaled), `weight` (scaled, $s_t w^0_{i,t}$), `carry_t`, `currency_return` ($r_{i,t+1} = \log S_{t+1} - \log F_t$), `gross_contribution` (weight × currency_return), `cost_d21_0.5x` ($0.5\,|w|(h^F_t + h^S_{t+1})$, with $h^S$ on the exit day for a D1.7 early exit), `cost_d22_1x` (the D2.2 cost assigned to the currency and month), `net_contribution_d21_0.5x`, `exit_date` (D1.7 early exit, else empty) |
+| `summary_currency_performance.csv` (Table 2) | universe × variant × currency × period (discovery, validation, discovery+validation), for every currency that was a member at $t$ in at least one portfolio month of the period | `portfolio_months` $N$, `months_in_universe`, `months_in_portfolio`, `n_long`, `n_short`, `share_long`, `share_short` (÷ months_in_universe), `mean_carry_when_long/short`, `mean_return_when_long/short` (unweighted $r_{i,t+1}$), `hit_rate` (share of held months with positive gross contribution), `ann_gross_contribution`, `ann_net_contribution_d21_0.5x`, `ann_cost_d21_0.5x` ($12/N \times$ the sum over held months), `share_of_gross`, `share_of_cost` (÷ the portfolio's annualized gross return and D2.1 0.5x cost), `worst_month_contribution`, `worst_month_date` (most negative gross contribution over held months) |
+| `summary_currency_costs_by_year.csv` (Table 3) | universe × variant × currency × calendar year of the realization date, for every currency-year with a held position or a D2.2 closing trade | `year`, `months_held`, `mean_half_spread_fwd_bp`, `mean_half_spread_spot_bp` (means of $h^F_t$ and $h^S_{t+1}$ at 1x over the held positions: `h_effective` on the D2.1 trade days), `cost_d21_0.5x_bp_of_portfolio`, `cost_d22_1x_bp_of_portfolio` ($10^4$ × the sum of the monthly cost contributions in the year; D2.2 includes closing trades) |
+| `summary_weights_all_baselines.csv` (Table 4) | universe × variant × formation month × currency with a non-zero weight, formation 2007-01 to 2021-06 (vol-targeted from 2007-04) | `formation_date`, `universe`, `variant`, `currency`, `leg`, `scale`, `weight` (scaled), `unscaled_weight` ($\pm 1/k_t$). The rows dated 2021-06-30 have no outcome before the evaluation period |
+| `summary_currency_performance_evaluation_descriptive.csv` | as Table 2, with `period` = `evaluation` (60 realization months, 2021-07-30 to 2026-06-30) | Table 2's columns plus `descriptive_only` (always True) |
+
+**Conventions.**
+- **Not held means zero.** A currency contributes 0 in months when it is not held. Annualized contributions therefore average over all $N$ portfolio months, and summed over currencies they equal the portfolio's `ann_return` in `net_performance.csv`: sample `full` for unscaled, and `common` (its own months) for vol-targeted.
+- **D2.2 closing trades.** The month in which a currency leaves the portfolio pays a D2.2 closing cost while its weight at $t$ is 0. Table 1 lists only non-zero weights, so these costs have no Table 1 row and appear only in Table 3. Summed over currencies, Table 1's `cost_d22_1x` equals the portfolio D2.2 cost minus these closing trades.
+- **Evaluation file.** No evaluation weight file exists: notebook 13 built its weights in memory. Notebook 15 rebuilds them with notebook 13's functions and inputs, including the D7.14 zero-spread components from 2021-07-01, and checks them against `evaluation_returns_monthly.csv` before use. The file is outside every test family.
